@@ -50,6 +50,7 @@ export function fitRigid(pairs, y = 0) {
 }
 
 export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const add = (p, u, k) => [p[0] + u[0] * k, p[1] + u[1] * k];
 export const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
 export function signedArea(poly) {
@@ -174,4 +175,10 @@ export function boundingBox(poly) {
 export function strip(a, b, width = 0.3) {
   const L = dist(a, b) || 1, nx = (-(b[1] - a[1]) / L) * width / 2, nz = ((b[0] - a[0]) / L) * width / 2;
   return [[a[0] + nx, a[1] + nz], [b[0] + nx, b[1] + nz], [b[0] - nx, b[1] - nz], [a[0] - nx, a[1] - nz]];
+}
+
+export function rng(seed) {
+  let h = 2166136261;
+  for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 }

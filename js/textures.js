@@ -1,11 +1,7 @@
 // Loads the photo-scanned surfaces (baked by tools/bake_textures.py) and builds the materials that use them.
 import * as THREE from 'three';
+import { rng } from './geom.js';
 
-export function rng(seed) {
-  let h = 2166136261;
-  for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
-}
 
 /** Cells of the 4 x 4 marks sheet. */
 export const MARKS = { hand: 0, splatter: 1, tally: 2, help: 3, look: 4, paper: 5, hole: 6, keepout: 7, web: 8, pool: 9, scratch: 10, drag: 11, log: 12, mould: 13, sees: 14, drips: 15 };
@@ -15,6 +11,7 @@ const SURFACES = { // material name: [file, how shiny]
   'wall:brick': ['wall_brick', 0x202020], 'wall:padded': ['wall_padded', 0x0c0c0c], 'wall:office': ['wall_office', 0x1c1c1c],
   'floor:ward': ['floor_ward', 0x2c2c2c], 'floor:corridor': ['floor_corridor', 0x2c2c2c], 'floor:operating': ['floor_operating', 0x2c2c2c],
   ceiling: ['ceiling', 0x181818], metal: ['metal', 0x4a4a4a], wood: ['wood', 0x1c1c1c], cloth: ['cloth', 0x080808], leather: ['leather', 0x2a2a2a],
+  skin: ['skin', 0x3a3a3a],
 };
 /** Enamel room signs: 4 x 4 cells, two for each look. */
 export const SIGNS = { ward: [0, 1], operating: [2, 3], corridor: [4, 5], morgue: [6, 7], boiler: [8, 9], cell: [10, 11], office: [12, 13], nursery: [14, 15] };

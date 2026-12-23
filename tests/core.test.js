@@ -5,6 +5,10 @@ import fs from 'node:fs';
 import * as H from '../js/house.js';
 import * as S from '../js/safety.js';
 import * as V from '../js/sight.js';
+import * as P from '../js/paths.js';
+import * as Y from '../js/synth.js';
+import { Director } from '../js/director.js';
+import { Battery } from '../js/battery.js';
 import { sampleHouse } from '../js/sample-house.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
@@ -172,4 +176,50 @@ test('a room called hidden can never be seen: checked with 60,000 straight lines
     }
   }
   assert.ok(open > 300, `${open} open lines`); assert.ok(hidden > 200, `${hidden} hidden rooms`);
+});
+
+// ---------- stage 3 ----------
+const stage = () => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+const still = (p, room, look = [0, 0, -1], torch = null) => ({ p, y: 1.6, look, room, torch });
+
+test('paths reach every room, only through doorways', () => {
+  const h = sampleHouse(), nav = P.buildNav(h), walls = S.safetyShape(h).walls, from = P.nearest(nav, [0, 0], h.rooms[0].id), m = P.field(nav, from);
+  for (const r of h.rooms) assert.ok(nav.byRoom.get(r.id).filter((k) => Number.isFinite(m.d[k])).length > 10, r.name);
+  nav.links.forEach((l, a) => l.forEach(([b]) => assert.ok(P.clearLine(walls, nav.nodes[a].p, nav.nodes[b].p), 'no step crosses a wall')));
+  for (const n of nav.nodes) assert.ok(!h.furniture.some((f) => G.pointInPoly(n.p, f.points)));
+});
+test('the monster never moves while seen or lit, never goes through a wall, never faster than a walk', () => {
+  const h = sampleHouse(), r = stage(), d = new Director(h, r), walls = S.safetyShape(h, { furniture: false }).walls; let yaw = 0, spin = 0, moved = 0, frozen = 0, hits = 0, caught = 0, rooms = new Set();
+  const p = [0, 0]; let room = h.rooms[0].id;
+  for (let i = 0; i < 72 * 60 * 12; i++) {
+    if (i % 200 === 0) spin = (r() - 0.5) * 2.4; yaw += spin / 72; const e = still(p, room, [-Math.sin(yaw), 0, -Math.cos(yaw)], i % 3000 < 1500 ? { p, y: 1.3, dir: [-Math.sin(yaw), 0, -Math.cos(yaw)] } : null);
+    d.health = 100; const m = d.monster, was = m && [...m.p], seen = m && d.map && (d.sees(e, m.p) || d.lights(e, m.p)), ev = d.update(1 / 72, e);
+    if (m && d.monster === m) { const go = G.dist(was, m.p); if (seen) { assert.equal(go, 0, 'moved while watched'); frozen++; } if (go) { moved += go; assert.ok(go <= 0.851 / 72, `pace ${go * 72}`); assert.ok(P.clearLine(walls, was, m.p)); } const k = H.roomAt(h, m.p); if (k) rooms.add(k.id); }
+    for (const x of ev) { if (x.type === 'hit') hits++; if (x.type === 'scare') caught++; }
+  }
+  assert.ok(moved > 20 && frozen > 500 && hits + caught > 3, JSON.stringify({ moved, frozen, hits, caught })); assert.ok(rooms.size >= 2);
+});
+test('nothing sudden happens near a wall, furniture or a hazard, or in a doorway', () => {
+  const h = sampleHouse(), full = S.safetyShape(h); let sudden = 0, drained = 0;
+  for (const [p, room] of [[[0, 0], 0], [[2.2, 0], 0], [[2.56, 0], 0], [[-1.2, 1.4], 0], [[3.3, 1], 1], [[3.3, 3.6], 1], [[4.9, 2.4], 2], [[7.4, 3.6], 2], [[0.6, -0.9], 0]]) {
+    const r = stage(), d = new Director(h, r); let yaw = 0;
+    for (let i = 0; i < 30 * 60 * 8; i++) {
+      if (i % 90 === 0) yaw += (r() - 0.5) * 4; const ev = d.update(1 / 30, still(p, h.rooms[room].id, [-Math.sin(yaw), 0, -Math.cos(yaw)])); if (d.dead) d.dead = !(d.health = 100);
+      for (const x of ev) { if (x.type === 'drain') drained++; if (x.type === 'scare' || x.type === 'hit') { sudden++; const c = S.clearance(full, p); assert.ok(c.d >= 1 && c.hazard >= 1, `${x.type} at ${p}: ${c.d}`); for (const o of d.openings) assert.ok(P.toSegment(p, o) >= 1, 'in a doorway'); } }
+    }
+  }
+  assert.ok(sudden > 5, `${sudden}`); assert.ok(drained > 0);
+});
+test('holding the light on it for four seconds drives it away; standing blind gets you caught', () => {
+  const h = sampleHouse(), d = new Director(h, stage()), go = (n, e) => { const out = []; for (let i = 0; i < n * 30; i++) out.push(...d.update(1 / 30, e).map((x) => x.type)); return out; };
+  const e = still([0, 0], h.rooms[0].id); go(1, e); d.mode = 'stalk'; d.monster = { p: [0, -1.7], node: P.nearest(d.nav, [0, -1.7], h.rooms[0].id), to: -1, pose: 'stand', dir: [0, 1] }; d.monster.p = [0.9, -1.75];
+  const look = [0.46, 0, -0.89]; assert.ok(go(4.2, still([0, 0.2], h.rooms[0].id, look, { p: [0, 0.2], y: 1.3, dir: look })).includes('flee'));
+  const all = go(600, still([0, 0], h.rooms[0].id, [0, 0, -1])); assert.ok(all.includes('hit')); assert.ok(d.dead && d.health === 0);
+});
+test('battery: runs out, stays out until it has rested, then works again', () => {
+  const b = new Battery(); let t = 0, died = 0; while (!died && t < 1000) { died = b.use(0.1, true) === 'died' ? 1 : 0; t += 0.1; }
+  near(t, 150, 1); b.use(5, true); assert.ok(b.flat); for (let i = 0; i < 100; i++) b.use(0.2, false); assert.ok(!b.flat && b.charge > 0.2 && b.charge < 0.5);
+});
+test('every sound is clean: right length, no clipping, no silence', () => {
+  for (const n of Y.NAMES) { const a = Y.synth(n); let m = 0; for (const v of a) { assert.ok(Number.isFinite(v), n); m = Math.max(m, Math.abs(v)); } assert.ok(m > 0.3 && m <= 0.9, `${n} ${m}`); assert.ok(a.length > 1000); }
 });

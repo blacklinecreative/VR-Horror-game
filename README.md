@@ -10,7 +10,7 @@ You walk through it for real.
 
 - [x] Stage 1: mapping, saving, realignment, wireframe, desktop test house
 - [x] Stage 2: asylum rooms, flashlight, proximity passthrough, heartbeat, pause, rooms that change while out of sight
-- [ ] Stage 3: monster, sound, jump scares
+- [x] Stage 3: monster, spatial sound, jump scares, flashlight battery, health
 - [ ] Stage 4: vents, key, win and lose
 
 ## Privacy
@@ -33,7 +33,13 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `tools/bake_textures.py` | Makes `assets/` from [Poly Haven](https://polyhaven.com) scans (CC0, free for any use) |
 | `js/sight.js` | Which rooms could be in view, so hidden ones can change |
 | `js/safety.js` | Distance to anything solid, and when to show the real room |
-| `js/audio.js` | Generated sounds |
+| `js/director.js` | What the monster does and when scares may happen, including the safety rules |
+| `js/paths.js` | Where the monster can walk: through doorways, never through walls |
+| `js/round.js` | One round: turns the director's decisions into pictures, sound and vibration |
+| `js/monster.js`, `tools/bake_monster.py` | The monster's still poses, and the script that sculpts them |
+| `js/torch.js`, `js/battery.js` | Flashlight with battery gauge, health tag |
+| `js/batch.js` | Geometry helpers shared by rooms and flashlight |
+| `js/audio.js`, `js/synth.js` | Spatial sound; every sound is generated |
 | `js/panel.js` | Hand menu and mini map |
 | `js/input-xr.js`, `js/input-desktop.js` | Controllers, or keyboard and mouse |
 

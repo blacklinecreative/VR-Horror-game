@@ -1,13 +1,66 @@
-// Sounds are generated, so there is nothing to download. Stage 2 only needs the heartbeat.
+// Plays the generated sounds from real places around the player.
+import { echo, NAMES, RATE, synth } from './synth.js';
+
 export class Sound {
-  constructor() { this.ctx = null; this.next = 0; }
+  constructor() {
+    this.ctx = null; this.next = 0; this.data = {}; this.buffers = {}; this.voices = 0; this.quiet = true;
+    // Work the sounds out one at a time while the page is idle, so nothing stutters later
+    const list = [...NAMES], step = () => { const n = list.shift(); if (n) { this.data[n] = synth(n); setTimeout(step, 15); } else this.done = true; };
+    if (typeof window !== 'undefined') setTimeout(step, 300);
+  }
 
   /** Browsers only allow sound after a tap or click, so call this from one. */
   unlock() {
     try {
       this.ctx = this.ctx || new AudioContext();
       if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
-    } catch { this.ctx = null; }
+    } catch { this.ctx = null; return; }
+    // The wall-warning heartbeat needs nothing from here, so it keeps working even if this part fails
+    if (!this.master) try { this.wire(); } catch (e) { this.master = null; console.error('Game sounds are off:', e); }
+  }
+
+  wire() {
+    const { ctx } = this, limit = ctx.createDynamicsCompressor(); // keeps the loudest scream at a level that cannot hurt
+    limit.threshold.value = -12; limit.ratio.value = 14; limit.attack.value = 0.002; limit.release.value = 0.15; limit.connect(ctx.destination);
+    this.master = ctx.createGain(); this.master.gain.value = 0; this.master.connect(limit);
+    const room = ctx.createConvolver(), parts = echo(ctx.sampleRate), b = ctx.createBuffer(2, parts[0].length, ctx.sampleRate); parts.forEach((p, i) => b.copyToChannel(p, i)); room.buffer = b;
+    this.wet = ctx.createGain(); this.wet.gain.value = 0.55; this.wet.connect(room).connect(this.master);
+    this.hum = ctx.createGain(); this.hum.gain.value = 0; this.hum.connect(this.master);
+  }
+  buffer(name) {
+    if (this.buffers[name]) return this.buffers[name];
+    const a = this.data[name]; if (!a) return null; // still being made: skip rather than stall the picture
+    const b = this.ctx.createBuffer(1, a.length, RATE); b.copyToChannel(a, 0); return (this.buffers[name] = b);
+  }
+  get live() { return this.ctx?.state === 'running' && !!this.master; }
+
+  /** Fades everything except the wall-warning heartbeat, for pausing. */
+  hush(quiet) { if (!this.live || quiet === this.quiet) return; this.quiet = quiet; this.master.gain.setTargetAtTime(quiet ? 0 : 1, this.ctx.currentTime, quiet ? 0.05 : 0.4); }
+
+  /** Low background rumble; grows with the tension. */
+  ambience(amount) {
+    if (!this.live) return;
+    if (!this.loop) { const b = this.buffer('drone'); if (!b) return; this.loop = this.ctx.createBufferSource(); this.loop.buffer = b; this.loop.loop = true; this.loop.connect(this.hum); this.loop.start(); }
+    if (Math.abs(amount - (this.humming ?? -1)) > 0.01) { this.humming = amount; this.hum.gain.setTargetAtTime(amount, this.ctx.currentTime, 1.5); }
+  }
+
+  /** m = head matrix elements. */
+  listen(m) {
+    if (!this.live) return; const l = this.ctx.listener, v = [m[12], m[13], m[14], -m[8], -m[9], -m[10], m[4], m[5], m[6]];
+    if (l.positionX) ['positionX', 'positionY', 'positionZ', 'forwardX', 'forwardY', 'forwardZ', 'upX', 'upY', 'upZ'].forEach((k, i) => { l[k].value = v[i]; });
+    else { l.setPosition(...v.slice(0, 3)); l.setOrientation(...v.slice(3)); }
+  }
+
+  /** `at` = [x, y, z] or null for "in your head". `d` metres and `doors` in between make it fainter and duller. */
+  play(name, at = null, { gain = 1, d = 0, doors = 0, rate = 1, delay = 0 } = {}) {
+    if (!this.live || this.voices > 9) return false; const b = this.buffer(name); if (!b) return false;
+    const { ctx } = this, s = ctx.createBufferSource(), g = ctx.createGain(), near = at ? Math.min(1, 1.3 / Math.max(0.6, d)) : 1, loud = gain * near * 0.72 ** doors;
+    s.buffer = b; s.playbackRate.value = rate; g.gain.value = loud; let out = s;
+    if (doors || d > 3) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(320, 9000 * 0.42 ** doors * Math.min(1, 4 / Math.max(1, d))); out = out.connect(f); }
+    out.connect(g);
+    if (at) { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; if (p.positionX) { p.positionX.value = at[0]; p.positionY.value = at[1]; p.positionZ.value = at[2]; } else p.setPosition(...at); g.connect(p).connect(this.master); } else g.connect(this.master);
+    const w = ctx.createGain(); w.gain.value = 0.25 + Math.min(0.6, d * 0.06 + doors * 0.15); g.connect(w).connect(this.wet);
+    this.voices++; s.onended = () => { this.voices--; }; s.start(ctx.currentTime + delay); this.lastPlayed = name; return true;
   }
 
   thump(at, volume) {

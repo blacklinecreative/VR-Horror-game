@@ -1,9 +1,10 @@
 // Turns the house map into the asylum. Real things are always covered by something at least as big.
 import * as THREE from 'three';
-import { area, boundingBox, centroid, closestOnSegment, dist, distToOutline, lerp2, pointInPoly } from './geom.js';
+import { add, area, boundingBox, centroid, closestOnSegment, dist, distToOutline, lerp2, pointInPoly, rng } from './geom.js';
 import { CHAIR_OUT, doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph, tableChairs, themeOf, THEMES, wallPieces } from './house.js';
 import { facing as inFront, portalsOf, sightLines } from './sight.js';
-import { MARKS, rng, SIGNS } from './textures.js';
+import { SIGNS } from './textures.js';
+import { Batch, meshSteps } from './batch.js';
 
 const WALL_TILE = 2.4; // metres of wall or floor covered by one texture
 
@@ -18,102 +19,6 @@ const LOOKS = {
   office: { wall: 'office', floor: 'wood', tint: [1, 0.95, 0.88], lamp: 0xffc98a, fixture: 'radiator', trim: null, scrawls: ['paper', 'log', 'hole', 'mould', 'sees', 'paper'], prefer: { table: 'woodTable', other: 'bookcase', dresser: 'drawers', fridge: 'bookcase' } },
   nursery: { wall: 'ward', floor: 'wood', tint: [1.02, 0.82, 0.76], lamp: 0xf4d2b8, fixture: 'radiator', trim: 'wood', scrawls: ['hand', 'hand', 'tally', 'sees', 'help', 'paper', 'mould'], prefer: { bed: 'ironBed', table: 'woodTable', piano: 'piano' } },
 };
-const add = (p, u, k) => [p[0] + u[0] * k, p[1] + u[1] * k];
-
-/** Collects triangles per material, so each room ends up as a handful of draw calls. */
-class Batch {
-  constructor() { this.sets = {}; }
-  quad(key, p, n, uv, col, alpha = null) {
-    const s = this.sets[key] = this.sets[key] || { pos: [], nor: [], uv: [], col: [], rgba: !!alpha };
-    const a = p[1].map((v, i) => v - p[0][i]), b = p[2].map((v, i) => v - p[0][i]);
-    const smooth = Array.isArray(n[0]), m = smooth ? n[0].map((v, i) => v + n[1][i] + n[2][i]) : n; // one normal, or one per corner
-    const face = (a[1] * b[2] - a[2] * b[1]) * m[0] + (a[2] * b[0] - a[0] * b[2]) * m[1] + (a[0] * b[1] - a[1] * b[0]) * m[2];
-    for (const i of face >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
-      s.pos.push(...p[i]); s.nor.push(...(smooth ? n[i] : n)); s.uv.push(...uv[i]);
-      const c = Array.isArray(col[0]) ? col[i] : col;
-      s.col.push(...c); if (alpha) s.col.push(alpha[i]);
-    }
-  }
-  /** Box: centre, size along its own axes, and its direction on the floor. */
-  box(key, [cx, cy, cz], [sx, sy, sz], ang = 0, tint = 1, scale = 1) {
-    const c = Math.cos(ang), s = Math.sin(ang), at = (x, y, z) => [cx + x * c - z * s, cy + y, cz + x * s + z * c];
-    const X = sx / 2, Y = sy / 2, Z = sz / 2, shade = (y) => tint * (0.62 + 0.38 * Math.min(1, Math.max(0, (cy + y) / 0.9)));
-    const lo = [shade(-Y), shade(-Y), shade(-Y)], hi = [shade(Y), shade(Y), shade(Y)], k = scale;
-    const side = (p, q, n, w) => this.quad(key, [at(p[0], -Y, p[1]), at(q[0], -Y, q[1]), at(q[0], Y, q[1]), at(p[0], Y, p[1])], [n[0] * c - n[1] * s, 0, n[0] * s + n[1] * c], [[0, 0], [w * k, 0], [w * k, sy * k], [0, sy * k]], [lo, lo, hi, hi]);
-    side([-X, -Z], [X, -Z], [0, -1], sx); side([X, Z], [-X, Z], [0, 1], sx); side([X, -Z], [X, Z], [1, 0], sz); side([-X, Z], [-X, -Z], [-1, 0], sz);
-    const uv = [[0, 0], [sx * k, 0], [sx * k, sz * k], [0, sz * k]];
-    this.quad(key, [at(-X, Y, -Z), at(X, Y, -Z), at(X, Y, Z), at(-X, Y, Z)], [0, 1, 0], uv, hi);
-    if (cy - Y > 0.02) this.quad(key, [at(-X, -Y, -Z), at(X, -Y, -Z), at(X, -Y, Z), at(-X, -Y, Z)], [0, -1, 0], uv, lo);
-  }
-  /** Box with rounded edges, for anything padded. */
-  soft(key, [cx, cy, cz], size, ang = 0, tint = 1, r = 0.03, scale = 1) {
-    const c = Math.cos(ang), s = Math.sin(ang), half = size.map((v) => v / 2); r = Math.min(r, ...half.map((v) => v * 0.98));
-    const cuts = half.map((h) => [-h, -h + r * 0.3, -h + r, h - r, h - r * 0.3, h]);
-    const point = (p) => {
-      const inner = p.map((v, i) => Math.max(-half[i] + r, Math.min(half[i] - r, v))), d = p.map((v, i) => v - inner[i]), l = Math.hypot(...d) || 1;
-      const n = d.map((v) => v / l), q = inner.map((v, i) => v + n[i] * r), t = tint * (0.62 + 0.38 * Math.min(1, Math.max(0, (cy + q[1]) / 0.9)));
-      return { p: [cx + q[0] * c - q[2] * s, cy + q[1], cz + q[0] * s + q[2] * c], n: [n[0] * c - n[2] * s, n[1], n[0] * s + n[2] * c], c: [t, t, t] };
-    };
-    for (const axis of [0, 1, 2]) for (const side of [-1, 1]) {
-      if (axis === 1 && side < 0) continue; // undersides are never seen
-      const [u, v] = [0, 1, 2].filter((k) => k !== axis);
-      for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
-        const at = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => { const k = []; k[axis] = side * half[axis]; k[u] = cuts[u][a]; k[v] = cuts[v][b]; return k; }), g = at.map(point);
-        this.quad(key, g.map((k) => k.p), g.map((k) => k.n), at.map((k) => [k[u] * scale, k[v] * scale]), g.map((k) => k.c));
-      }
-    }
-  }
-  tube(key, a, b, r, tint = 1, seg = 8, caps = false) {
-    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(); d.normalize();
-    const u = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize(), v = d.clone().cross(u), t = [tint, tint, tint];
-    for (let i = 0; i < seg; i++) {
-      const o = [i, i + 1].map((k) => u.clone().multiplyScalar(Math.cos(k / seg * 6.2832)).addScaledVector(v, Math.sin(k / seg * 6.2832)));
-      const n = o.map((k) => k.toArray()), P = (base, k) => base.clone().addScaledVector(o[k], r).toArray(), w = 6.2832 * r / seg;
-      this.quad(key, [P(A, 0), P(A, 1), P(B, 1), P(B, 0)], [n[0], n[1], n[1], n[0]], [[i * w, 0], [i * w + w, 0], [i * w + w, L], [i * w, L]], t);
-      if (caps) for (const [e, s] of [[A, -1], [B, 1]]) this.quad(key, [P(e, 0), P(e, 1), e.toArray(), e.toArray()], d.clone().multiplyScalar(s).toArray(), [...[i, i + 1].map((k) => [Math.cos(k / seg * 6.2832) * r, Math.sin(k / seg * 6.2832) * r]), [0, 0], [0, 0]], t);
-    }
-  }
-  /** Sheet hanging down in folds from one long edge. `f` is the furniture frame, `s` which side it hangs on. */
-  drape(key, f, ang, x0, x1, z, y, drop, s, r, tint = 1) {
-    const n = Math.max(8, Math.round((x1 - x0) / 0.05)), a = r * 6, b = 14 + (r * 7 % 1) * 8, c = Math.cos(ang), q = Math.sin(ang), rows = [0, 0.15, 0.55, 1];
-    const at = (i, k) => {
-      const x = x0 + (x1 - x0) * i / n, w = rows[k], wave = Math.sin(x * b + a) * 0.6 + Math.sin(x * b * 2.3 + a * 2) * 0.4, nx = -s * Math.cos(x * b + a) * 0.55 * w, l = Math.hypot(nx, 1);
-      const t = tint * (1 - 0.45 * w) * (0.82 + 0.18 * wave * w);
-      return { p: f(x, y - drop * w * (0.86 + 0.14 * Math.sin(x * 5 + a)), z + s * (0.004 + w * 0.012 + w * 0.011 * wave)), n: [(nx * c - s * q) / l, 0, (nx * q + s * c) / l], uv: [x, w * drop], c: [t, t, t] };
-    };
-    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const g = [at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1)]; this.quad(key, g.map((e) => e.p), g.map((e) => e.n), g.map((e) => e.uv), g.map((e) => e.c)); }
-  }
-  flat(key, poly, y, up, tint, scale) {
-    const s = this.sets[key] = this.sets[key] || { pos: [], nor: [], uv: [], col: [], rgba: false };
-    for (const t of THREE.ShapeUtils.triangulateShape(poly.map((p) => new THREE.Vector2(...p)), [])) {
-      const [a, b, c] = t.map((i) => poly[i]), down = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
-      for (const p of down === up ? [a, c, b] : [a, b, c]) { s.pos.push(p[0], y, p[1]); s.nor.push(0, up ? 1 : -1, 0); s.uv.push(p[0] * scale, p[1] * scale); s.col.push(...(Array.isArray(tint) ? tint : [tint, tint, tint])); }
-    }
-  }
-  /** Upright solid from any floor shape. */
-  prism(key, poly, y0, y1, tint = 1, topKey = key) {
-    const mid = centroid(poly);
-    poly.forEach((p, i) => {
-      const q = poly[(i + 1) % poly.length], L = dist(p, q); if (L < 0.005) return;
-      let n = [-(q[1] - p[1]) / L, (q[0] - p[0]) / L]; const t = lerp2(p, q, 0.5);
-      if (pointInPoly(add(t, n, 0.01), poly) || (!pointInPoly(add(t, n, -0.01), poly) && (mid[0] - t[0]) * n[0] + (mid[1] - t[1]) * n[1] > 0)) n = [-n[0], -n[1]];
-      const lo = [tint * 0.6, tint * 0.6, tint * 0.6], hi = [tint, tint, tint];
-      this.quad(key, [[p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]], [n[0], 0, n[1]], [[0, y0], [L, y0], [L, y1], [0, y1]], [lo, lo, hi, hi]);
-    });
-    this.flat(topKey, poly, y1, true, tint, 1);
-  }
-  sign(i, center, right, w, n) {
-    const u = (i % 4) / 4, v = 1 - (Math.floor(i / 4) + 1) / 4, at = (x, y) => center.map((c, k) => c + right[k] * x * w / 2 + (k === 1 ? y * w / 4 : 0) + n[k] * 0.012);
-    this.quad('signs', [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], n, [[u, v], [u + 0.25, v], [u + 0.25, v + 0.25], [u, v + 0.25]], [0.9, 0.9, 0.9]);
-  }
-  /** Black that fades out: stands in for baked corner and contact shadows. */
-  shade(p, n, alpha) { this.quad('shade', p, n, [[0, 0], [0, 0], [0, 0], [0, 0]], [0, 0, 0], alpha); }
-  mark(name, center, right, up, w, h, n, tint = 1) {
-    const i = MARKS[name], u = (i % 4) / 4, v = 1 - (Math.floor(i / 4) + 1) / 4;
-    const at = (x, y) => center.map((c, k) => c + right[k] * x * w / 2 + up[k] * y * h / 2 + n[k] * 0.006);
-    this.quad('marks', [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], n, [[u, v], [u + 0.25, v], [u + 0.25, v + 0.25], [u, v + 0.25]], [tint, tint, tint]);
-  }
-}
 
 /** Notes down what to draw instead of drawing it, so the slow part can be spread over many frames. */
 class Plan {
@@ -453,7 +358,7 @@ export class Asylum {
     this.lamp = new THREE.PointLight(0xdde3cb, 0, 7, 1.6); this.root.add(this.lamp);
     this.ambient = new THREE.HemisphereLight(0x9fb0b8, 0x6a6054, 0.3); this.root.add(this.ambient); // faint, so nothing is ever pure black
     this.lampRoom = null; this.level = 0; this.flick = 1; this.nextFlick = 0;
-    this.shifting = true; this.shifts = 0; this.job = null; this.nextSight = 0; this.sight = new Map();
+    this.dim = 1; this.shifting = true; this.shifts = 0; this.job = null; this.nextSight = 0; this.sight = new Map();
   }
 
   /** Rebuilds only when something visible changed, so saving an anchor does not cause a hitch. */
@@ -475,13 +380,7 @@ export class Asylum {
     const plan = new Plan(), work = this.buildRoom(plan, this.house, room, look, turn, rng(`${room.id}:${turn}`)); let step;
     do { step = work.next(); yield; yield* plan.run(b); } while (!step.done);
     const lamp = step.value;
-    for (const [k, s] of Object.entries(b.sets)) {
-      const g = new THREE.BufferGeometry();
-      for (const [name, list, size] of [['position', s.pos, 3], ['normal', s.nor, 3], ['uv', s.uv, 2], ['color', s.col, s.rgba ? 4 : 3]]) { g.setAttribute(name, new THREE.Float32BufferAttribute(list, size)); yield; }
-      g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, mats[k]); m.renderOrder = k === 'shade' ? 1 : k === 'marks' ? 2 : 0;
-      m.castShadow = !['shade', 'marks', 'glow', 'signs'].includes(k); m.receiveShadow = !['shade', 'glow'].includes(k); group.add(m); yield;
-    }
+    for (const m of meshSteps(b, mats)) { if (m) group.add(m); yield; }
     return { group, lamp, look, turn, met: false, last: 0 };
   }
 
@@ -696,53 +595,8 @@ export class Asylum {
     this.level += (want - this.level) * Math.min(1, dt * 5);
     if (!want && this.level < 0.05 && this.rooms.has(roomId)) { const e = this.rooms.get(roomId); this.lampRoom = roomId; this.lamp.position.copy(e.lamp); this.lamp.color.set(LOOKS[e.look].lamp); }
     if (seconds > this.nextFlick) { const bad = Math.random() < 0.18; this.flick = bad ? 0.1 + Math.random() * 0.4 : 0.85 + Math.random() * 0.15; this.nextFlick = seconds + (bad ? 0.04 + Math.random() * 0.09 : 0.1 + Math.random() * 1.6); }
-    this.lamp.intensity = 6 * this.level * this.flick;
-    this.ambient.intensity = 0.42 + 0.35 * torch + 0.25 * this.level * this.flick; // stands in for light bouncing off the walls
-    this.surfaces.mats.glow.color.copy(this.lamp.color).multiplyScalar(0.15 + 0.85 * this.level * this.flick);
+    this.lamp.intensity = 6 * this.level * this.flick * this.dim;
+    this.ambient.intensity = (0.42 + 0.35 * torch + 0.25 * this.level * this.flick) * (0.12 + 0.88 * this.dim); // stands in for light bouncing off the walls
+    this.surfaces.mats.glow.color.copy(this.lamp.color).multiplyScalar((0.15 + 0.85 * this.level * this.flick) * this.dim);
   }
-}
-
-/** Torch in the pointing hand, with real shadows when detail is high, and dust drifting through its beam. */
-export class Flashlight {
-  constructor(surfaces) {
-    this.surfaces = surfaces;
-    this.group = new THREE.Group(); this.on = true; this.level = 1; this.next = 0;
-    const l = this.light = new THREE.SpotLight(0xfff0d8, 0, 11, 0.5, 0.6, 1.5); l.position.set(0, 0, -0.06); l.target.position.set(0, 0, -2);
-    l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.camera.near = 0.12; l.shadow.bias = -0.0015; l.shadow.normalBias = 0.01; l.shadow.radius = 2.5;
-    const metal = new THREE.MeshLambertMaterial({ color: 0x3a3d3c }), body = new THREE.CylinderGeometry(0.016, 0.016, 0.13, 14), cone = new THREE.CylinderGeometry(0.017, 0.027, 0.045, 18);
-    body.rotateX(Math.PI / 2); body.translate(0, 0, 0.05); cone.rotateX(Math.PI / 2); cone.translate(0, 0, -0.035);
-    this.lens = new THREE.Mesh(new THREE.CircleGeometry(0.024, 16).rotateY(Math.PI).translate(0, 0, -0.058), new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false }));
-    this.group.add(l, l.target, new THREE.Mesh(body, metal), new THREE.Mesh(cone, metal), this.lens);
-    this.dust = dust();
-  }
-  /** 2 = shadows and dust, 1 = no shadows, 0 = plain. */
-  setDetail(n) { this.detail = n; this.light.castShadow = n > 1; this.dusty = n > 0; }
-  update(seconds, head) {
-    if (seconds > this.next) { const dip = Math.random() < 0.12; this.level = dip ? 0.2 + Math.random() * 0.5 : 0.93 + Math.random() * 0.07; this.next = seconds + (dip ? 0.03 + Math.random() * 0.08 : 0.15 + Math.random() * 3); }
-    const cookie = this.light.castShadow ? this.surfaces.beam : null; // three only uses the beam picture together with shadows
-    if (this.light.map !== cookie) this.light.map = cookie;
-    this.light.intensity = this.on ? (cookie ? 54 : 30) * this.level : 0; this.lens.visible = this.on;
-    const d = this.dust, u = d.material.uniforms; d.visible = this.on && this.dusty && this.group.visible;
-    if (d.visible) { u.time.value = seconds % 10000; u.head.value.set(...head); u.from.value.copy(this.group.position); u.dir.value.set(0, 0, -1).applyQuaternion(this.group.quaternion); u.level.value = this.level; }
-  }
-}
-
-function dust(n = 260) {
-  const r = rng('dust'), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, () => r() * 3), 3));
-  const m = new THREE.Points(g, new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, head: { value: new THREE.Vector3() }, from: { value: new THREE.Vector3() }, dir: { value: new THREE.Vector3(0, 0, -1) }, level: { value: 1 } },
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float time, level; uniform vec3 head, from, dir; varying float glow;
-      void main() {
-        vec3 p = position + vec3( sin( time * 0.11 + position.y * 5.0 ), -time * 0.018, cos( time * 0.09 + position.x * 4.0 ) ) * vec3( 0.12, 1.0, 0.12 );
-        p = head + mod( p - head, 3.0 ) - 1.5; // the same small cloud follows the player around
-        vec3 d = p - from; float l = length( d );
-        glow = level * smoothstep( 0.87, 0.97, dot( d / l, dir ) ) * smoothstep( 0.1, 0.4, l ) / ( 0.6 + l * l );
-        vec4 mv = viewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * mv;
-        gl_PointSize = glow < 0.01 ? 0.0 : clamp( projectionMatrix[1][1] * 2.6 / -mv.z, 1.5, 7.0 );
-      }`,
-    fragmentShader: `varying float glow; void main() { float a = smoothstep( 0.5, 0.0, length( gl_PointCoord - 0.5 ) ); gl_FragColor = vec4( vec3( 1.0, 0.93, 0.8 ) * a * min( glow, 1.0 ) * 0.42, 0.0 ); }`,
-  }));
-  m.frustumCulled = false; m.renderOrder = 5; m.visible = false;
-  return m;
 }

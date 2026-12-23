@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import * as H from './house.js';
 import { applyRigid, area, compose, dist, distToOutline, fitRigid, identity, invert, pointInPoly } from './geom.js';
 import { Anchors, disagreement, ease, rigidOf } from './anchors.js';
-import { Asylum, Flashlight } from './asylum.js';
+import { Asylum } from './asylum.js';
+import { Flashlight } from './torch.js';
+import { Round } from './round.js';
 import { Surfaces } from './textures.js';
 import { Sound } from './audio.js';
 import { clearance, revealFor, safetyShape } from './safety.js';
@@ -36,11 +38,12 @@ export class App {
     this.dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, depthTest: false }));
     this.dot.renderOrder = 1001;
     this.surfaces = new Surfaces(renderer); this.surfaces.ready.then(() => { this.dirty = true; });
-    this.asylum = new Asylum(this.surfaces); this.torch = new Flashlight(this.surfaces); this.veil = new Veil(); this.sound = new Sound();
+    this.asylum = new Asylum(this.surfaces); this.torch = new Flashlight(this.surfaces, settings.hand); this.veil = new Veil(); this.sound = new Sound();
     this.reveal = 1; this.shape = null; this.near = { d: Infinity, outside: false };
     this.world = new THREE.Group(); this.world.add(this.asylum.root); // same frame as view.root
     scene.fog = new THREE.FogExp2(0x070a08, 0.12);
     scene.add(this.view.root, this.world, this.torch.group, this.torch.dust, this.veil.mesh, this.panel.mesh, this.dome, this.ball, this.stalk, this.dot);
+    this.round = new Round(this);
     this.screen = { name: 'home' }; this.draft = null; this.toast = null;
     this.showRoom = false; this.menuOpen = true; this.dirty = true;
     this.headRef = [0, 1.6, 0]; this.headDir = [0, -1]; this.fps = 0; this.frames = 0; this.fpsAt = 0; this.mapAt = null;
@@ -191,7 +194,7 @@ export class App {
 
   // ---------- the asylum ----------
 
-  ready() { if (this.buildAsylum()) this.go('ready'); }
+  ready() { if (this.buildAsylum()) { this.round.director = null; this.go('ready'); } }
 
   /** False, with a message, when the asylum cannot be drawn: better to stay in the real room than in the dark. */
   buildAsylum() {
@@ -204,7 +207,7 @@ export class App {
   /** Also used to come back after a recenter or a break: always starts fully in the real room and fades in. */
   play() {
     if (!this.buildAsylum()) return;
-    this.reveal = 1; this.showRoom = false; this.menuOpen = false; this.lost = false; this.go('play');
+    this.reveal = 1; this.showRoom = false; this.menuOpen = false; this.lost = false; this.torch.setHand(this.settings.hand); this.round.resume(this.house); this.go('play');
   }
   /** 2 high, 1 medium, 0 low. */
   setDetail(n) { this.detail = n; this.surfaces.setDetail(n); this.torch.setDetail(n); this.dirty = true; }
@@ -326,10 +329,11 @@ export class App {
     if (this.showRoom && this.playing) return { title: 'Real room. Paused.', text: 'The asylum is hidden and everything has stopped. Take your time.', buttons: [b('Continue', () => this.toggleRoom(), 'main'), leave] };
     if (this.showRoom) return { title: 'Real room. Paused.', text: 'Everything virtual is hidden.', buttons: [b('Back to the map', () => this.toggleRoom(), 'main')] };
     switch (s.name) {
-      case 'ready': return { title: 'Before you go in', text: 'Stand in the middle of a room, away from walls and furniture.\nYour real room fades in, with a heartbeat, only when you almost touch a wall, or get near a hazard. Rooms you cannot see may change, but walls and furniture always stay where they really are.\nB or Y pauses and shows the real room.\nX opens this menu. The trigger switches the flashlight.', map,
+      case 'dead': return { title: 'It got you', text: `You lasted ${Math.floor(this.round.director.time / 60)} min ${Math.floor(this.round.director.time % 60)} s. This is your real room, and nothing is moving. Take a breath.`, big: true, buttons: [b('Try again', () => { this.round.start(this.house); this.play(); }, 'main'), b('Leave the asylum', () => this.go('home'))] };
+      case 'ready': return { title: 'Before you go in', text: 'Something walks the halls, but only while you are not looking at it. Hold the light on it for 4 seconds and it runs. The battery drains while the light is on and refills while it is off. Look down to see your health.\nWalk slowly. Your real room fades in when you almost touch a wall or get near a hazard. Rooms may change; walls and furniture stay where they really are.\nB or Y: real room and pause. X: menu. Trigger: flashlight.', map,
         buttons: [this.surfaces.loaded ? b('Enter the asylum', () => this.play(), 'main') : b('Loading the asylum, one moment...', () => {}), b('Back', home)] };
       case 'play': return { title: this.lost ? 'You left the map' : 'The asylum', text: this.lost ? 'This spot is not mapped, so you are seeing your real room. Walk back into a mapped room to carry on.' : `Frames per second: ${this.fps}   Draw calls: ${this.calls ?? '-'}\nX hides this menu.`,
-        big: true, map: { ...map, focus: r0 }, buttons: [b('SHOW REAL ROOM', () => this.toggleRoom(), 'main'), b(`Flashlight: ${this.torch.on ? 'on' : 'off'}`, () => { this.torch.on = !this.torch.on; }),
+        big: true, map: { ...map, focus: r0 }, buttons: [b('SHOW REAL ROOM', () => this.toggleRoom(), 'main'), b(`Flashlight: ${this.torch.on ? 'on' : 'off'}`, () => this.switchTorch()),
           b(`Detail: ${['low', 'medium', 'high'][this.detail]}`, () => { this.picked = true; this.setDetail((this.detail + 2) % 3); this.settings.detail = this.detail; this.saveSettings(); }),
           b(`Also warn near furniture: ${this.settings.nearFurniture ? 'on' : 'off'}`, () => { this.settings.nearFurniture = !this.settings.nearFurniture; this.shape = safetyShape(this.house, { furniture: this.settings.nearFurniture }); this.saveSettings(); }), leave] };
       case 'search': return { title: 'Finding your home', text: 'Look slowly around the room so the headset can recognise it.', buttons: [b('Touch two corners instead', () => this.startAlign())] };
@@ -447,6 +451,8 @@ export class App {
     if (!this.house.doorways.some((d) => !d.rooms[1])) this.say('Tip: rooms link through doorways. You can mark the doorway from either side.', 'info', 9000);
     else this.say('Walk through the doorway (orange), then touch the corners of the next room.', 'info', 9000);
   }
+  lose() { this.go('dead'); this.menuOpen = true; this.sound.hush(true); }
+  switchTorch() { const ok = this.torch.toggle(); this.sound.play('click', null, { gain: ok ? 0.5 : 0.25 }); this.input.pulse(ok ? 0.3 : 0.12, 30); this.dirty = true; }
   toggleRoom() { this.showRoom = !this.showRoom; this.menuOpen = this.showRoom || !this.playing; if (!this.showRoom) this.reveal = 1; this.dirty = true; this.input.pulse(0.5, 80); }
   dirHouse() { const c = Math.cos(-this.align.yaw), s = Math.sin(-this.align.yaw), [x, z] = this.headDir; return [c * x + s * z, -s * x + c * z]; }
 
@@ -485,7 +491,7 @@ export class App {
         const tip = inp.point.tip.toArray();
         if (this.screen.name === 'draft') this.addPoint(tip);
         else if (this.screen.name === 'align') { if (!this.weakTracking()) this.touchAlign(tip); }
-      } else if (this.playing) { if (a === 'trigger') { this.torch.on = !this.torch.on; this.input.pulse(0.3, 30); this.dirty = true; } }
+      } else if (this.playing) { if (a === 'trigger') this.switchTorch(); }
       else if (a === 'finish' && this.screen.name === 'draft') this.finish();
       else if (a === 'undo') this.undo();
     }
@@ -504,6 +510,12 @@ export class App {
       this.asylum.update(wall / 1000, dt, this.here()?.id ?? this.asylum.lampRoom, this.torch.on && inp.point.ok ? this.torch.level : 0, { p: this.headHouse(), dir: this.dirHouse(), level: Math.abs(inp.head.elements[9]) < 0.7 });
       inp.point.matrix.decompose(this.torch.group.position, this.torch.group.quaternion, this.torch.group.scale); this.torch.update(wall / 1000, this.headRef);
     } else this.torch.dust.visible = false;
+    // The game itself waits whenever the menu is up or the real room is showing through
+    const running = world && this.reveal < 0.05 && !this.menuOpen && inp.hasHead;
+    if (frame || this.desktop) this.sound.listen(inp.head.elements);
+    this.sound.hush(!running);
+    if (running && this.round.update(dt, wall / 1000)) this.lose();
+    this.round.strip(dt, wall / 1000, world && this.reveal < 0.3);
     const ballOn = touching && inp.point.ok && show;
     this.ball.visible = ballOn; this.stalk.visible = ballOn && !this.desktop;
     this.dot.visible = !!hit;

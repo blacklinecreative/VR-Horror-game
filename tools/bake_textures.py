@@ -158,6 +158,12 @@ c = mix(c, tint(plaster, '#837a66', 0.4), torn) * (1 + 0.35 * curl[..., None]); 
 w, wn, wg = surf('dark_wooden_planks', 1); w = tint(w * 1.2, '#4a352a', 0.4); split = 0.6; low = smooth(split - 0.002, split + 0.002, Y); c = mix(c, w, low); n = mix(n, wn, low); g = mix(g, 0.25 + wg * 0.4, low)
 rail = smooth(split - 0.02, split - 0.016, Y) * smooth(split + 0.02, split + 0.016, Y); c = mix(c, tint(w, '#33231b', 0.3), rail); n = n + slope(rail, 0.8); c, n, g = grime(c, n, g, 152); save('wall_office', c, n, g)
 
+# The patient's skin: leather grain, bloodless, veined and bruised
+_, n, g = surf('brown_leather'); c = np.ones((N, N, 3), np.float32) * rgb('#b9ada0'); m = noise(161, 2, 40, 1.6); c = mix(c, np.ones_like(c) * rgb('#8d8a93'), smooth(0.45, 0.95, m) * 0.7); c = mix(c, np.ones_like(c) * rgb('#7c4a45'), smooth(0.8, 1, noise(162, 3, 60, 1.6)) * 0.6)
+q = noise(163, 3, 22, 1.7) + 0.06 * noise(164, 10, 90, 1.4); vein = smooth(0.02, 0.0, np.abs(q - 0.52)) * smooth(0.35, 0.7, noise(165, 2, 12)); c = mix(c, np.ones_like(c) * rgb('#4d5468'), vein * 0.6)
+spot = smooth(0.94, 0.97, noise(166, 20, 200, 1.0)); c = mix(c, np.ones_like(c) * rgb('#4a2f28'), spot * 0.6); c = c * (0.8 + 0.4 * noise(167, 8, 300, 1.0))[..., None]
+save('skin', np.clip(c, 0, 1), n * 0.8 + slope(vein, 0.35) + slope(spot, 0.3) + slope(noise(168, 6, 60, 1.6), 1.2), np.clip(0.42 + 0.2 * m - 0.2 * spot, 0, 1), 512)
+
 # ---------- marks: 4 x 4 sheet of see-through decals ----------
 C = 512; r = np.random.default_rng(8)
 cells = []
