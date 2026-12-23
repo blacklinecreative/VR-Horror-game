@@ -37,7 +37,7 @@ export class RoomSet {
     if (!job) {
       if (!this.shifting) return;
       for (const [id, e] of this.rooms) {
-        if (!e.met || !this.hidden(id, seconds, 0.8)) continue; const look = this.nextLook(id, e); if (!look) continue;
+        if ((!e.met && !this.urgent) || !this.hidden(id, seconds, 0.8)) continue; const look = this.nextLook(id, e); if (!look) continue;
         this.job = { id, work: this.make(roomById(this.house, id), look, e.turn + 1 + Math.floor(Math.random() * 1e6)), warm: 0 }; return;
       }
       return;

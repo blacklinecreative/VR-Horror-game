@@ -28,7 +28,9 @@ export class Halls extends RoomSet {
     super(); Object.assign(this, { styles, first, choose, asleep }); for (const k of ['renderer', 'lit', 'lib', 'mirror']) this[k] = scenery[k]; scenery.give(this); this.cap = new THREE.Scene(); this.waiting = []; this.done = 0; this.all = 0; this.tiny = new THREE.WebGLRenderTarget(2, 2); this.cam = new THREE.PerspectiveCamera(170, 1, 0.05, 40); this.art = Object.keys(ART); this.hung = 0;
   }
   lookFor(room) { return this.first(room); }
-  nextLook(id, e) { return this.choose(id, e); }
+  nextLook(id, e) { return this.coming = this.choose(id, e); }
+  /** Drops a hall that is being made when another one is needed sooner. */
+  hurry(look) { this.urgent = !!look && ![...this.rooms.values()].some((e) => e.look === look); if (this.urgent && this.job && !this.job.held && this.coming !== look) this.dropJob(); }
 
   // ---------- building without freezing the picture ----------
 
@@ -53,7 +55,7 @@ export class Halls extends RoomSet {
   get ordered() { return !!this.job?.held && !!this.job.entry; }
   swap() { const j = this.job; if (!this.ordered) return null; const old = this.rooms.get(j.id); j.entry.group.children.forEach((m) => { m.visible = true; }); j.entry.group.visible = true; j.entry.last = old.last; this.drop(old.group); this.rooms.set(j.id, j.entry); this.job = null; this.shifts++; return j.entry; }
   shift(seconds) {
-    const j = this.job; if (!j?.held) return super.shift(seconds); if (j.entry) return;
+    const j = this.job; if (!j?.held) { super.shift(seconds); const k = this.job; if (k && !k.entry && !k.held) try { for (const end = performance.now() + 2; performance.now() < end;) { const s = k.work.next(); if (s.done) { k.entry = s.value; k.entry.group.children.forEach((m) => { m.visible = false; }); this.root.add(k.entry.group); break; } } } catch (e) { console.error('A hall could not change:', e); if (this.rooms.get(k.id)) this.rooms.get(k.id).met = false; this.dropJob(); } return; } if (j.entry) return;
     try { for (const end = performance.now() + 2; performance.now() < end;) { const s = j.work.next(); if (s.done) { j.entry = s.value; j.entry.group.visible = false; this.root.add(j.entry.group); break; } } } catch (e) { console.error('A hall could not be made:', e); this.dropJob(); }
   }
 
@@ -287,7 +289,7 @@ export const DECOR = {
       const { s, st } = X, { w, c } = b, R = wrapDir(w.n), N = [w.n[0], 0, w.n[1]], W = Math.min(1.15, b.W - 0.3), y0 = Math.max(0.42, b.top + 0.1), y1 = X.H - 0.5, m = (y0 + y1) / 2, h = y1 - y0, A = Math.atan2(R[2], R[0]), at = (x, y, o) => [c[0] + R[0] * x + N[0] * o, y, c[1] + R[2] * x + N[2] * o], key = st.windowKey || 'marble_white';
       s.sheet(`view:${st.view || 'garden'}`, at(-W / 2, y0, 0.006), R.map((v) => v * W), [0, h, 0], N, { step: 9 }); for (let i = 1; i < 3; i++) s.box(key, at(W * (i / 3 - 0.5), m, 0.018), [0.022, h, 0.03], A, { step: 1 }); const n = Math.round(h / 0.46); for (let i = 1; i < n; i++) s.box(key, at(0, y0 + h * i / n, 0.016), [W, i === Math.round(n * 0.68) ? 0.05 : 0.02, 0.026], A, { step: 1 });
       s.frame(key, [c[0], m, c[1]], R, [0, 1, 0], W + 0.2, h + 0.2, N, PROFILE.door); s.box(key, at(0, y0 - 0.12, 0.05), [W + 0.26, 0.04, 0.12], A);
-      if (st.curtains) { const u = [R[0], R[2]], k = 0.42; for (const e of [-1, 1]) { const p = at(e * (W / 2 + 0.14), 0, 0); s.cloth(st.curtains, [p[0], p[2]], [-u[0] * e, -u[1] * e], w.n, k, 0.04, y1 + 0.16, { gather: 0.55, tie: 0.38, off: 0.165, folds: 5, scale: 1 }); } const p = at(-W / 2 - 0.2, 0, 0); s.cloth(st.curtains, [p[0], p[2]], u, w.n, W + 0.4, y1 - 0.12, y1 + 0.2, { folds: 7, off: 0.19, depth: 0.03, sag: 0.05 }); s.box(st.trim || 'gold', at(0, y1 + 0.21, 0.12), [W + 0.5, 0.06, 0.24], A); }
+      if (st.curtains) { const u = [R[0], R[2]], k = 0.42; for (const e of [-1, 1]) { const p = at(e * (W / 2 + 0.14), 0, 0); s.cloth(st.curtains, [p[0], p[2]], [-u[0] * e, -u[1] * e], w.n, k, 0.04, y1 + 0.16, { gather: 0.55, tie: 0.38, off: 0.15, folds: 5, depth: 0.036, scale: 1 }); } const p = at(-W / 2 - 0.2, 0, 0); s.cloth(st.curtains, [p[0], p[2]], u, w.n, W + 0.4, y1 - 0.12, y1 + 0.2, { folds: 7, off: 0.19, depth: 0.03, sag: 0.05 }); s.box(st.trim || 'gold', at(0, y1 + 0.21, 0.12), [W + 0.5, 0.06, 0.24], A); }
     } },
   painting: { wide: 0.7, under: 1.25, light: (X, b, L) => { if (X.st.spots) spotlight(X, b, L); }, build: (H, X, b) => { const y0 = Math.max(1, b.top + 0.18), y1 = Math.min(X.H - 0.6, 2.75), R = wrapDir(b.w.n); H.painting(X, [b.c[0], (y0 + y1) / 2, b.c[1]], R, b.w.n, Math.min(b.W - 0.38, 1.3), y1 - y0 - 0.12); if (X.st.spots) lampBox(X, b); } },
   sconce: { wide: 0.45, under: 1.4, spot: false, light: (X, b, L) => { const p = add(b.c, b.w.n, 0.2); L.push({ p: [p[0], 2.02, p[1]], c: (X.st.warm || [1, 0.7, 0.42]).map((v) => v * (X.st.flame ?? 0.9)), size: 0.06 }); },

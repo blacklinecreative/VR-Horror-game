@@ -227,7 +227,7 @@ test('every sound is clean: right length, no clipping, no silence', () => {
 });
 test('home screen: every world has its pictures, and only finished worlds can be played', async () => {
   const { MODES, modeOf } = await import('../js/modes.js');
-  assert.deepEqual(MODES.filter((m) => m.ready).map((m) => m.id), ['asylum']);
+  assert.deepEqual(MODES.filter((m) => m.ready).map((m) => m.id), ['asylum', 'palace']);
   assert.equal(modeOf('no such world').id, 'asylum'); assert.equal(modeOf(null).id, 'asylum');
   for (const m of MODES) for (const f of [`${m.id}.webp`, `${m.id}_s.webp`]) assert.ok(fs.existsSync(new URL(`../assets/modes/${f}`, import.meta.url)), f);
 });

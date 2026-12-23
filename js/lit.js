@@ -64,7 +64,7 @@ const FRAG = /* glsl */`
     col += uGlowCol * uGlow * base;
     #ifdef SPELL
       float wd = distance( vPos, uWake.xyz ) + sin( vPos.x * 9.0 + vPos.z * 7.0 ) * 0.05 + sin( vPos.y * 13.0 ) * 0.04, asleep = uGrey * smoothstep( uWake.w - 0.25, uWake.w, wd );
-      col = mix( col, vec3( lum( col ) ) * vec3( 0.36, 0.4, 0.47 ) + 0.004, asleep * 0.94 );
+      col = mix( col, vec3( lum( col ) ) * vec3( 0.82, 0.9, 1.04 ) + 0.012, asleep * 0.96 );
       col += vec3( 1.6, 0.95, 0.35 ) * uGrey * exp( - 60.0 * ( wd - uWake.w ) * ( wd - uWake.w ) ) * step( 0.01, uWake.w );
     #endif
     if ( uCapture < 0.5 ) {
@@ -92,7 +92,7 @@ export class Lit {
     this.all = [];
   }
   /** Before anything in a room is drawn, the shared numbers are switched to that room: its reflections, size, lamp and mood. */
-  bind(air) { const u = this.u; return (r, s, c, g, m) => { u.uEnv.value = air.env; u.uBoxLo.value = air.lo; u.uBoxHi.value = air.hi; u.uEnvAt.value = air.at; u.uLamp.value = air.lamp; u.uWake.value = air.wake; u.uGrey.value = air.grey; u.uPower.value = air.power; m.uniformsNeedUpdate = true; }; }
+  bind(from) { const u = this.u; return (r, s, c, g, m) => { const air = typeof from === 'function' ? from() : from; if (!air) return; u.uEnv.value = air.env; u.uBoxLo.value = air.lo; u.uBoxHi.value = air.hi; u.uEnvAt.value = air.at; u.uLamp.value = air.lamp; u.uWake.value = air.wake; u.uGrey.value = air.grey; u.uPower.value = air.power; m.uniformsNeedUpdate = true; }; }
   /** A window on the world outside: a panorama looked up by direction, so it seems endlessly far away. */
   view(map, { dim = 1, turn = 0, spell = true } = {}) {
     const m = new THREE.ShaderMaterial({ uniforms: { ...this.u, map: { value: map }, uDim: { value: dim }, uTurn: { value: turn } }, side: THREE.DoubleSide,

@@ -1,7 +1,7 @@
 # House of Worlds
 
 WebXR games for the Meta Quest 2 browser that turn your own home into another place at the same size and shape.
-You walk through it for real. The first world is Haunted Asylum; Endless Palace, The Heist and Tiny World are on the home screen but not built yet.
+You walk through it for real. Haunted Asylum and Endless Palace are ready to play; The Heist and Tiny World are on the home screen but not built yet.
 
 **Play:** https://blacklinecreative.github.io/VR-Horror-game/ (in Meta Quest Browser)
 **Desktop test:** https://blacklinecreative.github.io/VR-Horror-game/?desktop=1
@@ -12,6 +12,10 @@ You walk through it for real. The first world is Haunted Asylum; Endless Palace,
 - [x] Stage 2: asylum rooms, flashlight, proximity passthrough, heartbeat, pause, rooms that change while out of sight
 - [x] Stage 3: monster, spatial sound, jump scares, flashlight battery, health
 - [x] Stage 4: patient files, vents, key, win and lose
+
+## Endless Palace
+
+A grey, sleeping palace with nine halls. Ten story chapters, six spells you draw in the air, twelve side quests, endless errands, a dragon to hatch and raise, twenty golden feathers and a merchant. Progress is kept in the browser of the headset.
 
 ## Privacy
 
@@ -36,6 +40,13 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/home.js`, `js/modes.js` | Home screen, and the list of worlds on it |
 | `tools/posters.js`, `tools/bake_posters.cjs` | Render the home screen pictures of the palace, heist and tiny worlds |
 | `assets/fonts/` | Title fonts, each with its open licence |
+| `js/asylum-game.js`, `js/palace-game.js` | One file per world: its flow, menus and what is remembered |
+| `js/stage.js` | Shared by the palace and the heist: aiming, choices, speech, captions, the way to the next hall |
+| `js/palace-data.js`, `js/palace-steps.js` | The story and quests as plain lists, and every kind of thing a quest can ask |
+| `js/palace-look.js`, `js/halls.js`, `js/shell.js`, `js/scenery.js` | The nine halls, built to fit the real rooms |
+| `js/lit.js`, `js/light.js`, `js/models.js`, `js/art.js` | Realistic light baked while loading, scanned objects, paintings |
+| `js/people.js`, `js/dragon.js`, `js/palace-cast.js`, `js/magic.js` | Characters, the dragon, wand and spells |
+| `tools/bake_people.py`, `tools/fit_joints.py` | Make the people from MakeHuman parts |
 | `js/director.js` | What the monster does and when scares may happen, including the safety rules |
 | `js/goal.js` | The round's aim: files that lead to the key, and vents to seal |
 | `js/places.js` | Safe spots for vents, files and the key, each with room to stand |
@@ -50,3 +61,10 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/input-xr.js`, `js/input-desktop.js` | Controllers, or keyboard and mouse |
 
 Run locally with `python3 -m http.server`, then open `http://localhost:8000/?desktop=1`. Run the tests with `npm test`.
+
+## Credits
+
+- Scanned surfaces, objects and skies: [Poly Haven](https://polyhaven.com), CC0.
+- People: made with [MakeHuman](http://www.makehumancommunity.org) base mesh, hair and suits, CC0. Wizard robe by **maciekg** and medieval dress by **punkduck**, both CC-BY, from the [MakeHuman community asset packs](http://static.makehumancommunity.org/assets/assetpacks.html), changed to fit.
+- Paintings: public domain images from the Art Institute of Chicago and The Metropolitan Museum of Art open access collections.
+- [Three.js](https://threejs.org), MIT. Fonts carry their own licences in `assets/fonts/`.
