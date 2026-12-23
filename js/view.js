@@ -1,6 +1,6 @@
 // Everything drawn in the house frame: wireframe, the points being mapped, and the solid preview.
 import * as THREE from 'three';
-import { doorOnRoom, furnitureParts, roomCenter, wallPieces } from './house.js';
+import { doorOnRoom, furnitureParts, roomCenter, tableChairs, wallPieces } from './house.js';
 import { dist } from './geom.js';
 
 const COLORS = { wall: 0x4dff9a, door: 0x35c8ff, open: 0xffa030, furniture: 0xf2f2f2, hazard: 0xff3b3b, draft: 0xffe14d, ref: 0xff6bf0 };
@@ -87,6 +87,7 @@ export class HouseView {
     for (const f of house.furniture) {
       const parts = furnitureParts(f), top = Math.max(...parts.map((k) => k.height));
       for (const k of parts) segs.push(...loop(k.points, k.height, COLORS.furniture, 0.015), ...loop(k.points, 0, COLORS.furniture, 0.008), ...posts(k.points, 0, k.height, COLORS.furniture, 0.008));
+      for (const k of tableChairs(house, f)) segs.push(...loop(k.points, k.height, COLORS.furniture, 0.008), ...posts(k.points, 0, k.height, COLORS.furniture, 0.005));
       const m = f.points.reduce((s, p) => [s[0] + p[0] / f.points.length, s[1] + p[1] / f.points.length], [0, 0]);
       const t = label(f.type, '#ffffff'); t.position.set(m[0], top + 0.12, m[1]); t.scale.multiplyScalar(0.6); this.wire.add(t);
     }

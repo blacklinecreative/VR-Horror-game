@@ -191,11 +191,19 @@ export class App {
 
   // ---------- the asylum ----------
 
-  ready() { this.asylum.build(this.house); this.shape = safetyShape(this.house); this.go('ready'); }
+  ready() { if (this.buildAsylum()) this.go('ready'); }
+
+  /** False, with a message, when the asylum cannot be drawn: better to stay in the real room than in the dark. */
+  buildAsylum() {
+    try { this.asylum.build(this.house); } catch (e) { console.error(e); this.fault = e.message; }
+    if (!this.asylum.key || this.fault) { this.go('home'); this.say(`The asylum could not be drawn, so you are staying in your real room. Please report this: ${this.fault}`, 'bad', 30000); this.fault = null; return false; }
+    this.shape = safetyShape(this.house, { furniture: this.settings.nearFurniture === true });
+    return true;
+  }
 
   /** Also used to come back after a recenter or a break: always starts fully in the real room and fades in. */
   play() {
-    this.asylum.build(this.house); this.shape = safetyShape(this.house);
+    if (!this.buildAsylum()) return;
     this.reveal = 1; this.showRoom = false; this.menuOpen = false; this.lost = false; this.go('play');
   }
   /** 2 high, 1 medium, 0 low. */
@@ -318,11 +326,12 @@ export class App {
     if (this.showRoom && this.playing) return { title: 'Real room. Paused.', text: 'The asylum is hidden and everything has stopped. Take your time.', buttons: [b('Continue', () => this.toggleRoom(), 'main'), leave] };
     if (this.showRoom) return { title: 'Real room. Paused.', text: 'Everything virtual is hidden.', buttons: [b('Back to the map', () => this.toggleRoom(), 'main')] };
     switch (s.name) {
-      case 'ready': return { title: 'Before you go in', text: 'Stand in the middle of a room, away from walls and furniture.\nYour real room fades in when you get within half a metre of anything, with a heartbeat.\nB or Y pauses and shows the real room.\nX opens this menu. The trigger switches the flashlight.', map,
+      case 'ready': return { title: 'Before you go in', text: 'Stand in the middle of a room, away from walls and furniture.\nYour real room fades in, with a heartbeat, when you get within half a metre of a wall or a hazard. Furniture is drawn exactly where it really is, so walk around it.\nB or Y pauses and shows the real room.\nX opens this menu. The trigger switches the flashlight.', map,
         buttons: [this.surfaces.loaded ? b('Enter the asylum', () => this.play(), 'main') : b('Loading the asylum, one moment...', () => {}), b('Back', home)] };
       case 'play': return { title: this.lost ? 'You left the map' : 'The asylum', text: this.lost ? 'This spot is not mapped, so you are seeing your real room. Walk back into a mapped room to carry on.' : `Frames per second: ${this.fps}   Draw calls: ${this.calls ?? '-'}\nX hides this menu.`,
         big: true, map: { ...map, focus: r0 }, buttons: [b('SHOW REAL ROOM', () => this.toggleRoom(), 'main'), b(`Flashlight: ${this.torch.on ? 'on' : 'off'}`, () => { this.torch.on = !this.torch.on; }),
-          b(`Detail: ${['low', 'medium', 'high'][this.detail]}`, () => { this.picked = true; this.setDetail((this.detail + 2) % 3); this.settings.detail = this.detail; this.saveSettings(); }), leave] };
+          b(`Detail: ${['low', 'medium', 'high'][this.detail]}`, () => { this.picked = true; this.setDetail((this.detail + 2) % 3); this.settings.detail = this.detail; this.saveSettings(); }),
+          b(`Also warn near furniture: ${this.settings.nearFurniture ? 'on' : 'off'}`, () => { this.settings.nearFurniture = !this.settings.nearFurniture; this.shape = safetyShape(this.house, { furniture: this.settings.nearFurniture }); this.saveSettings(); }), leave] };
       case 'search': return { title: 'Finding your home', text: 'Look slowly around the room so the headset can recognise it.', buttons: [b('Touch two corners instead', () => this.startAlign())] };
       case 'align': {
         const r = this.room(), next = s.touches.length ? 'B' : 'A';
@@ -388,6 +397,7 @@ export class App {
         if (f) {
           if (f.back || H.WITH_BACK.includes(f.type)) buttons.push(b(f.back ? 'Redo the back' : 'Add its back', () => this.startDraft('back', s.room, null, f.id), 'main'));
           if (f.back) buttons.push(b('Remove the back', () => { delete f.back; this.save(); }));
+          if (f.type === 'table') buttons.push(b(`Chairs around it: ${H.hasChairs(h, f) ? 'yes' : 'no'}`, () => { f.chairs = !H.hasChairs(h, f); this.save(); }));
           buttons.push(b('Change type', () => this.go('type', { room: s.room, item: f.id })));
         }
         buttons.push(b('Delete it', () => { H.deleteItem(h, s.item); list(); this.save(); this.say(`Deleted: ${i.label}`); }, 'danger'), b('Done', list));

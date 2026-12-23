@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id);
 const desktop = new URLSearchParams(location.search).get('desktop') === '1';
 
 const settings = { hand: 'right', wide: false };
-try { const s = JSON.parse(localStorage.getItem('asylum.settings')); if (s?.hand === 'left') settings.hand = 'left'; settings.wide = s?.wide === true; if ([0, 1, 2].includes(s?.detail)) settings.detail = s.detail; } catch { /* use defaults */ }
+try { const s = JSON.parse(localStorage.getItem('asylum.settings')); if (s?.hand === 'left') settings.hand = 'left'; settings.wide = s?.wide === true; if ([0, 1, 2].includes(s?.detail)) settings.detail = s.detail; settings.nearFurniture = s?.nearFurniture === true; } catch { /* use defaults */ }
 const saveSettings = () => { try { localStorage.setItem('asylum.settings', JSON.stringify(settings)); } catch { /* not critical */ } };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -37,6 +37,7 @@ addEventListener('resize', resize); resize();
 const store = new Store(desktop ? 'asylum.desktop.house' : 'asylum.house');
 const input = desktop ? new DesktopInput(renderer.domElement, sampleHouse()) : new XRInput(renderer, settings);
 const app = new App({ scene, camera, store, settings, saveSettings, input, desktop, renderer });
+renderer.debug.onShaderError = (gl, program) => { app.fault = `graphics error: ${gl.getProgramInfoLog(program)?.trim().slice(0, 160) || 'unknown'}`; if (app.playing) app.buildAsylum(); };
 globalThis.asylum = { app, renderer, scene }; // for debugging from the console
 
 let last = 0;

@@ -1,7 +1,7 @@
 // Turns the house map into the asylum. Real things are always covered by something at least as big.
 import * as THREE from 'three';
 import { area, boundingBox, centroid, closestOnSegment, dist, distToOutline, lerp2, pointInPoly } from './geom.js';
-import { doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph, themeOf, wallPieces, WITH_BACK } from './house.js';
+import { CHAIR_OUT, doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph, tableChairs, themeOf, wallPieces, WITH_BACK } from './house.js';
 import { MARKS, rng } from './textures.js';
 
 const WALL_TILE = 2.4; // metres of wall or floor covered by one texture
@@ -289,6 +289,15 @@ function piano(b, box, h, back, room, r) {
   }
 }
 
+/** Chair pushed in under a table: only its back shows, standing just outside the table edge. */
+function tuckedChair(b, c, tableH, r) {
+  const f = frameOf(c.edge, c.angle), A = c.angle, w = c.w, H = c.height, out = CHAIR_OUT, seat = Math.min(0.45, tableH - 0.2), t = 0.7 + r() * 0.3, X = w / 2 - 0.022;
+  for (const x of [-1, 1]) { b.box('wood', f(x * X, H / 2, out - 0.022), [0.044, H, 0.044], A, t); if (seat > 0.1) b.box('wood', f(x * X, seat / 2, -c.reach + 0.04), [0.04, seat, 0.04], A, t * 0.8); }
+  if (seat > 0.1) { b.box('wood', f(0, seat - 0.03, (out - c.reach) / 2), [w, 0.045, c.reach + out - 0.03], A, t * 0.9); b.soft('leather', f(0, seat + 0.005, (out - 0.05 - c.reach) / 2), [w - 0.04, 0.045, c.reach + out - 0.08], A, 1, 0.02); }
+  const low = seat + 0.1, n = Math.max(2, Math.round((H - low) / 0.13)), step = (H - low) / n;
+  for (let i = 0; i < n; i++) if (i === n - 1 || r() > 0.1) b.box('wood', f(0, low + step * (i + 0.5), out - 0.024), [w - 0.05, step - 0.025, 0.022], A + (r() - 0.5) * 0.02, t * (0.85 + r() * 0.3));
+}
+
 const MAKERS = { bed: gurney, table: operatingTable, couch: bench, chair: restraintChair, bench: plankBench, fridge: coldCabinet, 'garbage can': wasteBin, dresser: drawers, piano, other: cabinet };
 
 /** Heavy steel door drawn flat on a plane: `at` = middle of its bottom edge, `u` along it, `n` out of it. */
@@ -320,7 +329,7 @@ export class Asylum {
   build(house) {
     const key = JSON.stringify([house.rooms.map(({ anchor, ref, ...r }) => r), house.doorways, house.furniture, house.hazards]);
     if (key === this.key) return;
-    this.key = key;
+    this.key = null; // only counts as built once every room has worked
     for (const { group } of this.rooms.values()) { group.traverse((o) => o.geometry?.dispose()); this.root.remove(group); }
     this.rooms.clear(); this.house = house;
     const graph = roomGraph(house), mats = this.surfaces.mats;
@@ -337,6 +346,7 @@ export class Asylum {
       const seen = new Set([room.id]); for (let i = 0; i < 2; i++) for (const id of [...seen]) for (const e of graph[id]) seen.add(e.to);
       this.root.add(group); this.rooms.set(room.id, { group, lamp, seen });
     }
+    this.key = key;
   }
 
   buildRoom(b, house, room, r) {
@@ -377,16 +387,9 @@ export class Asylum {
     for (const d of house.doorways) if (d.rooms[0] === room.id && d.rooms[1]) this.passage(b, house, d, r);
     this.dressWalls(b, room, theme, free, items, r); this.rot(b, room, free, r);
     for (const f of items) {
-      const [body, back] = furnitureParts(f), box = boundingBox(body.points);
-      contactShadow(b, box);
-      // L-shaped couches and other odd outlines keep their exact shape, so they never block real floor.
-      if (area(body.points) < 0.85 * box.length * box.depth) {
-        const soft = f.type === 'bed' || f.type === 'couch'; steel = ['table', 'fridge', 'garbage can'].includes(f.type) ? 'metal' : 'wood'; b.prism(steel, body.points, 0, body.height, 0.75, soft ? 'cloth' : steel);
-        if (back) b.prism('wood', back.points, 0, back.height, 0.7);
-      } else {
-        MAKERS[f.type](b, box, body.height, back, room, r);
-        if (back && !WITH_BACK.includes(f.type)) b.prism('wood', back.points, 0, back.height, 0.7); // never leave a real back uncovered
-      }
+      // One odd shape must never take the whole asylum down: it falls back to a plain solid block.
+      try { this.furnish(b, house, room, f, r); }
+      catch (e) { console.error('Furniture fell back to a block:', f.type, e); for (const k of furnitureParts(f)) b.prism('wood', k.points, 0, k.height, 0.7); }
     }
     for (const h of house.hazards.filter((k) => (k.room || house.rooms[0].id) === room.id)) this.barricade(b, h, H);
     this.papers(b, house, room, r);
@@ -396,6 +399,20 @@ export class Asylum {
     b.box('metal', [at[0], H - 0.05, at[1]], theme === 'corridor' ? [1.2, 0.06, 0.16] : [0.42, 0.06, 0.42], A, 0.5);
     b.box('glow', [at[0], H - 0.095, at[1]], theme === 'corridor' ? [1.1, 0.03, 0.09] : [0.32, 0.03, 0.32], A, 1);
     return new THREE.Vector3(at[0], H - 0.35, at[1]);
+  }
+
+  furnish(b, house, room, f, r) {
+    const [body, back] = furnitureParts(f), box = boundingBox(body.points);
+    contactShadow(b, box);
+    // L-shaped couches and other odd outlines keep their exact shape, so they never block real floor.
+    if (area(body.points) < 0.85 * box.length * box.depth) {
+      const soft = f.type === 'bed' || f.type === 'couch', steel = ['table', 'fridge', 'garbage can'].includes(f.type) ? 'metal' : 'wood'; b.prism(steel, body.points, 0, body.height, 0.75, soft ? 'cloth' : steel);
+      if (back) b.prism('wood', back.points, 0, back.height, 0.7);
+    } else {
+      MAKERS[f.type](b, box, body.height, back, room, r);
+      if (back && !WITH_BACK.includes(f.type)) b.prism('wood', back.points, 0, back.height, 0.7); // never leave a real back uncovered
+    }
+    for (const c of tableChairs(house, f)) tuckedChair(b, c, f.height, r);
   }
 
   passage(b, house, d, r) {

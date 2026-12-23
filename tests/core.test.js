@@ -120,3 +120,25 @@ test('every furniture type survives a backup, and unknown ones become other', ()
   for (const t of ['bench', 'fridge', 'garbage can', 'dresser', 'piano', ...H.FURNITURE]) { f.type = t; assert.equal(H.parseHouse(JSON.parse(JSON.stringify(h))).furniture[0].type, t); }
   f.type = 'spaceship'; assert.equal(H.parseHouse(JSON.parse(JSON.stringify(h))).furniture[0].type, 'other');
 });
+
+test('a dining table gets four chairs a side and one at each end, a few inches out and up', () => {
+  const h = H.emptyHouse(), room = H.setRoom(h, [[0, 0], [6, 0], [6, 5], [0, 5]]).room ?? h.rooms[0];
+  const { item } = H.addFurniture(h, room, [[2, 0.75, 2], [4, 0.75, 2], [4, 0.75, 3], [2, 0.75, 3]], 'table');
+  assert.equal(H.tableChairs(h, item).length, 0);
+  room.name = 'Dining room'; const c = H.tableChairs(h, item);
+  assert.equal(c.length, 10); assert.ok(c.every((k) => Math.abs(k.height - 0.9) < 1e-9));
+  const xs = c.flatMap((k) => k.points.map((p) => p[0])), zs = c.flatMap((k) => k.points.map((p) => p[1]));
+  assert.ok(Math.abs(Math.min(...xs) - 1.9) < 1e-6 && Math.abs(Math.max(...xs) - 4.1) < 1e-6 && Math.abs(Math.min(...zs) - 1.9) < 1e-6 && Math.abs(Math.max(...zs) - 3.1) < 1e-6);
+  assert.equal(c.filter((k) => k.points.every((p) => p[1] <= 2 + 1e-6)).length, 4);
+  H.addFurniture(h, room, [[2, 0.45, 1.6], [2.5, 0.45, 1.6], [2.5, 0.45, 2.1], [2, 0.45, 2.1]], 'chair'); // one mapped by hand
+  assert.equal(H.tableChairs(h, item).length, 9);
+  item.chairs = false; assert.equal(H.tableChairs(h, item).length, 0);
+  assert.equal(H.parseHouse(JSON.parse(JSON.stringify(h))).furniture[0].chairs, false);
+});
+
+test('furniture only triggers the real-room fade when asked to; walls and hazards always do', () => {
+  const h = sampleHouse(), f = h.furniture.find((k) => k.type === 'table'), p = f.points.reduce((s, q) => [s[0] + q[0] / f.points.length, s[1] + q[1] / f.points.length], [0, 0]);
+  assert.equal(S.clearance(S.safetyShape(h), p).d, 0);
+  const calm = S.safetyShape(h, { furniture: false }); assert.ok(S.clearance(calm, p).d > 0.3);
+  assert.equal(calm.solids.length, h.hazards.length); assert.ok(calm.walls.length > 4);
+});

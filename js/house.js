@@ -160,6 +160,27 @@ export function addFurniture(house, room, pts, type) {
   return { item };
 }
 
+/** Dining chairs pushed in around a table: four on each long side, one at each end. On by itself in a dining room. */
+export const hasChairs = (house, f) => f.type === 'table' && (f.chairs ?? /dining/i.test(roomById(house, f.room)?.name || ''));
+export const CHAIR_OUT = 0.1, CHAIR_UP = 0.15; // how far the backs stick out past the table edge, and up above its top
+export function tableChairs(house, f) {
+  if (!hasChairs(house, f)) return [];
+  const box = boundingBox(f.points), room = roomById(house, f.room), others = [...house.furniture.filter((k) => k !== f), ...house.hazards], list = [];
+  const side = (angle, along, across, n) => {
+    const u = [Math.cos(angle), Math.sin(angle)], v = [-u[1], u[0]], w = Math.min(0.46, along / n * 0.86), at = (x, z) => [box.center[0] + u[0] * x + v[0] * z, box.center[1] + u[1] * x + v[1] * z];
+    for (let i = 0; i < n; i++) {
+      const x = along * ((i + 0.5) / n - 0.5), z = across / 2, points = [at(x - w / 2, z), at(x + w / 2, z), at(x + w / 2, z + CHAIR_OUT), at(x - w / 2, z + CHAIR_OUT)];
+      // Leave out a chair that would be in a wall, or where a real one has been mapped by hand.
+      if (room && points.some((p) => !pointInPoly(p, room.corners))) continue;
+      if (others.some((k) => [...points, at(x, z + CHAIR_OUT / 2)].some((p) => pointInPoly(p, k.points)))) continue;
+      list.push({ points, height: f.height + CHAIR_UP, edge: at(x, z), angle, w, reach: Math.min(0.4, across / 2 - 0.04) });
+    }
+  };
+  side(box.angle, box.length, box.depth, 4); side(box.angle + Math.PI, box.length, box.depth, 4);
+  side(box.angle + Math.PI / 2, box.depth, box.length, 1); side(box.angle - Math.PI / 2, box.depth, box.length, 1);
+  return list;
+}
+
 const inward = (pts, i) => {
   const a = pts[i], b = pts[(i + 1) % pts.length], L = dist(a, b) || 1, c = centroid(pts);
   const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
@@ -289,6 +310,7 @@ export function parseHouse(data) {
   });
   house.furniture = list(data.furniture).map((f) => {
     const item = { id: id(f.id), type: FURNITURE.includes(f.type) ? f.type : 'other', room: known(f.room), points: pts(f.points, 3), height: num(f.height) };
+    if (typeof f.chairs === 'boolean') item.chairs = f.chairs;
     const k = f.back;
     if (k && Number.isInteger(k.edge) && k.edge >= 0 && k.edge < item.points.length)
       item.back = { edge: k.edge, from: num(k.from), to: num(k.to), height: num(k.height) };

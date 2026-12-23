@@ -1,12 +1,12 @@
 // How close the player is to something solid. Pure maths, so it can be tested without a headset.
 import { closestOnSegment, dist, pointInPoly } from './geom.js';
-import { doorOnRoom, furnitureParts, roomById, wallPieces } from './house.js';
+import { doorOnRoom, furnitureParts, roomById, tableChairs, wallPieces } from './house.js';
 
 export const NEAR = 0.5;   // passthrough starts to show here
 export const FULL = 0.25;  // and has fully replaced the asylum here
 
-/** Everything the player could walk into, worked out once per map change. */
-export function safetyShape(house) {
+/** Everything the player could walk into, worked out once per map change. Furniture can be left out: it is drawn exactly where it really is. */
+export function safetyShape(house, { furniture = true } = {}) {
   const passages = [];
   for (const d of house.doorways) {
     const [p, q] = d.rooms.map((id) => id && roomById(house, id)).map((r) => r && doorOnRoom(d, r));
@@ -21,7 +21,7 @@ export function safetyShape(house) {
   }
   return {
     rooms: house.rooms.map((r) => r.corners), passages, walls,
-    solids: [...house.furniture.flatMap((f) => furnitureParts(f).map((k) => k.points)), ...house.hazards.map((h) => h.points)],
+    solids: [...(furniture ? house.furniture.flatMap((f) => [...furnitureParts(f), ...tableChairs(house, f)].map((k) => k.points)) : []), ...house.hazards.map((h) => h.points)],
   };
 }
 
