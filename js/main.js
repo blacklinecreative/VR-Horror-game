@@ -1,0 +1,153 @@
+import * as THREE from 'three';
+import { App } from './app.js';
+import { Store } from './storage.js';
+import { XRInput } from './input-xr.js';
+import { DesktopInput } from './input-desktop.js';
+import { sampleHouse } from './sample-house.js';
+import { solidHouse } from './view.js';
+import { area, compose, invert, yawOf } from './geom.js';
+import { emptyHouse } from './house.js';
+
+const $ = (id) => document.getElementById(id);
+const desktop = new URLSearchParams(location.search).get('desktop') === '1';
+
+const settings = { hand: 'right' };
+try { if (JSON.parse(localStorage.getItem('asylum.settings'))?.hand === 'left') settings.hand = 'left'; } catch { /* use defaults */ }
+const saveSettings = () => { try { localStorage.setItem('asylum.settings', JSON.stringify(settings)); } catch { /* not critical */ } };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setClearColor(0x000000, 0);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.xr.setFoveation(1);
+$('stage').append(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 60);
+scene.add(camera);
+const resize = () => {
+  if (renderer.xr.isPresenting) return;
+  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+};
+addEventListener('resize', resize); resize();
+
+// Desktop maps are kept apart from the headset map, so testing can never overwrite a real house.
+const store = new Store(desktop ? 'asylum.desktop.house' : 'asylum.house');
+const input = desktop ? new DesktopInput(renderer.domElement, sampleHouse()) : new XRInput(renderer, settings);
+const app = new App({ scene, camera, store, settings, saveSettings, input, desktop, renderer });
+globalThis.asylum = { app, renderer, scene }; // for debugging from the console
+
+let last = 0;
+renderer.setAnimationLoop((time, frame) => {
+  const dt = Math.min(0.1, (time - last) / 1000); last = time;
+  if (desktop || renderer.xr.isPresenting) {
+    app.update(time, dt, frame);
+    if (desktop) desktopFrame();
+    renderer.render(scene, camera);
+  }
+});
+
+// ---------- landing page ----------
+
+function listRooms() {
+  const box = $('rooms'), h = app.house;
+  box.replaceChildren(...h.rooms.map((r) => {
+    const row = document.createElement('div'), name = document.createElement('input'), info = document.createElement('span');
+    name.value = r.name; name.maxLength = 30; name.setAttribute('aria-label', `Name of ${r.name}`);
+    name.onchange = () => { r.name = name.value.trim() || r.name; name.value = r.name; app.save(); };
+    info.textContent = `${area(r.corners).toFixed(1)} m²`;
+    row.append(name, info);
+    return row;
+  }));
+  $('empty').hidden = h.rooms.length > 0;
+  $('export').disabled = !h.rooms.length;
+}
+app.onSaved = () => { if (!renderer.xr.isPresenting) listRooms(); };
+const status = (text, bad = false) => { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; };
+
+$('export').onclick = () => { store.exportFile(app.house); status('Backup saved to this device\'s Downloads. It is a plan of your home, so keep it private.'); };
+$('import').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0]; $('file').value = '';
+  if (!file) return;
+  try {
+    const house = await store.importFile(file);
+    if (app.house.rooms.length && !confirm(`Replace the current map (${app.house.rooms.length} rooms) with this file (${house.rooms.length} rooms)?`)) return;
+    app.house = house; app.save(); listRooms(); status(`Loaded ${house.rooms.length} rooms.`);
+    if (desktop) app.begin(null);
+  } catch (e) { status(e.message, true); }
+};
+
+const checks = [...document.querySelectorAll('#safety input')];
+let supported = false;
+const gate = () => { $('enter').disabled = !supported || !checks.every((c) => c.checked); };
+checks.forEach((c) => { c.onchange = gate; });
+
+$('enter').onclick = async () => {
+  $('enter').disabled = true; status('Starting...');
+  let session;
+  try {
+    session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['anchors', 'layers'] });
+    await renderer.xr.setSession(session);
+    renderer.xr.getReferenceSpace().addEventListener('reset', (e) => {
+      const t = e.transform;
+      app.onReset(t ? { x: t.position.x, y: t.position.y, z: t.position.z, yaw: yawOf(t.orientation) } : null);
+    });
+    app.begin(session);
+    if ([...(session.supportedFrameRates || [])].includes(72)) session.updateTargetFrameRate?.(72)?.catch(() => {});
+    if (session.environmentBlendMode === 'opaque') app.say('This headset is not showing passthrough. Check that it is turned on in Quest settings.', 'bad', 15000);
+    status('');
+  } catch (e) {
+    session?.end().catch(() => {});
+    status(`Could not start: ${e.message || e.name}. Allow the passthrough and spatial data prompts, then try again.`, true); gate();
+  }
+};
+renderer.xr.addEventListener('sessionend', () => { app.end(); resize(); listRooms(); checks.forEach((c) => { c.checked = false; }); gate(); status('Session ended. Your map is saved.'); });
+
+// ---------- desktop ----------
+
+let realRoot;
+function desktopFrame() {
+  input.head.decompose(camera.position, camera.quaternion, camera.scale);
+  const M = input.refFromReal;
+  realRoot.position.set(M.x, M.y, M.z); realRoot.rotation.set(0, M.yaw, 0);
+}
+
+if (desktop) {
+  document.body.classList.add('desktop');
+  realRoot = new THREE.Group();
+  realRoot.add(...solidHouse(sampleHouse(), { wall: 0x8d9094, floor: 0x6e6a66, ceiling: 0x55585c, furniture: 0xa09a94, hazard: 0x8a6060 }));
+  scene.add(realRoot);
+  if (!app.house.rooms.length && !store.error) app.house = sampleHouse();
+  input.onReset = (T) => app.onReset(T);
+  $('panel').append(app.panel.canvas);
+  const cv = app.panel.canvas;
+  const at = (e) => { const r = cv.getBoundingClientRect(); return app.panel.at((e.clientX - r.left) / r.width * cv.width, (e.clientY - r.top) / r.height * cv.height); };
+  cv.onmousemove = (e) => { const k = at(e); if (k !== app.panel.hover) { app.panel.hover = k; app.dirty = true; } };
+  cv.onmouseleave = () => { app.panel.hover = -1; app.dirty = true; };
+  cv.onclick = (e) => app.press(at(e));
+  $('sample').onclick = () => { app.house = sampleHouse(); input.refFromReal = { x: 0, y: 0, z: 0, yaw: 0 }; app.save(); start(); };
+  $('blank').onclick = () => { app.house = emptyHouse(); app.save(); start(); };
+  // Remember where the saved map sits in the pretend house, so a reload is already aligned.
+  const KEY = 'asylum.desktop.pose';
+  const saved = app.onSaved;
+  app.onSaved = () => { saved(); if (app.aligned) localStorage.setItem(KEY, JSON.stringify(compose(invert(input.refFromReal), app.align))); };
+  const start = () => {
+    app.begin(null);
+    if (app.house.rooms.length) {
+      let pose = null; try { pose = JSON.parse(localStorage.getItem(KEY)); } catch { /* start unshifted */ }
+      app.align = pose && Number.isFinite(pose.yaw) ? compose(input.refFromReal, pose) : app.align;
+      app.aligned = true; app.go('home'); app.rebuild();
+    }
+  };
+  start();
+} else {
+  listRooms();
+  if (store.error) status(store.error, true);
+  (async () => {
+    try { supported = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); } catch { supported = false; }
+    if (!supported) status('This browser cannot show passthrough VR. Open this page in Meta Quest Browser, or use the desktop test.', true);
+    gate();
+  })();
+}

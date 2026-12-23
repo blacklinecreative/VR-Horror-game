@@ -1,0 +1,4 @@
+# Never commit room maps
+asylum-house*.json
+*.house.json
+node_modules/

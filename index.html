@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asylum Home</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<main>
+  <h1>Asylum Home</h1>
+  <p class="stage">Stage 1: map your home. No monsters yet.</p>
+
+  <section id="safety">
+    <h2>Before you put it on</h2>
+    <label><input type="checkbox"> The floor is clear: no toys, cables, rugs or low furniture in the way.</label>
+    <label><input type="checkbox"> Everyone at home knows I am in VR.</label>
+    <label><input type="checkbox"> Pets and small children are in another room.</label>
+    <label><input type="checkbox"> I will walk slowly. <b>B</b> or <b>Y</b> shows my real room at any time.</label>
+  </section>
+  <button id="enter" disabled>Enter</button>
+  <p id="status" role="status"></p>
+
+  <section>
+    <h2>Your map</h2>
+    <p id="empty">Nothing mapped yet. It is saved only on this headset, never uploaded.</p>
+    <div id="rooms"></div>
+    <div class="row">
+      <button id="export" class="small">Save backup file</button>
+      <button id="import" class="small">Load backup file</button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </section>
+
+  <section>
+    <h2>Controls</h2>
+    <table>
+      <tr><th>Right trigger</th><td>Record a point, or press a menu button</td></tr>
+      <tr><th>Right grip</th><td>Finish the shape</td></tr>
+      <tr><th>A</th><td>Undo the last point</td></tr>
+      <tr><th>B or Y</th><td>Show the real room</td></tr>
+      <tr><th>X</th><td>Hide or show the menu on your left hand</td></tr>
+    </table>
+    <p><a href="?desktop=1">Open the desktop test</a></p>
+  </section>
+</main>
+
+<div id="desk">
+  <div id="cross"></div>
+  <div id="panel"></div>
+  <div id="help">
+    <b>WASD</b> walk · <b>click view</b> look (<b>Esc</b> frees mouse) · <b>click / Space</b> trigger · <b>Enter</b> finish · <b>Z</b> undo ·
+    <b>B</b> real room · <b>1-9</b> menu buttons · <b>R</b> recenter · <b>Shift+R</b> recenter, position lost
+    <button id="sample" class="small">Load sample house</button> <button id="blank" class="small">Start empty map</button>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

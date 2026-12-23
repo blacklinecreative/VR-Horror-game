@@ -1,0 +1,31 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: #0b100e; color: #e4ebe7; font: 20px/1.5 system-ui, sans-serif; }
+#stage { position: fixed; inset: 0; visibility: hidden; }
+main { position: relative; max-width: 720px; margin: 0 auto; padding: 32px 24px 80px; }
+h1 { font-size: 44px; margin: 0; color: #b9f5d3; }
+h2 { font-size: 24px; margin: 36px 0 12px; }
+.stage { margin: 4px 0 0; color: #9fb3a9; }
+label { display: flex; gap: 14px; align-items: flex-start; padding: 12px 0; cursor: pointer; }
+label input { width: 28px; height: 28px; flex: none; accent-color: #2fae78; }
+button { font: bold 20px system-ui, sans-serif; color: #fff; background: #1f7a52; border: 0; border-radius: 8px; padding: 14px 22px; min-height: 52px; cursor: pointer; }
+button:hover, button:focus-visible { background: #2a9c69; }
+button:disabled { background: #26352e; color: #93a39b; cursor: default; }
+#enter { width: 100%; font-size: 30px; padding: 22px; margin-top: 16px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+.small { background: #2d4238; font-size: 18px; }
+#status { min-height: 30px; color: #b9f5d3; }
+#status.bad { color: #ff9d9d; }
+#rooms div { display: flex; gap: 14px; align-items: center; margin: 8px 0; }
+#rooms input { flex: 1; min-width: 0; font: inherit; color: inherit; background: #17221d; border: 1px solid #3c5a4c; border-radius: 8px; padding: 10px 14px; }
+th { text-align: left; padding: 6px 24px 6px 0; vertical-align: top; white-space: nowrap; }
+a { color: #6fe0ab; }
+#desk { display: none; }
+.desktop main { display: none; }
+.desktop #stage { visibility: visible; }
+.desktop #desk { display: block; }
+#cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fff; pointer-events: none; }
+#panel canvas { position: fixed; right: 16px; top: 16px; height: min(78vh, 720px); cursor: pointer; }
+#help { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px; font-size: 15px; background: rgba(0, 0, 0, .75); }
+#help .small { font-size: 14px; min-height: 0; padding: 6px 10px; margin-left: 8px; }
