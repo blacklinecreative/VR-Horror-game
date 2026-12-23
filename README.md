@@ -1,7 +1,7 @@
-# Asylum Home
+# House of Worlds
 
-A WebXR horror game for the Meta Quest 2 browser that turns your own home into an abandoned asylum at the same size and shape.
-You walk through it for real.
+WebXR games for the Meta Quest 2 browser that turn your own home into another place at the same size and shape.
+You walk through it for real. The first world is Haunted Asylum; Endless Palace, The Heist and Tiny World are on the home screen but not built yet.
 
 **Play:** https://blacklinecreative.github.io/VR-Horror-game/ (in Meta Quest Browser)
 **Desktop test:** https://blacklinecreative.github.io/VR-Horror-game/?desktop=1
@@ -33,6 +33,9 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `tools/bake_textures.py` | Makes `assets/` from [Poly Haven](https://polyhaven.com) scans (CC0, free for any use) |
 | `js/sight.js` | Which rooms could be in view, so hidden ones can change |
 | `js/safety.js` | Distance to anything solid, and when to show the real room |
+| `js/home.js`, `js/modes.js` | Home screen, and the list of worlds on it |
+| `tools/posters.js`, `tools/bake_posters.cjs` | Render the home screen pictures of the palace, heist and tiny worlds |
+| `assets/fonts/` | Title fonts, each with its open licence |
 | `js/director.js` | What the monster does and when scares may happen, including the safety rules |
 | `js/paths.js` | Where the monster can walk: through doorways, never through walls |
 | `js/round.js` | One round: turns the director's decisions into pictures, sound and vibration |

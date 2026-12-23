@@ -3,80 +3,102 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Asylum Home</title>
+<title>House of Worlds</title>
+<meta name="description" content="Walk through your own home, turned into another world. For Meta Quest.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
-  "./js/anchors.js": "./js/anchors.js?v=9",
-  "./js/app.js": "./js/app.js?v=9",
-  "./js/asylum.js": "./js/asylum.js?v=9",
-  "./js/audio.js": "./js/audio.js?v=9",
-  "./js/geom.js": "./js/geom.js?v=9",
-  "./js/house.js": "./js/house.js?v=9",
-  "./js/input-desktop.js": "./js/input-desktop.js?v=9",
-  "./js/input-xr.js": "./js/input-xr.js?v=9",
-  "./js/panel.js": "./js/panel.js?v=9",
-  "./js/safety.js": "./js/safety.js?v=9",
-  "./js/monster.js": "./js/monster.js?v=9",
-  "./js/battery.js": "./js/battery.js?v=9",
-  "./js/batch.js": "./js/batch.js?v=9",
-  "./js/torch.js": "./js/torch.js?v=9",
-  "./js/round.js": "./js/round.js?v=9",
-  "./js/synth.js": "./js/synth.js?v=9",
-  "./js/director.js": "./js/director.js?v=9",
-  "./js/paths.js": "./js/paths.js?v=9",
-  "./js/sight.js": "./js/sight.js?v=9",
-  "./js/sample-house.js": "./js/sample-house.js?v=9",
-  "./js/storage.js": "./js/storage.js?v=9",
-  "./js/textures.js": "./js/textures.js?v=9",
-  "./js/view.js": "./js/view.js?v=9"
+  "./js/anchors.js": "./js/anchors.js?v=10",
+  "./js/app.js": "./js/app.js?v=10",
+  "./js/asylum.js": "./js/asylum.js?v=10",
+  "./js/audio.js": "./js/audio.js?v=10",
+  "./js/geom.js": "./js/geom.js?v=10",
+  "./js/home.js": "./js/home.js?v=10",
+  "./js/modes.js": "./js/modes.js?v=10",
+  "./js/house.js": "./js/house.js?v=10",
+  "./js/input-desktop.js": "./js/input-desktop.js?v=10",
+  "./js/input-xr.js": "./js/input-xr.js?v=10",
+  "./js/panel.js": "./js/panel.js?v=10",
+  "./js/safety.js": "./js/safety.js?v=10",
+  "./js/monster.js": "./js/monster.js?v=10",
+  "./js/battery.js": "./js/battery.js?v=10",
+  "./js/batch.js": "./js/batch.js?v=10",
+  "./js/torch.js": "./js/torch.js?v=10",
+  "./js/round.js": "./js/round.js?v=10",
+  "./js/synth.js": "./js/synth.js?v=10",
+  "./js/director.js": "./js/director.js?v=10",
+  "./js/paths.js": "./js/paths.js?v=10",
+  "./js/sight.js": "./js/sight.js?v=10",
+  "./js/sample-house.js": "./js/sample-house.js?v=10",
+  "./js/storage.js": "./js/storage.js?v=10",
+  "./js/textures.js": "./js/textures.js?v=10",
+  "./js/view.js": "./js/view.js?v=10"
 } }
 </script>
 </head>
 <body>
 <div id="stage"></div>
 <main>
-  <h1>Asylum Home</h1>
-  <p class="stage">Stage 2: your home, abandoned. No monsters yet.</p>
-
-  <section id="safety">
-    <h2>Before you put it on</h2>
-    <label><input type="checkbox"> The floor is clear: no toys, cables, rugs or low furniture in the way.</label>
-    <label><input type="checkbox"> Everyone at home knows I am in VR.</label>
-    <label><input type="checkbox"> Pets and small children are in another room.</label>
-    <label><input type="checkbox"> I will walk slowly. <b>B</b> or <b>Y</b> shows my real room at any time.</label>
+  <div id="pics" aria-hidden="true"></div>
+  <header>
+    <h1>House of Worlds</h1>
+    <nav>
+      <button type="button" data-open="map">House map</button>
+      <button type="button" data-open="controls">Controls</button>
+    </nav>
+  </header>
+  <section id="hero" aria-live="polite">
+    <h2 id="title"></h2>
+    <p id="line"></p>
+    <button type="button" id="play" data-open="start">Play</button>
+    <p id="soon" hidden>Not built yet</p>
+    <p id="about"></p>
+    <p id="note" role="status" hidden></p>
   </section>
-  <section class="option">
-    <label><input type="checkbox" id="wide"> <span><b>Whole-house mode (experimental).</b> Asks the headset to hide its boundary so you can walk from room to room.
+  <div id="modes" role="group" aria-label="Choose a world"></div>
+
+  <dialog id="start" aria-labelledby="start-title">
+    <h2 id="start-title">Before you put it on</h2>
+    <div id="safety">
+      <label><input type="checkbox"> <span>The floor is clear: no toys, cables, rugs or low furniture in the way.</span></label>
+      <label><input type="checkbox"> <span>Everyone at home knows I am in VR.</span></label>
+      <label><input type="checkbox"> <span>Pets and small children are in another room.</span></label>
+      <label><input type="checkbox"> <span>I will walk slowly. <b>B</b> or <b>Y</b> shows my real room at any time.</span></label>
+    </div>
+    <label class="option"><input type="checkbox" id="wide"> <span><b>Whole-house mode (experimental).</b> Asks the headset to hide its boundary so you can walk from room to room.
       If it works, the headset will <b>not</b> warn you about walls. Mark stairs, glass and steps as hazards first. The game cannot see people or pets, and with the boundary hidden the headset may not outline them either, so only use this when nobody else is walking around.</span></label>
-  </section>
-  <button id="enter" disabled>Enter</button>
-  <p id="status" role="status"></p>
+    <p id="status" role="status"></p>
+    <div class="row end"><button type="button" data-close>Back</button><button type="button" id="enter" disabled>Enter</button></div>
+  </dialog>
 
-  <section>
-    <h2>Your map</h2>
-    <p id="empty">Nothing mapped yet. It is saved only on this headset, never uploaded.</p>
+  <dialog id="map" aria-labelledby="map-title">
+    <h2 id="map-title">House map</h2>
+    <p>Every world uses this map. It is saved only on this device and never uploaded.</p>
+    <p id="empty">Nothing mapped yet. On your Quest, choose Haunted Asylum and map your first room.</p>
     <div id="rooms"></div>
     <div class="row">
-      <button id="export" class="small">Save backup file</button>
-      <button id="import" class="small">Load backup file</button>
+      <button type="button" id="export">Save backup file</button>
+      <button type="button" id="import">Load backup file</button>
       <input id="file" type="file" accept=".json,application/json" hidden>
     </div>
-  </section>
+    <p id="mapstatus" role="status"></p>
+    <div class="row end"><button type="button" data-close autofocus>Close</button></div>
+  </dialog>
 
-  <section>
-    <h2>Controls</h2>
+  <dialog id="controls" aria-labelledby="controls-title">
+    <h2 id="controls-title">Controls</h2>
     <table>
-      <tr><th>Right trigger</th><td>Record a point, press a menu button, or switch the flashlight</td></tr>
-      <tr><th>Right grip</th><td>Finish the shape</td></tr>
+      <tr><th>Right trigger</th><td>Flashlight, menu buttons, and recording a point while mapping</td></tr>
+      <tr><th>Right grip</th><td>Finish the shape you are mapping</td></tr>
       <tr><th>A</th><td>Undo the last point</td></tr>
       <tr><th>B or Y</th><td>Pause and show the real room</td></tr>
       <tr><th>X</th><td>Hide or show the menu on your left hand</td></tr>
     </table>
-    <p><a href="?desktop=1">Open the desktop test</a></p>
-  </section>
+    <p><a href="?desktop=1">Try the asylum on a computer</a></p>
+    <div class="row end"><button type="button" data-close>Close</button></div>
+  </dialog>
 </main>
 
 <div id="desk">
@@ -88,6 +110,7 @@
     <button id="sample" class="small">Load sample house</button> <button id="blank" class="small">Start empty map</button>
   </div>
 </div>
-<script type="module" src="js/main.js?v=9"></script>
+<script type="module" src="js/home.js?v=10"></script>
+<script type="module" src="js/main.js?v=10"></script>
 </body>
 </html>

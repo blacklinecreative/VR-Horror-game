@@ -7,6 +7,7 @@ import { sampleHouse } from './sample-house.js';
 import { solidHouse } from './view.js';
 import { area, compose, invert, yawOf } from './geom.js';
 import { emptyHouse } from './house.js';
+import { setRooms } from './home.js';
 
 const $ = (id) => document.getElementById(id);
 const desktop = new URLSearchParams(location.search).get('desktop') === '1';
@@ -63,12 +64,13 @@ function listRooms() {
     return row;
   }));
   $('empty').hidden = h.rooms.length > 0;
-  $('export').disabled = !h.rooms.length;
+  $('export').disabled = !h.rooms.length; setRooms(h.rooms.length);
 }
 app.onSaved = () => { if (!renderer.xr.isPresenting) listRooms(); };
-const status = (text, bad = false) => { $('status').textContent = text; $('status').className = bad ? 'bad' : ''; };
+const status = (text, bad = false, where = 'status') => { $(where).textContent = text; $(where).className = bad ? 'bad' : ''; };
+const note = (text) => { $('note').textContent = text; $('note').hidden = false; }; // on the home screen itself
 
-$('export').onclick = () => { store.exportFile(app.house); status('Backup saved to this device\'s Downloads. It is a plan of your home, so keep it private.'); };
+$('export').onclick = () => { store.exportFile(app.house); status('Backup saved to this device\'s Downloads. It is a plan of your home, so keep it private.', false, 'mapstatus'); };
 $('import').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const file = $('file').files[0]; $('file').value = '';
@@ -76,9 +78,9 @@ $('file').onchange = async () => {
   try {
     const house = await store.importFile(file);
     if (app.house.rooms.length && !confirm(`Replace the current map (${app.house.rooms.length} rooms) with this file (${house.rooms.length} rooms)?`)) return;
-    app.house = house; app.save(); listRooms(); status(`Loaded ${house.rooms.length} rooms.`);
+    app.house = house; app.save(); listRooms(); status(`Loaded ${house.rooms.length} rooms.`, false, 'mapstatus');
     if (desktop) app.begin(null);
-  } catch (e) { status(e.message, true); }
+  } catch (e) { status(e.message, true, 'mapstatus'); }
 };
 
 const checks = [...document.querySelectorAll('#safety input')];
@@ -164,10 +166,10 @@ if (desktop) {
   start();
 } else {
   listRooms();
-  if (store.error) status(store.error, true);
+  if (store.error) { note(store.error); status(store.error, true, 'mapstatus'); }
   (async () => {
     try { supported = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); } catch { supported = false; }
-    if (!supported) status('This browser cannot show passthrough VR. Open this page in Meta Quest Browser, or use the desktop test.', true);
+    if (!supported) { status('This browser cannot show passthrough VR. Open this page in the browser on your Quest.', true); if (!store.error) note('To play, open this page in the browser on your Quest headset.'); }
     gate();
   })();
 }
