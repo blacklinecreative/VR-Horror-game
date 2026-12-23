@@ -6,7 +6,7 @@ export function wrap(g, text, width) {
   const out = []; for (const para of text.split('\n')) { let line = ''; for (const word of para.split(' ')) { const next = line ? `${line} ${word}` : word; if (line && g.measureText(next).width > width) { out.push(line); line = word; } else line = next; } out.push(line); } return out;
 }
 
-class Card {
+export class Card {
   constructor(w, h, px, ahead, drop, order) {
     this.cv = document.createElement('canvas'); this.cv.width = px; this.cv.height = Math.round(px * h / w); this.g = this.cv.getContext('2d'); this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace;
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, opacity: 0, fog: false, depthTest: false })); this.mesh.renderOrder = order; this.mesh.visible = false; this.ahead = ahead; this.drop = drop; this.dir = null; this.want = 0;

@@ -35,7 +35,7 @@ const FRAG = /* glsl */`
     #else
       float metal = clamp( ( 1.0 - tex.a ) * 2.0, 0.0, 1.0 );
     #endif
-    vec3 base = tex.rgb * uTint, G = normalize( vNor ), N = G, V = normalize( vEye - vPos ); float gloss = uGloss;
+    vec3 base = tex.rgb * uTint, G = normalize( vNor + vec3( 1e-5 ) ), N = G, V = normalize( vEye - vPos ); float gloss = uGloss;
     #ifdef DOUBLE
       if ( ! gl_FrontFacing ) { G = - G; N = G; }
     #endif
@@ -69,8 +69,9 @@ const FRAG = /* glsl */`
     #endif
     if ( uCapture < 0.5 ) {
       col = mix( uFog, col, exp( - uFogK * length( vEye - vPos ) ) ) * uExposure;
-      col = clamp( ( col * ( 2.51 * col + 0.03 ) ) / ( col * ( 2.43 * col + 0.59 ) + 0.14 ), 0.0, 1.0 );
+      col = mix( vec3( lum( col ) ), col, 0.8 ); col = clamp( ( col * ( 2.51 * col + 0.03 ) ) / ( col * ( 2.43 * col + 0.59 ) + 0.14 ), 0.0, 1.0 );
     }
+    else col = min( max( col, vec3( 0.0 ) ), vec3( 12.0 ) );
     gl_FragColor = vec4( col, uAlpha );
     if ( uCapture < 0.5 ) {
       #include <colorspace_fragment>
@@ -86,32 +87,45 @@ export class Lit {
     const v = (x, y, z) => ({ value: new THREE.Vector3(x, y, z) }), n = (value) => ({ value });
     this.white = plain(); this.metal = plain(255, 255, 255, 128); this.flat = plain(128, 128, 200, 255, false);
     /** Shared by every material, so one change reaches everything. */
-    this.u = { uEnv: n(null), uBoxLo: v(-3, 0, -3), uBoxHi: v(3, 2.5, 3), uEnvAt: v(0, 1.3, 0), uLamp: v(0, 2.2, 0), uFog: v(0, 0, 0), uFogK: n(0), uExposure: n(1), uCapture: n(0), uPower: n(1), uToHouse: n(new THREE.Matrix4()),
-      uHandAt: v(0, 0, 0), uHandDir: v(0, 0, -1), uHand: v(0, 0, 0), uHandCone: n(-1), uWake: n(new THREE.Vector4(0, 0, 0, 0)) };
+    this.u = { uEnv: n(null), uBoxLo: v(-3, 0, -3), uBoxHi: v(3, 2.5, 3), uEnvAt: v(0, 1.3, 0), uLamp: v(0, 2.2, 0), uFog: v(0, 0, 0), uFogK: n(0), uExposure: n(0.56), uCapture: n(0), uPower: n(1), uToHouse: n(new THREE.Matrix4()),
+      uHandAt: v(0, 0, 0), uHandDir: v(0, 0, -1), uHand: v(0, 0, 0), uHandCone: n(-1), uWake: n(new THREE.Vector4(0, 0, 0, 0)), uGrey: n(0) };
     this.all = [];
   }
+  /** Before anything in a room is drawn, the shared numbers are switched to that room: its reflections, size, lamp and mood. */
+  bind(air) { const u = this.u; return (r, s, c, g, m) => { u.uEnv.value = air.env; u.uBoxLo.value = air.lo; u.uBoxHi.value = air.hi; u.uEnvAt.value = air.at; u.uLamp.value = air.lamp; u.uWake.value = air.wake; u.uGrey.value = air.grey; u.uPower.value = air.power; m.uniformsNeedUpdate = true; }; }
+  /** A window on the world outside: a panorama looked up by direction, so it seems endlessly far away. */
+  view(map, { dim = 1, turn = 0, spell = true } = {}) {
+    const m = new THREE.ShaderMaterial({ uniforms: { ...this.u, map: { value: map }, uDim: { value: dim }, uTurn: { value: turn } }, side: THREE.DoubleSide,
+      vertexShader: 'varying vec3 vPos, vEye; uniform mat4 uToHouse; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vPos = ( uToHouse * w ).xyz; vEye = ( uToHouse * vec4( cameraPosition, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vPos, vEye; uniform sampler2D map; uniform float uDim, uTurn, uCapture, uGrey, uPower; uniform vec4 uWake;
+        void main() { vec3 d = normalize( vPos - vEye ); vec2 uv = vec2( atan( d.z, d.x ) / 6.2831853 + uTurn, asin( clamp( d.y, -1.0, 1.0 ) ) / 3.14159265 + 0.5 ); vec3 c = textureLod( map, uv, 0.0 ).rgb * uDim;
+          ${spell ? 'float wd = distance( vPos, uWake.xyz ), k = uGrey * smoothstep( uWake.w - 0.25, uWake.w, wd ); c = mix( c, vec3( dot( c, vec3( 0.21, 0.72, 0.07 ) ) ) * vec3( 0.3, 0.34, 0.42 ), k * 0.94 );' : ''}
+          if ( uCapture > 0.5 ) c *= 1.6; gl_FragColor = vec4( c, 1.0 ); if ( uCapture < 0.5 ) {
+          #include <colorspace_fragment>
+          } }` });
+    this.all.push(m); return m;
+  }
   /**
-   * Options: map, bumps, gloss, tint, bump, probe (moving things: light comes from uniforms), cutout (leaves), double, spell (can be asleep), grey, alpha.
+   * Options: map, bumps, gloss, tint, bump, probe (moving things: light comes from uniforms), cutout (leaves), double, spell (can be asleep), alpha.
    */
-  material({ map = this.white, bumps = null, gloss = 1, tint = [1, 1, 1], bump = 1, probe = false, cutout = false, double = false, spell = false, grey = null, alpha = 1, ...more } = {}) {
+  material({ map = this.white, bumps = null, gloss = 1, tint = [1, 1, 1], bump = 1, probe = false, cutout = false, double = false, spell = false, alpha = 1, ...more } = {}) {
     const defines = {}; if (bumps) defines.BUMPS = ''; if (probe) defines.PROBE = ''; if (cutout) defines.CUTOUT = ''; if (double || cutout) defines.DOUBLE = ''; if (spell) defines.SPELL = '';
-    const uniforms = { ...this.u, map: { value: map }, bumps: { value: bumps }, uBump: { value: bump }, uGloss: { value: gloss }, uTint: { value: new THREE.Vector3(...tint) }, uGrey: grey || { value: 0 }, uGlow: { value: 0 }, uGlowCol: { value: new THREE.Vector3(1, 1, 1) }, uAlpha: { value: alpha } };
+    const uniforms = { ...this.u, map: { value: map }, bumps: { value: bumps }, uBump: { value: bump }, uGloss: { value: gloss }, uTint: { value: new THREE.Vector3(...tint) }, uGlow: { value: 0 }, uGlowCol: { value: new THREE.Vector3(1, 1, 1) }, uAlpha: { value: alpha } };
     if (probe) Object.assign(uniforms, { uUp: { value: new THREE.Vector3(1, 1, 1) }, uDown: { value: new THREE.Vector3(0.4, 0.4, 0.4) }, uSide: { value: new THREE.Vector3(0.5, 0.5, 0.5) }, uSideDir: { value: new THREE.Vector3(0, 1, 0) } });
     const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms, defines, side: double || cutout ? THREE.DoubleSide : THREE.FrontSide, transparent: alpha < 1, ...more });
     this.all.push(m); return m;
   }
+  /** The same material with its own colour and light, for a second guard or another dragon. */
+  copy(m) { const u = { ...m.uniforms }; for (const k of ['uUp', 'uDown', 'uSide', 'uSideDir', 'uTint', 'uGlow', 'uGlowCol', 'uGloss', 'uAlpha']) if (u[k]) u[k] = { value: u[k].value.clone?.() ?? u[k].value }; const c = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, defines: { ...m.defines }, side: m.side, transparent: m.transparent }); this.all.push(c); return c; }
   dispose() { for (const m of this.all) m.dispose(); this.all = []; }
 }
 
 /** Takes the picture of a room that its shiny things reflect. One side per call, so it never costs a dropped frame. */
 export class Mirror {
-  constructor(lit, size = 128) { this.lit = lit; this.make = () => { const t = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); t.texture.generateMipmaps = false; return t; }; this.cams = null; }
-  *shoot(renderer, scene, group, at, before, after) {
-    const target = this.make(), cam = new THREE.CubeCamera(0.05, 30, target); cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); group.add(cam); cam.position.set(...at);
-    for (let i = 0; i < 6; i++) {
-      before(); cam.updateMatrixWorld(true); const xr = renderer.xr.enabled, old = renderer.getRenderTarget(); renderer.xr.enabled = false; this.lit.u.uCapture.value = 1; target.texture.generateMipmaps = i === 5;
-      renderer.setRenderTarget(target, i); renderer.clear(); renderer.render(scene, cam.children[i]); renderer.setRenderTarget(old); renderer.xr.enabled = xr; this.lit.u.uCapture.value = 0; after(); if (i < 5) yield;
-    }
-    group.remove(cam); return target;
+  constructor(size = 128) { this.size = size; }
+  *shoot(renderer, scene, at, draw) {
+    const target = new THREE.WebGLCubeRenderTarget(this.size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), cam = new THREE.CubeCamera(0.05, 30, target); cam.coordinateSystem = renderer.coordinateSystem; cam.updateCoordinateSystem(); scene.add(cam); cam.position.set(...at);
+    for (let i = 0; i < 6; i++) { cam.updateMatrixWorld(true); target.texture.generateMipmaps = i === 5; draw(cam.children[i], target, i); if (i < 5) yield; }
+    scene.remove(cam); yield target;
   }
 }

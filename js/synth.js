@@ -1,5 +1,6 @@
 // Every sound in the asylum, worked out from noise and sine waves. Pure number crunching: { name: Float32Array } at RATE.
 import { rng } from './geom.js';
+import { extra } from './sounds-extra.js';
 export const RATE = 24000;
 const TAU = Math.PI * 2;
 
@@ -49,6 +50,9 @@ const SOUNDS = {
     for (const [f, g, w] of [[38, 1, 1], [57.2, 0.6, 2], [76.5, 0.35, 3], [101.9, 0.18, 1], [151, 0.07, 5]]) { const F = whole(f), o = r() * 6; for (let i = 0; i < a.length; i++) { const t = i / RATE; a[i] += Math.sin(TAU * F * t + o) * g * (0.65 + 0.35 * Math.sin(TAU * w * t / s + o)); } }
     const n = band(hiss(r, s + 1), (t) => 260 + 90 * Math.sin(TAU * (t % s) / s), 2.5); for (let i = 0; i < a.length; i++) { const k = Math.min(1, i / RATE); a[i] += (n[i] * k + (n[i + a.length] || 0) * (1 - k)) * 0.5; } return a; },
 };
+const CORE = Object.keys(SOUNDS); Object.assign(SOUNDS, extra({ make, band, hiss, mixIn, shape, ring, voice, RATE }));
+/** The asylum only needs its own; the other worlds ask for the rest when they are picked. */
+export { CORE };
 const PEAK = { scream: 0.85, sting: 0.8, hurt: 0.8, drone: 0.5 };
 export const NAMES = Object.keys(SOUNDS);
 export function synth(name) { const a = SOUNDS[name](rng(`sound:${name}`)); if (name === 'drone') { let m = 0; for (const v of a) m = Math.max(m, Math.abs(v)); return a.map((v) => v / m * PEAK.drone); } return level(a, PEAK[name] || 0.7); }

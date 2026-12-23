@@ -54,7 +54,7 @@ def person(out, name):
     if eyes: H.add_mhclo_asset(folder(eyes[-1]), me, asset_type='Eyes', subdiv_levels=0, material_type='GAMEENGINE')
     brows = os.path.join(D, 'eyebrows')
     if os.path.isdir(brows): H.add_mhclo_asset(folder('eyebrows/' + ('eyebrow010' if 'eyebrow010' in os.listdir(brows) else sorted(os.listdir(brows))[0])), me, asset_type='Eyebrows', subdiv_levels=0, material_type='GAMEENGINE')
-    bones = {b.name: b for b in rig.data.bones}; at = lambda n: rig.matrix_world @ bones[n].head_local
+    bpy.context.view_layer.update(); bones = {b.name: b for b in rig.data.bones}; at = lambda n: rig.matrix_world @ bones[n].head_local
     parts = []; budget = {'body': 4200, 'clothes': 5200, 'shoes': 700, 'hair': 1800, 'eyes': 300, 'eyebrows': 120}
     for o in [o for o in bpy.context.scene.objects if o.type == 'MESH']:
         kind = 'body' if o == me else next((k for k in ('eyebrow', 'hair', 'eyes', 'shoes') if k in str(o.data.materials[0].name if o.data.materials else '').lower() or k in o.name.lower() or any(k == x.split('/')[0] and x.split('/')[1] in o.name for x in wear)), 'clothes'); kind = 'eyebrows' if kind == 'eyebrow' else kind

@@ -1,13 +1,15 @@
 // Plays the generated sounds from real places around the player.
-import { echo, NAMES, RATE, synth } from './synth.js';
+import { CORE, echo, NAMES, RATE, synth } from './synth.js';
 
 export class Sound {
   constructor() {
     this.ctx = null; this.next = 0; this.data = {}; this.buffers = {}; this.voices = 0; this.quiet = true;
     // Work the sounds out one at a time while the page is idle, so nothing stutters later
-    const list = [...NAMES], step = () => { const n = list.shift(); if (n) { this.data[n] = synth(n); setTimeout(step, 15); } else this.done = true; };
-    if (typeof window !== 'undefined') setTimeout(step, 300);
+    this.todo = [...CORE]; if (typeof window !== 'undefined') setTimeout(() => this.work(), 300);
   }
+  work() { const n = this.todo.shift(); this.done = !n; if (n) { this.data[n] = this.data[n] || synth(n); setTimeout(() => this.work(), 15); } }
+  /** The palace and the heist have many more sounds; they are made once one of those is picked. */
+  more() { if (this.asked) return; this.asked = true; const idle = this.done; this.todo.push(...NAMES.filter((n) => !CORE.includes(n))); if (idle) this.work(); }
 
   /** Browsers only allow sound after a tap or click, so call this from one. */
   unlock() {
@@ -61,6 +63,13 @@ export class Sound {
     if (at) { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; if (p.positionX) { p.positionX.value = at[0]; p.positionY.value = at[1]; p.positionZ.value = at[2]; } else p.setPosition(...at); g.connect(p).connect(this.master); } else g.connect(this.master);
     const w = ctx.createGain(); w.gain.value = 0.25 + Math.min(0.6, d * 0.06 + doors * 0.15); g.connect(w).connect(this.wet);
     this.voices++; s.onended = () => { this.voices--; }; s.start(ctx.currentTime + delay); this.lastPlayed = name; return true;
+  }
+
+  /** A sound that goes on for as long as it is called every frame, such as a spell being held. Fades out by itself. */
+  keep(name, gain, rate = 1) {
+    if (!this.live) return; const all = this.keeps = this.keeps || {}, t = this.ctx.currentTime; let k = all[name];
+    if (!k) { const b = this.buffer(name); if (!b) return; k = all[name] = { s: this.ctx.createBufferSource(), g: this.ctx.createGain() }; k.s.buffer = b; k.s.loop = true; k.g.gain.value = 0; k.s.connect(k.g).connect(this.master); k.s.start(); }
+    k.g.gain.cancelScheduledValues(t); k.g.gain.setTargetAtTime(gain, t, 0.05); k.g.gain.setTargetAtTime(0, t + 0.12, 0.06); k.s.playbackRate.setTargetAtTime(rate, t, 0.05);
   }
 
   thump(at, volume) {
