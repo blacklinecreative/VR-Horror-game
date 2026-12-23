@@ -11,8 +11,8 @@ export class Panel {
     this.g = this.canvas.getContext('2d');
     this.tex = new THREE.CanvasTexture(this.canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.generateMipmaps = false; this.tex.minFilter = THREE.LinearFilter;
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(PANEL.w, PANEL.h), new THREE.MeshBasicMaterial({ map: this.tex, side: THREE.DoubleSide }));
-    this.mesh.renderOrder = 10;
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(PANEL.w, PANEL.h), new THREE.MeshBasicMaterial({ map: this.tex, side: THREE.DoubleSide, fog: false, transparent: true }));
+    this.mesh.renderOrder = 1000; // after the passthrough veil, so the menu never fades
     this.hits = []; this.hover = -1;
   }
 

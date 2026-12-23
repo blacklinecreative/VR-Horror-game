@@ -3,6 +3,7 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: #0b100e; color: #e4ebe7; font: 20px/1.5 system-ui, sans-serif; }
 #stage { position: fixed; inset: 0; visibility: hidden; }
+#stage canvas { position: absolute; inset: 0; }
 main { position: relative; max-width: 720px; margin: 0 auto; padding: 32px 24px 80px; }
 h1 { font-size: 44px; margin: 0; color: #b9f5d3; }
 h2 { font-size: 24px; margin: 36px 0 12px; }

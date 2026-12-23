@@ -9,7 +9,7 @@ You walk through it for real.
 ## Status
 
 - [x] Stage 1: mapping, saving, realignment, wireframe, desktop test house
-- [ ] Stage 2: asylum rooms, proximity passthrough, heartbeat, pause
+- [x] Stage 2: asylum rooms, flashlight, proximity passthrough, heartbeat, pause
 - [ ] Stage 3: monster, sound, jump scares
 - [ ] Stage 4: vents, key, win and lose
 
@@ -27,7 +27,10 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/house.js` | The house map: rooms, doorways, furniture, hazards, room graph |
 | `js/app.js` | Flow and menu screens |
 | `js/anchors.js` | Persistent spatial anchors and drift correction |
-| `js/view.js` | Wireframe and solid walls |
+| `js/view.js` | Wireframe, passthrough veil and blackout dome |
+| `js/asylum.js`, `js/textures.js` | Asylum rooms, props, lights and painted textures |
+| `js/safety.js` | Distance to anything solid, and when to show the real room |
+| `js/audio.js` | Generated sounds |
 | `js/panel.js` | Hand menu and mini map |
 | `js/input-xr.js`, `js/input-desktop.js` | Controllers, or keyboard and mouse |
 

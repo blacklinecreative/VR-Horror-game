@@ -66,6 +66,7 @@ export class DesktopInput {
     this.head.makeRotationFromEuler(new THREE.Euler(this.pitch, this.yaw + M.yaw, 0, 'YXZ')).setPosition(...applyRigid(M, this.pos));
     this.point.tip.set(...applyRigid(M, this.target()));
     this.point.origin.setFromMatrixPosition(this.head); this.point.dir.set(0, 0, -1).transformDirection(this.head);
+    this.point.matrix.copy(this.head).multiply(new THREE.Matrix4().makeTranslation(0.16, -0.18, -0.25)); // torch hand
     return this.queue.splice(0);
   }
   pulse() {}

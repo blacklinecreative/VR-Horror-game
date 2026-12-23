@@ -155,6 +155,20 @@ export function footprint(pts, wallAngle = 0) {
     Math.atan2(p[1] - m[1], p[0] - m[0]) - Math.atan2(q[1] - m[1], q[0] - m[0]));
 }
 
+/** Smallest box around a shape: middle, length, depth and the direction of its long side. */
+export function boundingBox(poly) {
+  let best = null;
+  poly.forEach((p, i) => {
+    const q = poly[(i + 1) % poly.length], a = Math.atan2(q[1] - p[1], q[0] - p[0]), c = Math.cos(a), s = Math.sin(a);
+    const u = poly.map((k) => k[0] * c + k[1] * s), v = poly.map((k) => -k[0] * s + k[1] * c);
+    const u0 = Math.min(...u), u1 = Math.max(...u), v0 = Math.min(...v), v1 = Math.max(...v), size = (u1 - u0) * (v1 - v0);
+    if (best && size >= best.size - 1e-9) return;
+    const mu = (u0 + u1) / 2, mv = (v0 + v1) / 2, flip = v1 - v0 > u1 - u0;
+    best = { size, center: [mu * c - mv * s, mu * s + mv * c], angle: flip ? a + Math.PI / 2 : a, length: Math.max(u1 - u0, v1 - v0), depth: Math.min(u1 - u0, v1 - v0) };
+  });
+  return best;
+}
+
 /** Thin box along a line, for glass doors or a stair edge touched with two points. */
 export function strip(a, b, width = 0.3) {
   const L = dist(a, b) || 1, nx = (-(b[1] - a[1]) / L) * width / 2, nz = ((b[0] - a[0]) / L) * width / 2;

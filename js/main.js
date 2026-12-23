@@ -85,6 +85,7 @@ const gate = () => { $('enter').disabled = !supported || !checks.every((c) => c.
 checks.forEach((c) => { c.onchange = gate; });
 
 $('enter').onclick = async () => {
+  app.sound.unlock(); // sound needs a click, and this is the last one before the headset takes over
   $('enter').disabled = true; status('Starting...');
   let session;
   try {
@@ -95,6 +96,7 @@ $('enter').onclick = async () => {
       app.onReset(t ? { x: t.position.x, y: t.position.y, z: t.position.z, yaw: yawOf(t.orientation) } : null);
     });
     app.begin(session);
+    session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible') app.interrupted(); });
     if ([...(session.supportedFrameRates || [])].includes(72)) session.updateTargetFrameRate?.(72)?.catch(() => {});
     if (session.environmentBlendMode === 'opaque') app.say('This headset is not showing passthrough. Check that it is turned on in Quest settings.', 'bad', 15000);
     status('');
@@ -107,18 +109,24 @@ renderer.xr.addEventListener('sessionend', () => { app.end(); resize(); listRoom
 
 // ---------- desktop ----------
 
-let realRoot;
+// The pretend real room is drawn on its own canvas underneath, the way passthrough sits under the headset picture.
+let realRoot, realScene, realRenderer;
 function desktopFrame() {
   input.head.decompose(camera.position, camera.quaternion, camera.scale);
   const M = input.refFromReal;
   realRoot.position.set(M.x, M.y, M.z); realRoot.rotation.set(0, M.yaw, 0);
+  if (realRenderer.domElement.width !== renderer.domElement.width || realRenderer.domElement.height !== renderer.domElement.height) realRenderer.setSize(innerWidth, innerHeight);
+  realRenderer.render(realScene, camera);
 }
 
 if (desktop) {
   document.body.classList.add('desktop');
   realRoot = new THREE.Group();
   realRoot.add(...solidHouse(sampleHouse(), { wall: 0x8d9094, floor: 0x6e6a66, ceiling: 0x55585c, furniture: 0xa09a94, hazard: 0x8a6060 }));
-  scene.add(realRoot);
+  realScene = new THREE.Scene(); realScene.add(realRoot);
+  realRenderer = new THREE.WebGLRenderer({ antialias: true }); realRenderer.setPixelRatio(renderer.getPixelRatio());
+  $('stage').prepend(realRenderer.domElement);
+  addEventListener('pointerdown', () => app.sound.unlock()); addEventListener('keydown', () => app.sound.unlock());
   if (!app.house.rooms.length && !store.error) app.house = sampleHouse();
   input.onReset = (T) => app.onReset(T);
   $('panel').append(app.panel.canvas);

@@ -1,12 +1,14 @@
 // The house map: one coordinate frame, many rooms. Pure data + rules, no Three.js.
 import {
-  area, centroid, closestOnSegment, dist, distToOutline, footprint, lerp2, nearestWallAngle,
+  area, boundingBox, centroid, closestOnSegment, dist, distToOutline, footprint, lerp2, nearestWallAngle,
   pointInPoly, selfIntersects, signedArea, strip,
 } from './geom.js';
 
 export const VERSION = 1;
 export const FURNITURE = ['bed', 'couch', 'chair', 'table', 'other'];
 export const HAZARDS = ['stairs', 'pets', 'glass', 'keep out'];
+export const THEMES = ['ward', 'operating', 'corridor'];
+export const THEME_NAMES = { ward: 'Ward', operating: 'Operating room', corridor: 'Corridor' };
 export const ROOM_NAMES = ['Living room', 'Bedroom', 'Kitchen', 'Hallway', 'Dining room', 'Office', 'Bathroom', 'Bedroom 2', 'Garage'];
 export const DOOR_SNAP = 0.45;      // how far a doorway touch may be from the wall it belongs to
 export const WALL_THICKNESS = 0.6;  // most a wall between two rooms may measure when linking them
@@ -28,6 +30,15 @@ export function roomAt(house, p) {
     if (k < d) { d = k; best = r; }
   }
   return best;
+}
+
+/** The chosen theme, or a sensible one from the room's name and shape. */
+export function themeOf(room) {
+  if (THEMES.includes(room.theme)) return room.theme;
+  if (/hall|corridor|stair|entry/i.test(room.name)) return 'corridor';
+  if (/kitchen|bath|laundry|garage/i.test(room.name)) return 'operating';
+  const b = boundingBox(room.corners);
+  return b.length > 2.6 * b.depth ? 'corridor' : 'ward';
 }
 
 export function suggestName(house) {
@@ -259,6 +270,7 @@ export function parseHouse(data) {
       r.ref.every((i) => Number.isInteger(i) && i >= 0 && i < corners.length) ? [...r.ref] : [0, 1];
     const k = r.anchor;
     return {
+      ...(THEMES.includes(r.theme) ? { theme: r.theme } : {}),
       id: id(r.id), name: String(r.name || 'Room').slice(0, 30), corners, height: num(r.height ?? DEFAULT_CEILING), ref,
       anchor: k && typeof k.handle === 'string'
         ? { handle: k.handle, pose: { x: num(k.pose?.x), y: num(k.pose?.y), z: num(k.pose?.z), yaw: num(k.pose?.yaw) } } : null,

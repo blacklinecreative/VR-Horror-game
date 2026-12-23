@@ -40,7 +40,7 @@ function label(text, color = '#dfffee') {
   g.font = 'bold 54px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.lineWidth = 10; g.strokeStyle = '#000'; g.strokeText(text, 256, 48, 500); g.fillStyle = color; g.fillText(text, 256, 48, 500);
   const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, fog: false }));
   s.scale.set(0.8, 0.15, 1);
   return s;
 }
@@ -59,9 +59,8 @@ export class HouseView {
     this.root = new THREE.Group();      // house frame; its matrix is the alignment
     this.wire = new THREE.Group();
     this.draft = new THREE.Group();
-    this.solid = new THREE.Group(); this.solid.visible = false;
-    this.root.add(this.wire, this.draft, this.solid);
-    this.rubber = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: COLORS.draft }));
+    this.root.add(this.wire, this.draft);
+    this.rubber = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: COLORS.draft, fog: false }));
     this.rubber.visible = false;
     this.root.add(this.rubber);
   }
@@ -102,7 +101,7 @@ export class HouseView {
       segs.push({ a: [p[0], 0, p[1]], b: [p[0], 1.6, p[1]], color: COLORS.ref, w: 0.035 });
       const t = label(k ? 'B' : 'A', '#ffb0f8'); t.position.set(p[0], 1.75, p[1]); this.wire.add(t);
     });
-    if (segs.length) this.wire.add(new THREE.Mesh(bars(segs), new THREE.MeshBasicMaterial({ vertexColors: true })));
+    if (segs.length) this.wire.add(new THREE.Mesh(bars(segs), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
   }
 
   buildDraft(points, closed) {
@@ -115,7 +114,7 @@ export class HouseView {
       const t = label(String(i + 1), '#ffe14d'); t.position.set(p[0], p[1] + 0.33, p[2]); this.draft.add(t);
     });
     if (closed && points.length > 2) segs.push({ a: points.at(-1), b: points[0], color: 0x887a30, w: 0.01 });
-    if (segs.length) this.draft.add(new THREE.Mesh(bars(segs), new THREE.MeshBasicMaterial({ vertexColors: true })));
+    if (segs.length) this.draft.add(new THREE.Mesh(bars(segs), new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
   }
 
   setRubber(a, b) {
@@ -128,7 +127,6 @@ export class HouseView {
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), B.sub(A).normalize());
   }
 
-  buildSolid(house) { disposeAll(this.solid); for (const m of solidHouse(house)) this.solid.add(m); }
 }
 
 function gridTexture() {
@@ -142,7 +140,7 @@ function gridTexture() {
   return t;
 }
 
-/** Solid rooms with 50 cm tiles, one mesh. Stage 1 uses it to prove the virtual world covers passthrough. */
+/** Plain solid rooms with 50 cm tiles, one mesh: the desktop test's pretend real house. */
 export function solidHouse(house, palette = { wall: 0x5c6b62, floor: 0x4a4640, ceiling: 0x2c302e, furniture: 0x6b5a4c, hazard: 0x7a2020 }) {
   const pos = [], uv = [], col = [], c = new THREE.Color();
   const put = (pts, uvs, color, shade = 1) => {
@@ -196,4 +194,21 @@ export function blackoutDome() {
   const m = new THREE.Mesh(new THREE.SphereGeometry(40, 16, 10), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, depthWrite: false, fog: false }));
   m.renderOrder = -100; m.frustumCulled = false;
   return m;
+}
+
+/**
+ * Fades the picture itself out, so passthrough shows through by `amount` (0 to 1). It multiplies colour
+ * and alpha together, which is what the headset expects when it lays the picture over the cameras.
+ */
+export class Veil {
+  constructor() {
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: { amount: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform float amount; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, amount); }',
+    }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 900;
+  }
+  set(amount) { this.mesh.visible = amount > 0.004; this.mesh.material.uniforms.amount.value = amount; }
 }

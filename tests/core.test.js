@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as G from '../js/geom.js';
 import fs from 'node:fs';
 import * as H from '../js/house.js';
+import * as S from '../js/safety.js';
 import { sampleHouse } from '../js/sample-house.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
@@ -77,4 +78,30 @@ test('every script is versioned together, so an update never mixes old and new f
   const map = JSON.parse(html.match(/<script type="importmap">([^]*?)<\/script>/)[1]).imports;
   const v = html.match(/js\/main\.js\?v=(\d+)/)[1];
   for (const f of fs.readdirSync(new URL('js/', root)).filter((k) => k !== 'main.js')) assert.equal(map[`./js/${f}`], `./js/${f}?v=${v}`);
+});
+test('clearance: middle of the room, near a wall, on the couch, in a doorway, outside', () => {
+  const h = sampleHouse(), s = S.safetyShape(h), at = (x, z) => S.clearance(s, [x, z]);
+  near(at(0, -0.5).d, 1.5);
+  near(at(1, -1.7).d, 0.3);
+  assert.deepEqual(at(-2, 0), { d: 0, outside: false });
+  near(at(2.56, 0).d, 0.45, 0.01);            // between the rooms, halfway through the door
+  assert.equal(at(-4, 0).outside, true);
+  assert.equal(at(3.3, -1.5).d, 0);           // the stairs hazard
+});
+test('passthrough starts at 50 cm and is complete at 25 cm', () => {
+  assert.deepEqual([1, 0.5, 0.375, 0.25, 0].map(S.revealFor), [0, 0, 0.5, 1, 1]);
+});
+test('an unlinked doorway is a shut door, not a way out', () => {
+  const h = sampleHouse(); H.addDoorway(h, h.rooms[0], [-0.5, -2], [0.4, -2]);
+  near(S.clearance(S.safetyShape(h), [0, -1.8]).d, 0.2);
+});
+test('themes come from the name or shape, and a chosen one is kept', () => {
+  const h = sampleHouse();
+  assert.deepEqual(h.rooms.map(H.themeOf), ['ward', 'corridor', 'ward']);
+  h.rooms[0].theme = 'operating';
+  assert.equal(H.themeOf(H.parseHouse(JSON.parse(JSON.stringify(h))).rooms[0]), 'operating');
+});
+test('bounding box of a turned table', () => {
+  const b = G.boundingBox([[0, 0], [2, 1], [1.5, 2], [-0.5, 1]].map((p) => p));
+  near(b.length, Math.hypot(2, 1)); near(b.depth, Math.hypot(0.5, 1)); near(b.center[0], 0.75); near(b.center[1], 1);
 });

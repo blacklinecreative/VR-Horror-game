@@ -5,20 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asylum Home</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=3">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
-  "./js/anchors.js": "./js/anchors.js?v=2",
-  "./js/app.js": "./js/app.js?v=2",
-  "./js/geom.js": "./js/geom.js?v=2",
-  "./js/house.js": "./js/house.js?v=2",
-  "./js/input-desktop.js": "./js/input-desktop.js?v=2",
-  "./js/input-xr.js": "./js/input-xr.js?v=2",
-  "./js/panel.js": "./js/panel.js?v=2",
-  "./js/sample-house.js": "./js/sample-house.js?v=2",
-  "./js/storage.js": "./js/storage.js?v=2",
-  "./js/view.js": "./js/view.js?v=2"
+  "./js/anchors.js": "./js/anchors.js?v=3",
+  "./js/app.js": "./js/app.js?v=3",
+  "./js/asylum.js": "./js/asylum.js?v=3",
+  "./js/audio.js": "./js/audio.js?v=3",
+  "./js/geom.js": "./js/geom.js?v=3",
+  "./js/house.js": "./js/house.js?v=3",
+  "./js/input-desktop.js": "./js/input-desktop.js?v=3",
+  "./js/input-xr.js": "./js/input-xr.js?v=3",
+  "./js/panel.js": "./js/panel.js?v=3",
+  "./js/safety.js": "./js/safety.js?v=3",
+  "./js/sample-house.js": "./js/sample-house.js?v=3",
+  "./js/storage.js": "./js/storage.js?v=3",
+  "./js/textures.js": "./js/textures.js?v=3",
+  "./js/view.js": "./js/view.js?v=3"
 } }
 </script>
 </head>
@@ -26,7 +30,7 @@
 <div id="stage"></div>
 <main>
   <h1>Asylum Home</h1>
-  <p class="stage">Stage 1: map your home. No monsters yet.</p>
+  <p class="stage">Stage 2: your home, abandoned. No monsters yet.</p>
 
   <section id="safety">
     <h2>Before you put it on</h2>
@@ -52,10 +56,10 @@
   <section>
     <h2>Controls</h2>
     <table>
-      <tr><th>Right trigger</th><td>Record a point, or press a menu button</td></tr>
+      <tr><th>Right trigger</th><td>Record a point, press a menu button, or switch the flashlight</td></tr>
       <tr><th>Right grip</th><td>Finish the shape</td></tr>
       <tr><th>A</th><td>Undo the last point</td></tr>
-      <tr><th>B or Y</th><td>Show the real room</td></tr>
+      <tr><th>B or Y</th><td>Pause and show the real room</td></tr>
       <tr><th>X</th><td>Hide or show the menu on your left hand</td></tr>
     </table>
     <p><a href="?desktop=1">Open the desktop test</a></p>
@@ -71,6 +75,6 @@
     <button id="sample" class="small">Load sample house</button> <button id="blank" class="small">Start empty map</button>
   </div>
 </div>
-<script type="module" src="js/main.js?v=2"></script>
+<script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>
