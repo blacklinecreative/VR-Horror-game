@@ -5,7 +5,7 @@ import { roomById } from './house.js';
 
 export const MAX_PERSISTENT = 8;
 
-const rigidOf = (pose) => ({
+export const rigidOf = (pose) => ({
   x: pose.transform.position.x, y: pose.transform.position.y, z: pose.transform.position.z,
   yaw: yawOf(pose.transform.orientation),
 });
@@ -83,7 +83,7 @@ export class Anchors {
   }
 
   /** Must run inside an animation frame. Anchors the room the player is standing in if it has none yet. */
-  maintain(frame, refSpace, house, room, head, align, time, onSaved) {
+  maintain(frame, refSpace, house, room, head, align, time, onSaved, floorSpace = refSpace) {
     if (!this.supported || !room || this.restoring || time < this.nextTry || this.items.has(room.id)) return;
     this.nextTry = time + 2000;
     const old = room.anchor?.handle; // saved earlier, but the headset no longer knows it
@@ -93,7 +93,9 @@ export class Anchors {
     const session = this.session, items = this.items;
     const item = { anchor: null, pose: null, handle: null };
     items.set(room.id, item);
-    frame.createAnchor(new XRRigidTransform({ x: at.x, y: at.y, z: at.z }), refSpace).then(async (anchor) => {
+    // Quest has been reported to refuse anchors made in unbounded space, so they are always made in floor space.
+    const floor = frame.getPose(floorSpace, refSpace), q = floor ? compose(invert(rigidOf(floor)), at) : at;
+    frame.createAnchor(new XRRigidTransform({ x: q.x, y: q.y, z: q.z }, { x: 0, y: Math.sin(q.yaw / 2), z: 0, w: Math.cos(q.yaw / 2) }), floor ? floorSpace : refSpace).then(async (anchor) => {
       if (this.session !== session) return;
       item.anchor = anchor;
       if (!this.persistent || !anchor.requestPersistentHandle) return;

@@ -5,24 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asylum Home</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=3">
+<link rel="stylesheet" href="css/style.css?v=4">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
-  "./js/anchors.js": "./js/anchors.js?v=3",
-  "./js/app.js": "./js/app.js?v=3",
-  "./js/asylum.js": "./js/asylum.js?v=3",
-  "./js/audio.js": "./js/audio.js?v=3",
-  "./js/geom.js": "./js/geom.js?v=3",
-  "./js/house.js": "./js/house.js?v=3",
-  "./js/input-desktop.js": "./js/input-desktop.js?v=3",
-  "./js/input-xr.js": "./js/input-xr.js?v=3",
-  "./js/panel.js": "./js/panel.js?v=3",
-  "./js/safety.js": "./js/safety.js?v=3",
-  "./js/sample-house.js": "./js/sample-house.js?v=3",
-  "./js/storage.js": "./js/storage.js?v=3",
-  "./js/textures.js": "./js/textures.js?v=3",
-  "./js/view.js": "./js/view.js?v=3"
+  "./js/anchors.js": "./js/anchors.js?v=4",
+  "./js/app.js": "./js/app.js?v=4",
+  "./js/asylum.js": "./js/asylum.js?v=4",
+  "./js/audio.js": "./js/audio.js?v=4",
+  "./js/geom.js": "./js/geom.js?v=4",
+  "./js/house.js": "./js/house.js?v=4",
+  "./js/input-desktop.js": "./js/input-desktop.js?v=4",
+  "./js/input-xr.js": "./js/input-xr.js?v=4",
+  "./js/panel.js": "./js/panel.js?v=4",
+  "./js/safety.js": "./js/safety.js?v=4",
+  "./js/sample-house.js": "./js/sample-house.js?v=4",
+  "./js/storage.js": "./js/storage.js?v=4",
+  "./js/textures.js": "./js/textures.js?v=4",
+  "./js/view.js": "./js/view.js?v=4"
 } }
 </script>
 </head>
@@ -38,6 +38,10 @@
     <label><input type="checkbox"> Everyone at home knows I am in VR.</label>
     <label><input type="checkbox"> Pets and small children are in another room.</label>
     <label><input type="checkbox"> I will walk slowly. <b>B</b> or <b>Y</b> shows my real room at any time.</label>
+  </section>
+  <section class="option">
+    <label><input type="checkbox" id="wide"> <span><b>Whole-house mode (experimental).</b> Asks the headset to hide its boundary so you can walk from room to room.
+      If it works, the headset will <b>not</b> warn you about walls. Mark stairs, glass and steps as hazards first.</span></label>
   </section>
   <button id="enter" disabled>Enter</button>
   <p id="status" role="status"></p>
@@ -75,6 +79,6 @@
     <button id="sample" class="small">Load sample house</button> <button id="blank" class="small">Start empty map</button>
   </div>
 </div>
-<script type="module" src="js/main.js?v=3"></script>
+<script type="module" src="js/main.js?v=4"></script>
 </body>
 </html>

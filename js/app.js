@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import * as H from './house.js';
 import { applyRigid, area, compose, dist, distToOutline, fitRigid, identity, invert, pointInPoly } from './geom.js';
-import { Anchors, disagreement, ease } from './anchors.js';
+import { Anchors, disagreement, ease, rigidOf } from './anchors.js';
 import { Asylum, Flashlight } from './asylum.js';
 import { Sound } from './audio.js';
 import { clearance, revealFor, safetyShape } from './safety.js';
@@ -47,7 +47,8 @@ export class App {
 
   // ---------- session ----------
 
-  begin(session) {
+  begin(session, floorSpace = null) {
+    this.floorSpace = floorSpace; this.wide = { state: 'off' };
     this.started = performance.now(); this.breakAt = this.started + BREAK_AFTER;
     this.draft = null; this.toast = null; this.showRoom = false; this.menuOpen = true; this.placed = false; this.resume = null; this.lost = false;
     this.align = identity(); this.aligned = !this.house.rooms.length; this.lastRoom = null;
@@ -76,6 +77,25 @@ export class App {
     if (!this.house.rooms.length) { this.draft = null; this.aligned = true; this.align = identity(); this.go('home'); this.say('The headset recentred and lost the corners touched so far. Start the room again.', 'bad'); }
     else { const back = this.screen.name === 'play' ? this.screen : null; this.aligned = false; this.menuOpen = true; this.startAlign(); this.resume = back; this.say('The headset recentred. Touch two corners to line the map up again.', 'bad', 12000); }
     this.rebuild();
+  }
+
+  /** Whole-house mode: carry on in unbounded space, set up so every coordinate stays exactly the same. */
+  goWide(frame) {
+    const w = this.wide;
+    const p = w.space && frame.getPose(this.floorSpace, w.space);
+    if (p) {
+      const o = rigidOf(p);
+      const space = w.space.getOffsetReferenceSpace(new XRRigidTransform({ x: o.x, y: o.y, z: o.z }, { x: 0, y: Math.sin(o.yaw / 2), z: 0, w: Math.cos(o.yaw / 2) }));
+      this.renderer.xr.setReferenceSpace(space);
+      this.wide = { state: 'on', offset: o };
+    } else if (performance.now() - w.since > 8000) { this.wide = { state: 'refused' }; this.say('Whole-house mode did not start, so the normal boundary still applies.', 'info', 12000); }
+  }
+
+  /** T is measured in raw unbounded space; the app works in the floor-level version of it. */
+  onWideReset(T) {
+    if (this.wide.state !== 'on') return;
+    const o = this.wide.offset;
+    this.onReset(T && compose(invert(o), compose(T, o)));
   }
 
   // ---------- helpers ----------
@@ -163,7 +183,7 @@ export class App {
       }
     }
     if (this.house.rooms.length && this.input.hasHead)
-      this.anchors.maintain(frame, ref, this.house, this.here(), this.headRef, this.align, time, () => this.save());
+      this.anchors.maintain(frame, ref, this.house, this.here(), this.headRef, this.align, time, () => this.save(), this.floorSpace);
   }
 
   // ---------- the asylum ----------
@@ -362,6 +382,7 @@ export class App {
         return { title: 'Headset status', text: [
           `Frames per second: ${this.fps}${ses?.frameRate ? ` of ${Math.round(ses.frameRate)}` : ''}`, `Draw calls: ${this.calls ?? '-'}`,
           `Passthrough: ${!ses ? 'desktop mode' : blend === 'opaque' ? 'NOT available' : `yes (${blend})`}`,
+          `Whole-house mode: ${{ on: 'on', off: 'off', starting: 'starting', refused: 'not supported here' }[this.wide?.state] ?? 'off'}`,
           `Room anchors: ${ses ? this.anchors.note : 'desktop mode'}`, `Anchors saved: ${h.rooms.filter((r) => r.anchor).length} of ${n} rooms`, `Anchors seen now: ${this.anchors.tracked(h).length}`,
         ].join('\n'), buttons: [b('Back', home, 'main')] };
       }
@@ -397,6 +418,7 @@ export class App {
   // ---------- frame ----------
 
   update(time, dt, frame) {
+    if (frame && this.wide?.state === 'starting') this.goWide(frame);
     const inp = this.input, actions = inp.update(frame);
     if (inp.hasHead) {
       const e = inp.head.elements; this.headRef = [e[12], e[13], e[14]];

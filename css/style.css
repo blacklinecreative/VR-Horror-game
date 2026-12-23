@@ -30,3 +30,4 @@ a { color: #6fe0ab; }
 #panel canvas { position: fixed; right: 16px; top: 16px; height: min(78vh, 720px); cursor: pointer; }
 #help { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 16px; font-size: 15px; background: rgba(0, 0, 0, .75); }
 #help .small { font-size: 14px; min-height: 0; padding: 6px 10px; margin-left: 8px; }
+.option { margin-top: 16px; padding: 4px 16px; border: 1px solid #6b5a2a; border-radius: 8px; }

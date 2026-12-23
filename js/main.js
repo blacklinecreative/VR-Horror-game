@@ -11,8 +11,8 @@ import { emptyHouse } from './house.js';
 const $ = (id) => document.getElementById(id);
 const desktop = new URLSearchParams(location.search).get('desktop') === '1';
 
-const settings = { hand: 'right' };
-try { if (JSON.parse(localStorage.getItem('asylum.settings'))?.hand === 'left') settings.hand = 'left'; } catch { /* use defaults */ }
+const settings = { hand: 'right', wide: false };
+try { const s = JSON.parse(localStorage.getItem('asylum.settings')); if (s?.hand === 'left') settings.hand = 'left'; settings.wide = s?.wide === true; } catch { /* use defaults */ }
 const saveSettings = () => { try { localStorage.setItem('asylum.settings', JSON.stringify(settings)); } catch { /* not critical */ } };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -84,18 +84,28 @@ let supported = false;
 const gate = () => { $('enter').disabled = !supported || !checks.every((c) => c.checked); };
 checks.forEach((c) => { c.onchange = gate; });
 
+$('wide').checked = settings.wide;
+$('wide').onchange = () => { settings.wide = $('wide').checked; saveSettings(); };
+
 $('enter').onclick = async () => {
   app.sound.unlock(); // sound needs a click, and this is the last one before the headset takes over
   $('enter').disabled = true; status('Starting...');
   let session;
   try {
-    session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['anchors', 'layers'] });
+    session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['anchors', 'layers', ...(settings.wide ? ['unbounded'] : [])] });
     await renderer.xr.setSession(session);
-    renderer.xr.getReferenceSpace().addEventListener('reset', (e) => {
-      const t = e.transform;
-      app.onReset(t ? { x: t.position.x, y: t.position.y, z: t.position.z, yaw: yawOf(t.orientation) } : null);
-    });
-    app.begin(session);
+    const floor = renderer.xr.getReferenceSpace();
+    const moved = (e) => { const t = e.transform; return t ? { x: t.position.x, y: t.position.y, z: t.position.z, yaw: yawOf(t.orientation) } : null; };
+    floor.addEventListener('reset', (e) => { if (app.wide.state !== 'on') app.onReset(moved(e)); });
+    app.begin(session, floor);
+    if (settings.wide) {
+      // Unbounded space is what lifts the boundary limit. If the headset refuses, everything still works inside the boundary.
+      app.wide = { state: 'starting', since: performance.now() };
+      session.requestReferenceSpace('unbounded').then((space) => {
+        space.addEventListener('reset', (e) => app.onWideReset(moved(e)));
+        app.wide = { state: 'starting', since: performance.now(), space };
+      }).catch(() => { app.wide = { state: 'refused' }; app.say('This headset refused whole-house mode, so its normal boundary still applies.', 'info', 12000); });
+    }
     session.addEventListener('visibilitychange', () => { if (session.visibilityState !== 'visible') app.interrupted(); });
     if ([...(session.supportedFrameRates || [])].includes(72)) session.updateTargetFrameRate?.(72)?.catch(() => {});
     if (session.environmentBlendMode === 'opaque') app.say('This headset is not showing passthrough. Check that it is turned on in Quest settings.', 'bad', 15000);
