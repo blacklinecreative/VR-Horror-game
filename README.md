@@ -11,7 +11,7 @@ You walk through it for real. The first world is Haunted Asylum; Endless Palace,
 - [x] Stage 1: mapping, saving, realignment, wireframe, desktop test house
 - [x] Stage 2: asylum rooms, flashlight, proximity passthrough, heartbeat, pause, rooms that change while out of sight
 - [x] Stage 3: monster, spatial sound, jump scares, flashlight battery, health
-- [ ] Stage 4: vents, key, win and lose
+- [x] Stage 4: patient files, vents, key, win and lose
 
 ## Privacy
 
@@ -37,6 +37,9 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `tools/posters.js`, `tools/bake_posters.cjs` | Render the home screen pictures of the palace, heist and tiny worlds |
 | `assets/fonts/` | Title fonts, each with its open licence |
 | `js/director.js` | What the monster does and when scares may happen, including the safety rules |
+| `js/goal.js` | The round's aim: files that lead to the key, and vents to seal |
+| `js/places.js` | Safe spots for vents, files and the key, each with room to stand |
+| `js/props.js`, `js/note.js` | Draw those things; captions and pages to read |
 | `js/paths.js` | Where the monster can walk: through doorways, never through walls |
 | `js/round.js` | One round: turns the director's decisions into pictures, sound and vibration |
 | `js/monster.js`, `tools/bake_monster.py` | The monster's still poses, and the script that sculpts them |

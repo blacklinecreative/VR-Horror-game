@@ -5,6 +5,7 @@ import { CHAIR_OUT, doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph,
 import { facing as inFront, portalsOf, sightLines } from './sight.js';
 import { SIGNS } from './textures.js';
 import { Batch, meshSteps } from './batch.js';
+import { placesOf } from './places.js';
 
 const WALL_TILE = 2.4; // metres of wall or floor covered by one texture
 
@@ -367,7 +368,7 @@ export class Asylum {
     if (key === this.key) return;
     this.key = null; // only counts as built once every room has worked
     this.dropJob(); for (const e of this.rooms.values()) this.drop(e.group);
-    this.rooms.clear(); this.house = house; this.portals = portalsOf(house); this.nextSight = 0; this.sight = new Map();
+    this.rooms.clear(); this.house = house; this.portals = portalsOf(house); this.places = placesOf(house); this.nextSight = 0; this.sight = new Map();
     for (const room of house.rooms) { let step; const work = this.make(room, themeOf(room), 0); do step = work.next(); while (!step.done); this.root.add(step.value.group); this.rooms.set(room.id, step.value); }
     this.key = key;
   }
@@ -460,7 +461,7 @@ export class Asylum {
       run += L; yield;
     }
     for (const d of house.doorways) if (d.rooms[0] === room.id && d.rooms[1]) { this.passage(b, house, d, rng(d.id)); yield; } // same door every time, however the rooms change
-    this.dressWalls(b, room, look, theme, free, items, r); yield;
+    const hung = [...this.places.vents, ...this.places.pages].filter((v) => v.room === room.id); this.dressWalls(b, room, look, theme, free, items, r, hung); yield;
     for (const w of free) { this.rot(b, room, [w], r); yield; }
     for (const f of items) {
       // One odd shape must never take the whole asylum down: it falls back to a plain solid block.
@@ -516,20 +517,21 @@ export class Asylum {
     }
   }
 
-  dressWalls(b, room, look, theme, free, items, r) {
+  dressWalls(b, room, look, theme, free, items, r, hung = []) {
+    const taken = (c, d) => hung.some((v) => dist(v.p, c) < d); // vents and files keep their place whatever the room turns into
     const busy = (p) => items.some((f) => pointInPoly(p, f.points) || distToOutline(p, f.points) < 0.25);
     const marks = look.scrawls || ['look', 'help', 'tally', 'hand', 'hole', 'splatter', 'paper', 'log', 'scratch', 'sees', 'mould'];
     let fixtures = 0; const plate = [...free].sort((x, y) => y.len - x.len)[0];
-    if (plate?.len > 1) { const k = add(plate.p, plate.u, 0.42), n = plate.n; b.sign(SIGNS[theme][Math.floor(r() * 2)], [k[0], 1.95, k[1]], [n[1], 0, -n[0]], 0.42, [n[0], 0, n[1]]); }
+    if (plate?.len > 1 && !taken(add(plate.p, plate.u, 0.42), 0.55)) { const k = add(plate.p, plate.u, 0.42), n = plate.n; b.sign(SIGNS[theme][Math.floor(r() * 2)], [k[0], 1.95, k[1]], [n[1], 0, -n[0]], 0.42, [n[0], 0, n[1]]); }
     for (const { p, q, len, u, n } of free) {
       const A = Math.atan2(u[1], u[0]), N = [n[0], 0, n[1]];
       // `right` as seen by someone facing the wall, so writing is never mirrored
       const right = [n[1], 0, -n[0]];
-      const c = lerp2(p, q, 0.5), fixture = look.fixture && len >= 1.6 && fixtures < 3 && !busy(add(c, n, 0.1));
+      const c = lerp2(p, q, 0.5), fixture = look.fixture && len >= 1.6 && fixtures < 3 && !busy(add(c, n, 0.1)) && !taken(c, 0.85);
       for (let x = 0.7 + r() * 0.5; x < len - 0.6; x += 1.1 + r() * 1.3) {
         if (fixture && look.fixture !== 'radiator' && Math.abs(x - len / 2) < 0.75) continue; // keep clear of the wall box
-        const c = add(p, u, x), k = marks[Math.floor(r() * marks.length)], s = k === 'paper' || k === 'log' ? 0.34 : k === 'hand' || k === 'scratch' ? 0.38 : 0.5 + r() * 0.4;
-        b.mark(k, [c[0], 1.15 + r() * 0.65, c[1]], right, [0, 1, 0], s, s, N);
+        const c = add(p, u, x), k = marks[Math.floor(r() * marks.length)], s = k === 'paper' || k === 'log' ? 0.34 : k === 'hand' || k === 'scratch' ? 0.38 : 0.5 + r() * 0.4, y = 1.15 + r() * 0.65; if (taken(c, 0.42)) continue;
+        b.mark(k, [c[0], y, c[1]], right, [0, 1, 0], s, s, N);
       }
       if (!fixture) continue;
       fixtures++;

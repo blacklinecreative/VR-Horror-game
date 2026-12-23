@@ -13,17 +13,17 @@ const VIEW = 58, RAD = Math.PI / 180, HURT = 34, CLOSE = 1.1, WAIT = 2.2;
 const between = (a, b, t) => a + (b - a) * t;
 
 export class Director {
-  constructor(house, random = Math.random) {
-    this.house = house; this.random = random; this.nav = buildNav(house); this.shape = safetyShape(house); this.portals = portalsOf(house);
+  constructor(house, random = Math.random, nav = buildNav(house)) {
+    this.house = house; this.random = random; this.nav = nav; this.shape = safetyShape(house); this.portals = portalsOf(house);
     this.openings = this.portals.flatMap((o) => Object.values(o.side));
     this.reset();
   }
 
   reset() {
-    this.time = 0; this.health = 100; this.hurtAt = -99; this.mode = 'away'; this.wait = 18; this.monster = null; this.prop = null; this.dark = 0; this.dead = false;
+    this.time = 0; this.health = 100; this.hurtAt = -99; this.mode = 'away'; this.wait = 18; this.monster = null; this.prop = null; this.dark = 0; this.dead = false; this.leaks = this.pages = 0;
     this.nextScare = 40 + this.random() * 25; this.nextNoise = 5; this.nextShadow = 22 + this.random() * 15; this.nextField = 0; this.lastRoom = null; this.burn = this.freeze = this.patience = this.breath = this.stride = 0; this.map = null; this.scares = 0; this.last = null;
   }
-  get tension() { return Math.min(1, this.time / 600); }
+  get tension() { return Math.min(1, this.time / 600 + this.leaks * 0.08 + this.pages * 0.07); }
 
   safeSpot(p) {
     const c = clearance(this.shape, p);
@@ -66,7 +66,13 @@ export class Director {
   }
 
   /** Seconds before it comes back. */
-  pause() { return between(34, 16, this.tension) + this.random() * 14; }
+  pause() { return (between(34, 16, this.tension) + this.random() * 14) * Math.max(0.55, 1 - 0.15 * this.leaks); }
+  /** Something climbed out of a vent at this point. If the player is watching, it turns up a little later from somewhere else. */
+  arrive(k, e) {
+    if (this.mode !== 'away' || this.prop) return; const p = this.nav.nodes[k].p, d = dist(p, e.p);
+    if (d > 2.6 && Number.isFinite(this.map.d[k]) && !this.sees(e, p)) this.enter(k, e); else this.wait = Math.min(this.wait, 4);
+  }
+  enter(k, e) { const p = [...this.nav.nodes[k].p]; this.monster = { p, node: k, to: -1, pose: 'stand', dir: [e.p[0] - p[0], e.p[1] - p[1]] }; this.mode = 'stalk'; this.breath = this.time + 1; this.patience = 0; }
   vanish(out, wait) { const m = this.monster || this.prop; this.mode = 'away'; this.wait = wait; this.monster = this.prop = null; this.dark = 0.5; this.burn = this.freeze = this.patience = 0; this.nextScare = Math.max(this.nextScare, this.time + 12); out.push({ type: 'vanish', p: m?.p }); }
 
   away(dt, e, out) {
@@ -78,8 +84,7 @@ export class Director {
     const all = this.nav.nodes.map((n, k) => k).filter((k) => this.nav.nodes[k].room && Number.isFinite(this.map.d[k])), hidden = all.filter((k) => this.map.d[k] > 3.5 && !this.open(e.p, this.nav.nodes[k].p));
     const list = hidden.length ? hidden : all.filter((k) => this.map.d[k] > 2.6 && this.angle(e.p, e.y, e.look, this.nav.nodes[k].p) > 80);
     if (!list.length) { this.wait = 2; return; }
-    const k = list[Math.floor(this.random() * list.length)], p = [...this.nav.nodes[k].p];
-    this.monster = { p, node: k, to: -1, pose: 'stand', dir: [e.p[0] - p[0], e.p[1] - p[1]] }; this.mode = 'stalk'; this.breath = this.time + 1; this.patience = 0;
+    this.enter(list[Math.floor(this.random() * list.length)], e);
   }
 
   stalk(dt, e, out) {

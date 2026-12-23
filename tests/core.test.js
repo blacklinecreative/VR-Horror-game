@@ -8,6 +8,8 @@ import * as V from '../js/sight.js';
 import * as P from '../js/paths.js';
 import * as Y from '../js/synth.js';
 import { Director } from '../js/director.js';
+import { FILES, Goal, SEAL } from '../js/goal.js';
+import { FAR, placesOf } from '../js/places.js';
 import { Battery } from '../js/battery.js';
 import { sampleHouse } from '../js/sample-house.js';
 
@@ -228,4 +230,48 @@ test('home screen: every world has its pictures, and only finished worlds can be
   assert.deepEqual(MODES.filter((m) => m.ready).map((m) => m.id), ['asylum']);
   assert.equal(modeOf('no such world').id, 'asylum'); assert.equal(modeOf(null).id, 'asylum');
   for (const m of MODES) for (const f of [`${m.id}.webp`, `${m.id}_s.webp`]) assert.ok(fs.existsSync(new URL(`../assets/modes/${f}`, import.meta.url)), f);
+});
+
+// ---------- stage 4 ----------
+const aimAt = (p, y, q, qy) => { const v = [q[0] - p[0], qy - y, q[1] - p[1]], l = Math.hypot(...v); return { p, y, dir: v.map((k) => k / l) }; };
+const newRound = (random = stage(), h = sampleHouse()) => { const places = placesOf(h), d = new Director(h, random, places.nav); return { h, places, d, g: new Goal(h, places, d, random) }; };
+/** One step of a whole game for someone standing at p, aiming at t. */
+const tick = ({ d, g }, dt, p, room, t = null, look = [0, 0, -1]) => { const e = { p, y: 1.6, look, room, torch: null, aim: t && aimAt(p, 1.1, t.p, t.y) }; return [...d.update(dt, e), ...g.update(dt, e)]; };
+
+test('vents, files and keys: every one has a safe place to stand, in plain view, about a metre away', () => {
+  const { h, places, d } = newRound(), full = S.safetyShape(h);
+  assert.ok(new Set(places.vents.map((v) => v.room)).size === h.rooms.length, 'a vent in every room'); assert.ok(new Set(places.keys.map((v) => v.room)).size === h.rooms.length); assert.ok(places.pages.length >= 4);
+  for (const s of [...places.vents, ...places.pages, ...places.keys]) {
+    const p = places.nav.nodes[s.stand].p, c = S.clearance(full, p); assert.ok(c.d >= 0.3 && c.hazard >= 0.55 && !c.outside); assert.equal(S.revealFor(c), 0);
+    assert.ok(G.dist(p, s.p) <= FAR); assert.ok(d.clear(p, s.n ? G.add(s.p, s.n, 0.05) : s.p)); assert.equal(H.roomAt(h, p).id, s.room);
+  }
+  for (const k of places.keys) { assert.ok(!h.furniture.some((f) => G.pointInPoly(k.p, f.points)) && !h.hazards.some((f) => G.pointInPoly(k.p, f.points))); assert.ok(!d.openings.some((o) => P.toSegment(k.p, o) < 0.35)); }
+  const wall = [...places.vents, ...places.pages]; wall.forEach((a, i) => wall.slice(i + 1).forEach((b) => assert.ok(G.dist(a.p, b.p) > 0.7 || a.room !== b.room)));
+  assert.deepEqual(placesOf(h).vents, places.vents, 'the same every time, because the walls are built around them');
+});
+test('a vent is sealed by aiming at it for three seconds from close by, not from afar', () => {
+  const k = newRound(), room = k.h.rooms[0].id; tick(k, 0.1, [0, 0], room);
+  const v = k.g.active = k.g.vents.find((o) => o.room === room), p = k.places.nav.nodes[v.stand].p; Object.assign(v, { state: 'loud', left: 40, total: 40 });
+  const far = G.add(v.p, v.n, 2.2); for (let i = 0; i < 50; i++) tick(k, 0.1, far, room, v); assert.equal(v.done, 0, 'too far');
+  for (let i = 0; i < 20; i++) tick(k, 0.1, p, room, v); assert.ok(v.done > 1.9 && v.state === 'loud'); for (let i = 0; i < 10; i++) tick(k, 0.1, p, room); assert.ok(v.done < 1.6, 'slips back when you look away');
+  const seen = []; let t = 0; while (v.state === 'loud' && t < 9) { seen.push(...tick(k, 1 / 72, p, room, v)); t += 1 / 72; } near(t, SEAL - 1.4, 0.1);
+  assert.ok(seen.some((x) => x.type === 'sealed') && seen.some((x) => x.type === 'nail' && x.n === 3)); assert.equal(k.g.active, null); assert.equal(k.g.sealed, 1); assert.equal(k.d.leaks, 0);
+});
+test('an ignored vent lets something in, but never suddenly next to a player who is not standing clear', () => {
+  for (const [p, r, wait] of [[[-0.6, 1.5], 0, true], [[0, 0], 0, false], [[3.3, 3], 1, false]]) {
+    const k = newRound(), room = k.h.rooms[r].id; tick(k, 0.1, p, room); const v = k.g.active = k.g.vents.find((o) => o.room === k.h.rooms[0].id); Object.assign(v, { state: 'loud', left: 5, total: 40 }); k.d.wait = 999; const seen = [];
+    for (let i = 0; i < 100; i++) seen.push(...tick(k, 0.1, p, room)); const burst = seen.some((x) => x.type === 'burst');
+    assert.equal(burst, !wait, `${p}`); if (burst) { assert.equal(k.d.leaks, 1); assert.ok(k.d.mode === 'stalk' || k.d.wait <= 4 || k.d.mode === 'scare' || seen.some((x) => x.type === 'hit' || x.type === 'scare')); }
+  }
+});
+test('files lead from room to room, the last one says where the key is, and picking it up wins', () => {
+  for (let s = 1; s < 40; s++) {
+    let q = s * 131; const k = newRound(() => (q = (q * 16807) % 2147483647) / 2147483647); let room = k.h.rooms[0].id, text = ''; tick(k, 0.1, [0, 0], room); assert.equal(k.g.key, null);
+    for (let n = 1; n <= FILES; n++) {
+      const t = k.g.page, p = k.places.nav.nodes[t.stand].p; assert.notEqual(t.room, room, 'always another room'); room = t.room; const seen = []; for (let i = 0; i < 9; i++) seen.push(...tick(k, 0.1, p, room, t));
+      const got = seen.find((x) => x.type === 'page'); assert.equal(got?.n, n); text = got.text;
+    }
+    const { key } = k.g; assert.notEqual(key.room, room); assert.ok(text.includes(H.roomById(k.h, key.room).name)); k.d.monster = null; k.d.mode = 'away'; k.d.wait = 99;
+    const p = k.places.nav.nodes[key.stand].p, seen = []; for (let i = 0; i < 14; i++) seen.push(...tick(k, 0.1, p, key.room, key)); assert.ok(seen.some((x) => x.type === 'key') && k.g.won); assert.deepEqual(k.g.update(0.1, still(p, key.room)), []);
+  }
 });

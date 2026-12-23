@@ -83,7 +83,7 @@ export class HealthBar {
   }
   /** look = where the head points; show = the asylum is running. */
   update(dt, seconds, head, look, health, show) {
-    const m = this.mesh, want = show ? Math.max(0, Math.min(1, (-look[1] - 0.42) / 0.2)) : 0; m.material.opacity += (want * 0.95 - m.material.opacity) * Math.min(1, dt * 8); m.visible = m.material.opacity > 0.02;
+    const m = this.mesh, want = show ? Math.max(0, Math.min(1, (-look[1] - 0.52) / 0.16)) : 0; m.material.opacity += (want * 0.95 - m.material.opacity) * Math.min(1, dt * 8); m.visible = m.material.opacity > 0.02;
     const l = Math.hypot(look[0], look[2]); if (l > 0.3) { const d = [look[0] / l, look[2] / l]; this.dir = this.dir ? this.dir.map((v, i) => v + (d[i] - v) * Math.min(1, dt * 5)) : d; }
     if (!m.visible || !this.dir) return;
     const k = Math.hypot(...this.dir) || 1; m.position.set(head[0] + this.dir[0] / k * 0.4, head[1] - 0.44, head[2] + this.dir[1] / k * 0.4); m.lookAt(...head); this.draw(health, health <= 30 && Math.floor(seconds * 2) % 2 === 0);
