@@ -33,7 +33,7 @@ export class Bake {
     const up = ny * 0.5 + 0.5, c = [0, 1, 2].map((k) => (this.ground[k] + (this.sky[k] - this.ground[k]) * up) * open);
     for (const L of this.lights) {
       const vx = L.p[0] - px, vy = L.p[1] - py, vz = L.p[2] - pz, d2 = vx * vx + vy * vy + vz * vz, d = Math.sqrt(d2) || 1, face = (vx * nx + vy * ny + vz * nz) / d; if (face <= 0) continue;
-      let k = face / (d2 + 0.35); if (L.dir) { const a = -(vx * L.dir[0] + vy * L.dir[1] + vz * L.dir[2]) / d; if (L.cone) { const t = (a - L.cone) / (1 - L.cone) * 3; if (t <= 0) continue; k *= Math.min(1, t); } else { if (a <= 0) continue; k *= a; } }
+      let k = face / (d2 + 0.35); if (L.dir) { const a = -(vx * L.dir[0] + vy * L.dir[1] + vz * L.dir[2]) / d; if (L.cone) { const t = Math.min(1, (a - L.cone) / (1 - L.cone) * 1.7); if (t <= 0) continue; k *= t * t * (3 - 2 * t); } else { if (a <= 0) continue; k *= a; } }
       if (k * (L.c[0] + L.c[1] + L.c[2]) < 0.004) continue;
       let seen = 0; const n = quick ? 1 : 4, size = quick ? 0 : L.size ?? 0.15; for (let i = 0; i < n; i++) { const w = WOBBLE[i], jx = vx + w[0] * size, jy = vy + w[1] * size, jz = vz + w[2] * size, j = Math.hypot(jx, jy, jz); if (!this.blocked(px, py, pz, jx / j, jy / j, jz / j, j - 0.05)) seen++; }
       if (seen) for (let i = 0; i < 3; i++) c[i] += L.c[i] * k * seen / n;

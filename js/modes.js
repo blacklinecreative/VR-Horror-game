@@ -4,8 +4,8 @@ export const MODES = [
     line: 'Your home, abandoned. Something walks the halls, and it only moves when you look away.', tag: 'Play now' },
   { id: 'palace', name: 'Endless Palace', ready: true, load: () => import('./palace-game.js'), font: '700 1em "Cinzel Decorative"', size: 0.92, accent: '#f5c65a', dark: '#150e33',
     line: 'Every doorway opens onto another great hall. Take quests, learn spells and hatch a dragon.', tag: 'Play now' },
-  { id: 'heist', name: 'The Heist', ready: false, font: '400 1em "Limelight"', size: 1.12, accent: '#ff5a48', dark: '#040914',
-    line: 'Your home is a museum at night. Slip past the lasers and walk out with the diamond.', tag: 'Not built yet' },
+  { id: 'heist', name: 'The Heist', ready: true, load: () => import('./heist-game.js'), font: '400 1em "Limelight"', size: 1.12, accent: '#ff5a48', dark: '#040914',
+    line: 'Your home is a museum at night. Slip past the lasers and walk out with the diamond.', tag: 'Play now' },
   { id: 'tiny', name: 'Tiny World', ready: false, font: '800 1em "Baloo 2"', size: 1.16, accent: '#ffd34d', dark: '#0f3a3b',
     line: 'A whole town lives on your furniture. Lean in, help them out and watch it grow.', tag: 'Not built yet' },
 ];

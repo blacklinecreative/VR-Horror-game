@@ -1,7 +1,7 @@
 # House of Worlds
 
 WebXR games for the Meta Quest 2 browser that turn your own home into another place at the same size and shape.
-You walk through it for real. Haunted Asylum and Endless Palace are ready to play; The Heist and Tiny World are on the home screen but not built yet.
+You walk through it for real. Haunted Asylum, Endless Palace and The Heist are ready to play; Tiny World is on the home screen but not built yet.
 
 **Play:** https://blacklinecreative.github.io/VR-Horror-game/ (in Meta Quest Browser)
 **Desktop test:** https://blacklinecreative.github.io/VR-Horror-game/?desktop=1
@@ -16,6 +16,10 @@ You walk through it for real. Haunted Asylum and Endless Palace are ready to pla
 ## Endless Palace
 
 A grey, sleeping palace with nine halls. Ten story chapters, six spells you draw in the air, twelve side quests, endless errands, a dragon to hatch and raise, twenty golden feathers and a merchant. Progress is kept in the browser of the headset.
+
+## The Heist
+
+The Crane Museum is full of stolen things, and you take them back. Eight big jobs over one to three floors, then odd jobs without end. Guards whose red cone of sight follows their head and stops at walls and tall furniture, cameras, roaming spotlights, and lasers that blink. Crack safes with your wrist, cut glass, lift key cards. Coins, a jammer and sleep darts, a shop, and four levels: Rookie, Pro, Master and Ghost. Guards never go faster than a walk. How many there are depends on how much floor the home has; very small homes get lasers and cameras only.
 
 ## Privacy
 
@@ -40,10 +44,13 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/home.js`, `js/modes.js` | Home screen, and the list of worlds on it |
 | `tools/posters.js`, `tools/bake_posters.cjs` | Render the home screen pictures of the palace, heist and tiny worlds |
 | `assets/fonts/` | Title fonts, each with its open licence |
-| `js/asylum-game.js`, `js/palace-game.js` | One file per world: its flow, menus and what is remembered |
+| `js/asylum-game.js`, `js/palace-game.js`, `js/heist-game.js` | One file per world: its flow, menus and what is remembered |
 | `js/stage.js` | Shared by the palace and the heist: aiming, choices, speech, captions, the way to the next hall |
 | `js/palace-data.js`, `js/palace-steps.js` | The story and quests as plain lists, and every kind of thing a quest can ask |
 | `js/palace-look.js`, `js/halls.js`, `js/shell.js`, `js/scenery.js` | The nine halls, built to fit the real rooms |
+| `js/security.js` | Guards, cameras, spotlights and lasers as pure maths, tested on their own |
+| `js/heist-data.js`, `js/heist-steps.js` | The jobs as plain lists, and every kind of thing a job can ask |
+| `js/heist-gear.js`, `js/heist-places.js`, `js/museum-look.js` | What the heist draws, where it may stand, and the eleven museum rooms |
 | `js/lit.js`, `js/light.js`, `js/models.js`, `js/art.js` | Realistic light baked while loading, scanned objects, paintings |
 | `js/people.js`, `js/dragon.js`, `js/palace-cast.js`, `js/magic.js` | Characters, the dragon, wand and spells |
 | `tools/bake_people.py`, `tools/fit_joints.py` | Make the people from MakeHuman parts |
