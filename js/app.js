@@ -374,17 +374,21 @@ export class App {
       }
       case 'added': {
         const f = h.furniture.find((k) => k.id === s.item);
-        return { title: `${H.cap(f.type)} saved`, text: f.back ? 'It has a back.' : 'Does it have a backrest or a headboard?', map,
+        return { title: `${H.cap(f.type)} saved`, text: f.back ? 'It has a back.' : !H.WITH_BACK.includes(f.type) ? '' : f.type === 'piano' ? 'Did you touch the lower part with the keys? Then add its tall back too.' : 'Does it have a backrest or a headboard?', map,
           buttons: [b('Add more furniture', () => this.startDraft('furniture', s.room), 'main'),
-            b(f.back ? 'Redo the back' : 'Add its back', () => this.startDraft('back', s.room, null, f.id)), b('Room menu', () => this.go('room', { room: s.room }))] };
+            ...(f.back || H.WITH_BACK.includes(f.type) ? [b(f.back ? 'Redo the back' : 'Add its back', () => this.startDraft('back', s.room, null, f.id))] : []), b('Room menu', () => this.go('room', { room: s.room }))] };
+      }
+      case 'type': {
+        const f = h.furniture.find((k) => k.id === s.item), done = () => this.go('item', { room: s.room, item: s.item });
+        return { title: 'What is it?', text: `Now: ${f.type}.`, map, buttons: [...H.FURNITURE.map((t) => b(H.cap(t), () => { f.type = t; done(); this.save(); }, 'main')), b('Back', done)] };
       }
       case 'item': {
         const i = H.itemsInRoom(h, s.room).find((k) => k.id === s.item), f = h.furniture.find((k) => k.id === s.item);
         const buttons = [], list = () => this.go('items', { room: s.room, page: 0 });
         if (f) {
-          buttons.push(b(f.back ? 'Redo the back' : 'Add its back', () => this.startDraft('back', s.room, null, f.id), 'main'));
+          if (f.back || H.WITH_BACK.includes(f.type)) buttons.push(b(f.back ? 'Redo the back' : 'Add its back', () => this.startDraft('back', s.room, null, f.id), 'main'));
           if (f.back) buttons.push(b('Remove the back', () => { delete f.back; this.save(); }));
-          buttons.push(b('Change type', () => { f.type = H.FURNITURE[(H.FURNITURE.indexOf(f.type) + 1) % H.FURNITURE.length]; this.save(); }));
+          buttons.push(b('Change type', () => this.go('type', { room: s.room, item: f.id })));
         }
         buttons.push(b('Delete it', () => { H.deleteItem(h, s.item); list(); this.save(); this.say(`Deleted: ${i.label}`); }, 'danger'), b('Done', list));
         return { title: i.label, text: '', map, buttons };

@@ -5,7 +5,8 @@ import {
 } from './geom.js';
 
 export const VERSION = 1;
-export const FURNITURE = ['bed', 'couch', 'chair', 'table', 'other'];
+export const FURNITURE = ['bed', 'couch', 'chair', 'bench', 'table', 'dresser', 'fridge', 'garbage can', 'piano', 'other'];
+export const WITH_BACK = ['bed', 'couch', 'chair', 'bench', 'piano']; // worth asking about a taller part behind
 export const HAZARDS = ['stairs', 'pets', 'glass', 'keep out'];
 export const THEMES = ['ward', 'operating', 'corridor'];
 export const THEME_NAMES = { ward: 'Ward', operating: 'Operating room', corridor: 'Corridor' };

@@ -114,3 +114,9 @@ test('rooms of the same kind get their own number, and a foyer looks like a corr
   assert.equal(H.freeName(h, 'Foyer'), 'Foyer');
   assert.equal(H.themeOf({ name: 'Foyer', corners: [[0, 0], [3, 0], [3, 3], [0, 3]] }), 'corridor');
 });
+
+test('every furniture type survives a backup, and unknown ones become other', () => {
+  const h = sampleHouse(), f = h.furniture[0];
+  for (const t of ['bench', 'fridge', 'garbage can', 'dresser', 'piano', ...H.FURNITURE]) { f.type = t; assert.equal(H.parseHouse(JSON.parse(JSON.stringify(h))).furniture[0].type, t); }
+  f.type = 'spaceship'; assert.equal(H.parseHouse(JSON.parse(JSON.stringify(h))).furniture[0].type, 'other');
+});

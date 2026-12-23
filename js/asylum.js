@@ -1,7 +1,7 @@
 // Turns the house map into the asylum. Real things are always covered by something at least as big.
 import * as THREE from 'three';
 import { area, boundingBox, centroid, closestOnSegment, dist, distToOutline, lerp2, pointInPoly } from './geom.js';
-import { doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph, themeOf, wallPieces } from './house.js';
+import { doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph, themeOf, wallPieces, WITH_BACK } from './house.js';
 import { MARKS, rng } from './textures.js';
 
 const WALL_TILE = 2.4; // metres of wall or floor covered by one texture
@@ -202,7 +202,94 @@ function cabinet(b, box, h, back, room, r) {
     for (const z of [-1, 1]) { for (const y of [0.05, h - 0.05]) b.box('wood', f(x, y, z * (D / 2 + 0.006)), [w - 0.012, 0.09, 0.02], A, t * 0.7); for (const e of [-1, 1]) b.box('wood', f(x + e * (w / 2 - 0.05), h / 2, z * (D / 2 + 0.006)), [0.08, h, 0.022], A, t * 0.7); }
   }
 }
-const MAKERS = { bed: gurney, table: operatingTable, couch: bench, chair: restraintChair, other: cabinet };
+
+/** Turns a box so that local +z is its front: the side with the most open floor before it. */
+function facing(box, room, longOnly = false) {
+  const { center: c, angle: a, length: L, depth: D } = box, sides = [[a, L, D], [a + Math.PI, L, D]];
+  if (!longOnly || L < D * 1.15) sides.push([a + Math.PI / 2, D, L], [a - Math.PI / 2, D, L]);
+  let best = null, score = -Infinity;
+  for (const [A, w, d] of sides) {
+    const p = frameOf(c, A)(0, 0, d / 2 + 0.3), q = [p[0], p[2]], s = pointInPoly(q, room.corners) ? distToOutline(q, room.corners) : -1;
+    if (s > score + 0.02) { score = s; best = { A, w, d, f: frameOf(c, A), right: [Math.cos(A), 0, Math.sin(A)], n: [-Math.sin(A), 0, Math.cos(A)] }; }
+  }
+  return best;
+}
+
+/** Bare waiting-room bench: planks on iron legs, no padding. */
+function plankBench(b, box, h, back, room, r) {
+  const f = frameOf(box.center, box.angle), A = box.angle, L = box.length, D = box.depth, n = Math.max(2, Math.round(D / 0.14)), w = D / n, legs = Math.max(2, Math.round(L / 1.1) + 1);
+  for (let i = 0; i < n; i++) b.box('wood', f(0, h - 0.025, -D / 2 + w * (i + 0.5)), [L, 0.05, w - 0.01], A, 0.7 + r() * 0.35);
+  for (let i = 0; i < legs; i++) {
+    const x = -L / 2 + 0.1 + (L - 0.2) * i / (legs - 1);
+    for (const z of [-1, 1]) b.tube('metal', f(x, 0, z * (D / 2 - 0.04)), f(x, h - 0.05, z * (D / 2 - 0.06)), 0.02, 0.6);
+    b.tube('metal', f(x, 0.14, -D / 2 + 0.05), f(x, 0.14, D / 2 - 0.05), 0.014, 0.6); b.box('metal', f(x, h - 0.06, 0), [0.05, 0.02, D - 0.04], A, 0.5);
+  }
+  b.mark(r() < 0.5 ? 'scratch' : 'hand', f((r() - 0.5) * L * 0.5, h + 0.002, 0), [Math.cos(A), 0, Math.sin(A)], [-Math.sin(A), 0, Math.cos(A)], Math.min(0.34, D * 0.9), Math.min(0.34, D * 0.9), [0, 1, 0]);
+  if (back) slatBack(b, back, h, r);
+}
+
+/** Fridge: a mortuary cold cabinet with square hatches and lever handles. */
+function coldCabinet(b, box, h, back, room, r) {
+  const { A, w, d, f, right, n } = facing(box, room), rows = Math.max(1, Math.round(h / 0.6)), cols = Math.max(1, Math.round(w / 0.75)), H = (h - 0.12) / rows, W = w / cols;
+  b.box('metal', f(0, h / 2, 0), [w, h, d], A, 0.95); b.box('metal', f(0, 0.05, d / 2 + 0.002), [w - 0.02, 0.1, 0.006], A, 0.15);
+  for (let i = 0; i < rows; i++) for (let k = 0; k < cols; k++) {
+    const x = -w / 2 + W * (k + 0.5), y = 0.1 + H * (i + 0.5), hx = x + W * 0.33;
+    b.box('leather', f(x, y, d / 2 + 0.004), [W - 0.035, H - 0.03, 0.01], A, 0.3); b.soft('metal', f(x, y, d / 2 + 0.014), [W - 0.06, H - 0.055, 0.034], A, 1.15, 0.014);
+    b.tube('metal', f(hx, y - 0.02, d / 2 + 0.028), f(hx, y - 0.02, d / 2 + 0.05), 0.016, 0.8, 10, true); b.box('metal', f(hx - 0.05, y - 0.02, d / 2 + 0.054), [0.15, 0.024, 0.014], A, 0.6);
+    for (const e of [-1, 1]) b.tube('metal', f(x - W / 2 + 0.03, y + e * H * 0.28 - 0.03, d / 2 + 0.028), f(x - W / 2 + 0.03, y + e * H * 0.28 + 0.03, d / 2 + 0.028), 0.009, 0.7, 6, true);
+    if (r() < 0.55) b.mark(r() < 0.5 ? 'hand' : 'drips', f(x - W * 0.08, y - H * 0.05, d / 2 + 0.032), right.map((v) => -v), [0, 1, 0], Math.min(0.32, H * 0.75), Math.min(0.32, H * 0.75), n);
+  }
+}
+
+/** Garbage can: a dented clinical-waste bin with a rag hanging out. */
+function wasteBin(b, box, h, back, room, r) {
+  const { A, w, d, f, n, right } = facing(box, room), lid = Math.min(0.05, h * 0.12);
+  b.soft('metal', f(0, (h - lid) / 2, 0), [w, h - lid, d], A, 0.8, Math.min(w, d) * 0.12); b.soft('metal', f(0, h - lid / 2, 0), [w + 0.02, lid, d + 0.02], A, 1.05, 0.018);
+  b.box('metal', f(0, (h - lid) * 0.12, d / 2 + 0.02), [w * 0.3, 0.02, 0.05], A, 0.4);
+  if (w > 0.16) b.drape('cloth', f, A, -w * 0.3, w * 0.12, d / 2 + 0.012, h - lid * 0.8, h * 0.35, 1, r, 0.85);
+  b.mark('splatter', f(w * 0.12, h * 0.42, d / 2 + 0.004), right.map((v) => -v), [0, 1, 0], w * 0.7, w * 0.7, n);
+}
+
+/** Dresser: a patient's chest of drawers, one drawer not quite shut. */
+function drawers(b, box, h, back, room, r) {
+  const { A, w, d, f, right, n } = facing(box, room, true), rows = Math.max(2, Math.min(6, Math.round(h / 0.24))), cols = w > 1.1 ? 2 : 1, H = (h - 0.13) / rows, W = (w - 0.04) / cols, open = Math.floor(r() * rows * cols);
+  b.box('wood', f(0, (h - 0.03) / 2, 0), [w, h - 0.03, d], A, 0.6); b.box('wood', f(0, h - 0.015, 0), [w + 0.02, 0.03, d + 0.02], A, 0.85);
+  for (let i = 0; i < rows * cols; i++) {
+    const x = (i % cols - (cols - 1) / 2) * W, y = 0.09 + H * (Math.floor(i / cols) + 0.5), out = i === open ? 0.03 : 0.012, skew = i === open ? 0.03 : 0;
+    b.box('leather', f(x, y, d / 2 + 0.001), [W - 0.012, H - 0.008, 0.004], A, 0.08); b.box('wood', f(x, y, d / 2 + out / 2), [W - 0.03, H - 0.025, out + 0.006], A + skew, 0.8 + r() * 0.3);
+    if (r() < 0.12) continue; // a missing handle
+    for (const e of [-1, 1]) b.tube('metal', f(x + e * 0.045, y, d / 2 + out), f(x + e * 0.045, y, d / 2 + out + 0.024), 0.005, 0.8, 6); b.tube('metal', f(x - 0.055, y, d / 2 + out + 0.024), f(x + 0.055, y, d / 2 + out + 0.024), 0.007, 0.9, 6, true);
+  }
+  b.mark('paper', f(-w * 0.2, h + 0.003, 0), right, n.map((v) => -v), 0.3, 0.3, [0, 1, 0]); b.mark('mould', f(w * 0.22, h + 0.002, 0), right, n, Math.min(0.5, d), Math.min(0.5, d), [0, 1, 0]);
+}
+
+/** Piano: a ruined upright. Mapped by its keys plus a back, or as one tall block with the keys on a ledge. */
+function piano(b, box, h, back, room, r) {
+  let v = facing(box, room, true);
+  if (back) { // the keys always face away from the tall part
+    const k = centroid(back.points), z = (k[0] - box.center[0]) * v.n[0] + (k[1] - box.center[1]) * v.n[2]; if (z > 0.02) { const A = v.A + Math.PI; v = { ...v, A, f: frameOf(box.center, A), right: v.right.map((q) => -q), n: v.n.map((q) => -q) }; }
+  }
+  const { A, w, d, f, right, n } = v, ledge = back ? 0 : 0.13, y = back ? h : Math.min(0.72, h * 0.62), z = back ? d / 2 - 0.085 : d / 2 + ledge / 2;
+  b.box('wood', f(0, h / 2, 0), [w, h, d], A, 0.42);
+  if (!back) {
+    b.box('wood', f(0, h + 0.012, 0), [w + 0.02, 0.024, d + 0.02], A, 0.5); b.box('wood', f(0, y - 0.035, z), [w, 0.07, ledge], A, 0.5);
+    for (const e of [-1, 1]) { b.box('wood', f(e * (w / 2 - 0.03), y + 0.02, z), [0.06, 0.1, ledge], A, 0.5); b.box('wood', f(e * (w / 2 - 0.04), (y - 0.07) / 2, d / 2 + 0.05), [0.06, y - 0.07, 0.07], A, 0.45); }
+    for (const e of [-1, 1]) b.box('wood', f(e * w * 0.24, (y + h) / 2 + 0.05, d / 2 + 0.004), [w * 0.42, (h - y) * 0.6, 0.012], A, 0.62);
+  }
+  const span = w - 0.14, count = Math.max(8, Math.round(span / 0.0235)), k = span / count;
+  b.box('leather', f(0, y + 0.002, z), [span, 0.006, 0.12], A, 0.06);
+  for (let i = 0; i < count; i++) {
+    if (r() < 0.05) continue; // missing key
+    const x = -span / 2 + k * (i + 0.5), down = r() < 0.08 ? 0.006 : 0; b.box('cloth', f(x, y + 0.008 - down, z), [k - 0.0025, 0.014, 0.115], A, 1.15 + r() * 0.2);
+    if ([0, 1, 3, 4, 5].includes(i % 7) && i < count - 1 && r() > 0.05) b.box('leather', f(x + k / 2, y + 0.02 - down, z - 0.02), [k * 0.5, 0.016, 0.07], A, 0.12);
+  }
+  b.mark('splatter', f(w * 0.18, y + 0.03, z), right, n, 0.3, 0.16, [0, 1, 0]);
+  if (back) {
+    const q = boundingBox(back.points), g = frameOf(q.center, q.angle); b.prism('wood', back.points, 0, back.height, 0.45); b.box('wood', g(0, back.height + 0.012, 0), [q.length + 0.02, 0.024, q.depth + 0.02], q.angle, 0.5);
+  }
+}
+
+const MAKERS = { bed: gurney, table: operatingTable, couch: bench, chair: restraintChair, bench: plankBench, fridge: coldCabinet, 'garbage can': wasteBin, dresser: drawers, piano, other: cabinet };
 
 /** Heavy steel door drawn flat on a plane: `at` = middle of its bottom edge, `u` along it, `n` out of it. */
 function doorLeaf(b, at, u, n, w, h, r) {
@@ -294,9 +381,12 @@ export class Asylum {
       contactShadow(b, box);
       // L-shaped couches and other odd outlines keep their exact shape, so they never block real floor.
       if (area(body.points) < 0.85 * box.length * box.depth) {
-        const soft = f.type === 'bed' || f.type === 'couch'; b.prism(f.type === 'table' ? 'metal' : 'wood', body.points, 0, body.height, 0.75, soft ? 'cloth' : f.type === 'table' ? 'metal' : 'wood');
+        const soft = f.type === 'bed' || f.type === 'couch'; steel = ['table', 'fridge', 'garbage can'].includes(f.type) ? 'metal' : 'wood'; b.prism(steel, body.points, 0, body.height, 0.75, soft ? 'cloth' : steel);
         if (back) b.prism('wood', back.points, 0, back.height, 0.7);
-      } else MAKERS[f.type](b, box, body.height, back, room, r);
+      } else {
+        MAKERS[f.type](b, box, body.height, back, room, r);
+        if (back && !WITH_BACK.includes(f.type)) b.prism('wood', back.points, 0, back.height, 0.7); // never leave a real back uncovered
+      }
     }
     for (const h of house.hazards.filter((k) => (k.room || house.rooms[0].id) === room.id)) this.barricade(b, h, H);
     this.papers(b, house, room, r);
