@@ -24,8 +24,9 @@ export class DesktopInput {
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     dom.addEventListener('mousedown', (e) => {
-      if (document.pointerLockElement === dom) { if (e.button === 0) this.queue.push('trigger'); } else dom.requestPointerLock()?.catch?.(() => {});
+      if (document.pointerLockElement === dom) { if (e.button === 0) { this.queue.push('trigger'); this.mouse = true; } } else dom.requestPointerLock()?.catch?.(() => {});
     });
+    addEventListener('mouseup', () => { this.mouse = false; });
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== dom) return;
       this.yaw -= e.movementX * 0.0025;
@@ -57,6 +58,8 @@ export class DesktopInput {
     return best.p;
   }
 
+  get held() { return !!this.mouse || this.keys.has('Space'); }
+  get squeezed() { return this.keys.has('Enter') || this.keys.has('KeyE'); }
   update() {
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now;
     const k = (c) => (this.keys.has(c) ? 1 : 0), f = k('KeyW') - k('KeyS'), s = k('KeyD') - k('KeyA'), v = dt * 1.4 / (f && s ? Math.SQRT2 : 1);

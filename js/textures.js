@@ -100,5 +100,6 @@ export class Surfaces {
   }
 
   apply(k) { const m = this.mats[k], t = this.detail > 0 ? this.bumps[k] ?? null : null; if (m.normalMap !== t) { m.normalMap = t; m.needsUpdate = true; } }
+  dispose() { for (const m of Object.values(this.mats)) { m.map?.dispose(); m.normalMap?.dispose(); m.dispose(); } this.beam?.dispose(); }
   setDetail(n) { this.detail = n; for (const k of Object.keys(SURFACES)) this.apply(k); }
 }

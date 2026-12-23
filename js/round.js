@@ -9,9 +9,9 @@ import { HealthBar } from './torch.js';
 import { Monster } from './monster.js';
 
 export class Round {
-  constructor(app) {
-    this.app = app; this.monster = new Monster(app.surfaces); this.health = new HealthBar(); app.asylum.root.add(this.monster.group); app.scene.add(this.health.mesh);
-    this.shadow = shadow(); app.asylum.root.add(this.shadow); this.props = new Props(app.surfaces, app.asylum.root); this.note = new Note(); app.scene.add(...this.note.meshes); this.goal = null; this.now = 0; this.slide = null; this.dim = 1; this.key = null; this.director = null; this.swing = 0; this.flash = 0;
+  constructor(app, { surfaces, world }) {
+    this.app = app; this.monster = new Monster(surfaces); this.health = new HealthBar(); world.root.add(this.monster.group);
+    this.shadow = shadow(); world.root.add(this.shadow); this.props = new Props(surfaces, world.root); this.note = new Note(); this.extras = [this.health.mesh, ...this.note.meshes]; this.goal = null; this.now = 0; this.slide = null; this.dim = 1; this.key = null; this.director = null; this.swing = 0; this.flash = 0;
   }
 
   /** A fresh start: full health, full battery, nothing in the house yet. */

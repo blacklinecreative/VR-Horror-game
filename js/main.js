@@ -7,7 +7,8 @@ import { sampleHouse } from './sample-house.js';
 import { solidHouse } from './view.js';
 import { area, compose, invert, yawOf } from './geom.js';
 import { emptyHouse } from './house.js';
-import { setRooms } from './home.js';
+import { chosen, setRooms } from './home.js';
+import { MODES, modeOf } from './modes.js';
 
 const $ = (id) => document.getElementById(id);
 const desktop = new URLSearchParams(location.search).get('desktop') === '1';
@@ -38,8 +39,14 @@ addEventListener('resize', resize); resize();
 const store = new Store(desktop ? 'asylum.desktop.house' : 'asylum.house');
 const input = desktop ? new DesktopInput(renderer.domElement, sampleHouse()) : new XRInput(renderer, settings);
 const app = new App({ scene, camera, store, settings, saveSettings, input, desktop, renderer });
-renderer.debug.onShaderError = (gl, program) => { app.fault = `graphics error: ${gl.getProgramInfoLog(program)?.trim().slice(0, 160) || 'unknown'}`; if (app.playing) app.buildAsylum(); };
+renderer.debug.onShaderError = (gl, program) => { app.fault = `graphics error: ${gl.getProgramInfoLog(program)?.trim().slice(0, 160) || 'unknown'}`; if (app.playing) app.buildWorld(); };
 globalThis.asylum = { app, renderer, scene }; // for debugging from the console
+
+/** Fetches the picked world: only that one is downloaded. */
+async function load(mode) {
+  if (!mode.ready) mode = MODES[0];
+  try { await app.setGame(mode); } catch (e) { console.error(e); app.say(`${mode.name} did not load. Check the internet connection, then start again.`, 'bad', 20000); }
+}
 
 let last = 0;
 renderer.setAnimationLoop((time, frame) => {
@@ -91,7 +98,9 @@ checks.forEach((c) => { c.onchange = gate; });
 $('wide').checked = settings.wide;
 $('wide').onchange = () => { settings.wide = $('wide').checked; saveSettings(); };
 
+$('play').addEventListener('click', () => load(chosen()));
 $('enter').onclick = async () => {
+  load(chosen());
   app.sound.unlock(); // sound needs a click, and this is the last one before the headset takes over
   $('enter').disabled = true; status('Starting...');
   let session;
@@ -156,7 +165,7 @@ if (desktop) {
   const saved = app.onSaved;
   app.onSaved = () => { saved(); if (app.aligned) localStorage.setItem(KEY, JSON.stringify(compose(invert(input.refFromReal), app.align))); };
   const start = () => {
-    app.begin(null);
+    load(modeOf(new URLSearchParams(location.search).get('mode') || chosen().id)); app.begin(null);
     if (app.house.rooms.length) {
       let pose = null; try { pose = JSON.parse(localStorage.getItem(KEY)); } catch { /* start unshifted */ }
       app.align = pose && Number.isFinite(pose.yaw) ? compose(input.refFromReal, pose) : app.align;

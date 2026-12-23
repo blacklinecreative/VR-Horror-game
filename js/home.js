@@ -35,6 +35,9 @@ export function select(id) {
   try { localStorage.setItem(KEY, m.id); } catch { /* not critical */ }
 }
 
+/** The world that is picked right now. */
+export const chosen = () => current;
+
 /** The game tells the home screen how many rooms are mapped. */
 export function setRooms(n) { rooms = n; text(); }
 

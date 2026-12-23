@@ -1,0 +1,28 @@
+// Paintings on the walls. All of them are in the public domain; pictures come from the open collections of two museums.
+// t: title, artist and museum. a: width divided by height.
+export const ART = {
+  bedroom: { t: "The Bedroom, Vincent van Gogh, Art Institute of Chicago", a: 1.277 },
+  jatte: { t: "A Sunday on La Grande Jatte — 1884, Georges Seurat, Art Institute of Chicago", a: 1.492 },
+  lilies: { t: "Water Lilies, Claude Monet, Art Institute of Chicago", a: 1.042 },
+  paris: { t: "Paris Street; Rainy Day, Gustave Caillebotte, Art Institute of Chicago", a: 1.287 },
+  wave: { t: "Under the Wave off Kanagawa (Kanagawa oki nami ura), also known as The Great Wave, from the series \"Thirty-Six Views of Mount Fuji (Fugaku sanjūrokkei)\", Katsushika Hokusai, Art Institute of Chicago", a: 1.458 },
+  sisters: { t: "Two Sisters (On the Terrace), Pierre-Auguste Renoir, Art Institute of Chicago", a: 0.806 },
+  bath: { t: "The Child's Bath, Mary Cassatt, Art Institute of Chicago", a: 0.659 },
+  goldchain: { t: "Old Man with a Gold Chain, Rembrandt van Rijn, Art Institute of Chicago", a: 0.918 },
+  selfvangogh: { t: "Self-Portrait, Vincent van Gogh, Art Institute of Chicago", a: 0.785 },
+  apples: { t: "The Basket of Apples, Paul Cezanne, Art Institute of Chicago", a: 1.253 },
+  haystacks: { t: "Stacks of Wheat (End of Summer), Claude Monet, Art Institute of Chicago", a: 1.693 },
+  socrates: { t: "The Death of Socrates, Jacques Louis David, The Met", a: 1.501 },
+  pitcher: { t: "Young Woman with a Water Pitcher, Johannes Vermeer, The Met", a: 0.889 },
+  cypresses: { t: "Wheat Field with Cypresses, Vincent van Gogh, The Met", a: 1.256 },
+  rembrandt: { t: "Self-Portrait, Rembrandt (Rembrandt van Rijn), The Met", a: 0.824 },
+  washington: { t: "Washington Crossing the Delaware, Emanuel Leutze, The Met", a: 1.707 },
+  horsefair: { t: "The Horse Fair, Rosa Bonheur, The Met", a: 1.958 },
+  lute: { t: "Young Woman with a Lute, Johannes Vermeer, The Met", a: 0.872 },
+  harvesters: { t: "The Harvesters, Pieter Bruegel the Elder, The Met", a: 1.357 },
+  joan: { t: "Joan of Arc, Jules Bastien-Lepage, The Met", a: 1.105 },
+  whalers: { t: "Whalers, Joseph Mallord William Turner, The Met", a: 1.334 },
+  toledo: { t: "View of Toledo, El Greco (Domenikos Theotokopoulos), The Met", a: 0.888 },
+  cats: { t: "The Monet Family in Their Garden at Argenteuil, Edouard Manet, The Met", a: 1.589 },
+  lavoisiers: { t: "Antoine Laurent Lavoisier (1743–1794) and Marie Anne Lavoisier (Marie Anne Pierrette Paulze, 1758–1836), Jacques Louis David, The Met", a: 0.76 },
+};

@@ -2,10 +2,9 @@
 import * as THREE from 'three';
 import { add, area, boundingBox, centroid, closestOnSegment, dist, distToOutline, lerp2, pointInPoly, rng } from './geom.js';
 import { CHAIR_OUT, doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph, tableChairs, themeOf, THEMES, wallPieces } from './house.js';
-import { facing as inFront, portalsOf, sightLines } from './sight.js';
+import { RoomSet } from './rooms.js';
 import { SIGNS } from './textures.js';
 import { Batch, meshSteps } from './batch.js';
-import { placesOf } from './places.js';
 
 const WALL_TILE = 2.4; // metres of wall or floor covered by one texture
 
@@ -352,28 +351,14 @@ function doorLeaf(b, at, u, n, w, h, r) {
   }
 }
 
-export class Asylum {
+export class Asylum extends RoomSet {
   constructor(surfaces) {
-    this.surfaces = surfaces;
-    this.root = new THREE.Group(); this.rooms = new Map(); this.key = null;
+    super(); this.surfaces = surfaces;
     this.lamp = new THREE.PointLight(0xdde3cb, 0, 7, 1.6); this.root.add(this.lamp);
     this.ambient = new THREE.HemisphereLight(0x9fb0b8, 0x6a6054, 0.3); this.root.add(this.ambient); // faint, so nothing is ever pure black
     this.lampRoom = null; this.level = 0; this.flick = 1; this.nextFlick = 0;
-    this.dim = 1; this.shifting = true; this.shifts = 0; this.job = null; this.nextSight = 0; this.sight = new Map();
+    this.dim = 1;
   }
-
-  /** Rebuilds only when something visible changed, so saving an anchor does not cause a hitch. */
-  build(house) {
-    const key = JSON.stringify([house.rooms.map(({ anchor, ref, ...r }) => r), house.doorways, house.furniture, house.hazards]);
-    if (key === this.key) return;
-    this.key = null; // only counts as built once every room has worked
-    this.dropJob(); for (const e of this.rooms.values()) this.drop(e.group);
-    this.rooms.clear(); this.house = house; this.portals = portalsOf(house); this.places = placesOf(house); this.nextSight = 0; this.sight = new Map();
-    for (const room of house.rooms) { let step; const work = this.make(room, themeOf(room), 0); do step = work.next(); while (!step.done); this.root.add(step.value.group); this.rooms.set(room.id, step.value); }
-    this.key = key;
-  }
-  drop(group) { group.traverse((o) => o.geometry?.dispose()); this.root.remove(group); }
-  dropJob() { if (this.job?.entry) this.drop(this.job.entry.group); this.job = null; }
 
   /** Builds one room in small steps, so a room can be remade during play without a dropped frame. */
   *make(room, look, turn) {
@@ -385,42 +370,11 @@ export class Asylum {
     return { group, lamp, look, turn, met: false, last: 0 };
   }
 
-  /** `eye`: { p: [x, z], dir: [x, z], level: looking roughly straight ahead }, all in the house frame. */
-  watch(seconds, roomId, eye) {
-    if (seconds >= this.nextSight || !this.sight.has(roomId)) { this.nextSight = seconds + 0.08; this.sight = sightLines(this.portals, eye.p, roomId); }
-    for (const [id, e] of this.rooms) {
-      const lines = this.sight.get(id); e.group.visible = !!lines;
-      if (lines && (!eye.level || inFront(lines, eye.dir))) { e.met = true; e.last = seconds; }
-    }
-  }
-  hidden(id, seconds, wait) { return seconds - this.rooms.get(id).last > wait; }
-
-  /** Rooms that have been seen and are now completely out of view quietly become somewhere else. */
-  shift(seconds) {
-    const job = this.job;
-    if (!job) {
-      if (!this.shifting) return;
-      for (const [id, e] of this.rooms) {
-        const room = roomById(this.house, id); if (!e.met || room.theme || !this.hidden(id, seconds, 0.8)) continue;
-        const near = new Set([e.look, ...roomGraph(this.house)[id].map((k) => this.rooms.get(k.to)?.look)]), list = THEMES.filter((k) => !near.has(k)), look = list[Math.floor(Math.random() * list.length)];
-        this.job = { id, work: this.make(room, look, e.turn + 1 + Math.floor(Math.random() * 1e6)), warm: 0 }; return;
-      }
-      return;
-    }
-    if (!job.entry) {
-      try { for (const end = performance.now() + 1; performance.now() < end;) { const s = job.work.next(); if (s.done) { job.entry = s.value; job.entry.group.children.forEach((m) => { m.visible = false; }); this.root.add(job.entry.group); break; } } }
-      catch (e) { console.error('A room could not change:', e); this.rooms.get(job.id).met = false; this.dropJob(); }
-      return;
-    }
-    // Send it to the graphics chip one piece per frame, drawing nothing.
-    const list = job.entry.group.children, before = list[job.warm - 1];
-    if (before) { before.geometry.setDrawRange(0, Infinity); before.frustumCulled = true; before.visible = false; }
-    if (job.warm < list.length) { const m = list[job.warm++]; m.geometry.setDrawRange(0, 0); m.frustumCulled = false; m.visible = true; return; }
-    if (job.warm === list.length) job.warm++;
-    if (!this.hidden(job.id, seconds, 0.4)) return; // back in view: wait until nobody is looking
-    const old = this.rooms.get(job.id); list.forEach((m) => { m.visible = true; }); job.entry.group.visible = old.group.visible; job.entry.last = old.last;
-    this.drop(old.group); this.rooms.set(job.id, job.entry); this.job = null; this.shifts++;
-    if (this.lampRoom === job.id) this.lampRoom = null;
+  lookFor(room) { return themeOf(room); }
+  /** Something other than what it is now and what its neighbours are. */
+  nextLook(id, e) {
+    if (roomById(this.house, id).theme) return null;
+    const near = new Set([e.look, ...roomGraph(this.house)[id].map((k) => this.rooms.get(k.to)?.look)]), list = THEMES.filter((k) => !near.has(k)); return list[Math.floor(Math.random() * list.length)];
   }
 
   *buildRoom(b, house, room, theme, turn, r) {
@@ -591,7 +545,7 @@ export class Asylum {
   }
 
   update(seconds, dt, roomId, torch, eye) {
-    if (this.rooms.has(roomId)) { this.watch(seconds, roomId, eye); this.shift(seconds); }
+    this.look(seconds, roomId, eye);
     // One real light, moved to the lamp of the room the player is in. It fades out before it moves.
     const want = roomId === this.lampRoom ? 1 : 0;
     this.level += (want - this.level) * Math.min(1, dt * 5);

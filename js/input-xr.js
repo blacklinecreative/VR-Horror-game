@@ -15,7 +15,7 @@ export class XRInput {
 
   update(frame) {
     const actions = [], session = this.renderer.xr.getSession(), ref = this.renderer.xr.getReferenceSpace();
-    this.point.ok = this.menu.ok = false; this.pads = {};
+    this.point.ok = this.menu.ok = false; this.pads = {}; this.held = false; this.squeezed = false;
     if (!frame || !session || !ref) return actions;
     const vp = frame.getViewerPose(ref);
     this.hasHead = !!vp;
@@ -35,6 +35,7 @@ export class XRInput {
           this.menu.ok = true; this.menu.pos.setFromMatrixPosition(new THREE.Matrix4().fromArray(pose.transform.matrix));
         }
       }
+      if (main) { this.held = !!src.gamepad.buttons[0]?.pressed; this.squeezed = !!src.gamepad.buttons[1]?.pressed; this.stick = [src.gamepad.axes[2] || 0, src.gamepad.axes[3] || 0]; }
       const map = main ? { 0: 'trigger', 1: 'finish', 4: 'undo', 5: 'room' } : { 4: 'menu', 5: 'room' };
       for (const [i, action] of Object.entries(map)) {
         const key = `${src.handedness}${i}`, now = !!src.gamepad.buttons[i]?.pressed;

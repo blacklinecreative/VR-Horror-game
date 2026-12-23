@@ -3,10 +3,6 @@ import * as THREE from 'three';
 import * as H from './house.js';
 import { applyRigid, area, compose, dist, distToOutline, fitRigid, identity, invert, pointInPoly } from './geom.js';
 import { Anchors, disagreement, ease, rigidOf } from './anchors.js';
-import { Asylum } from './asylum.js';
-import { Flashlight } from './torch.js';
-import { Round } from './round.js';
-import { Surfaces } from './textures.js';
 import { Sound } from './audio.js';
 import { clearance, revealFor, safetyShape } from './safety.js';
 import { HouseView, Veil, blackoutDome } from './view.js';
@@ -25,8 +21,6 @@ const HOW = {
   hazard: 'Touch the floor around the danger area: 2 opposite corners, or 3 or more around it. For glass, touch both ends. Then squeeze the grip.',
 };
 
-const clock = (t) => `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`;
-
 export class App {
   constructor({ scene, camera, store, settings, saveSettings, input, desktop, renderer }) {
     Object.assign(this, { scene, camera, store, settings, saveSettings, input, desktop, renderer });
@@ -39,17 +33,14 @@ export class App {
     this.stalk = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.05), this.ball.material);
     this.dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, depthTest: false }));
     this.dot.renderOrder = 1001;
-    this.surfaces = new Surfaces(renderer); this.surfaces.ready.then(() => { this.dirty = true; });
-    this.asylum = new Asylum(this.surfaces); this.torch = new Flashlight(this.surfaces, settings.hand); this.veil = new Veil(); this.sound = new Sound();
+    this.veil = new Veil(); this.sound = new Sound(); this.game = null; this.detail = settings.detail ?? 2;
     this.reveal = 1; this.shape = null; this.near = { d: Infinity, outside: false };
-    this.world = new THREE.Group(); this.world.add(this.asylum.root); // same frame as view.root
-    scene.fog = new THREE.FogExp2(0x070a08, 0.12);
-    scene.add(this.view.root, this.world, this.torch.group, this.torch.dust, this.veil.mesh, this.panel.mesh, this.dome, this.ball, this.stalk, this.dot);
-    this.round = new Round(this);
+    this.world = new THREE.Group(); // same frame as view.root
+    scene.add(this.view.root, this.world, this.veil.mesh, this.panel.mesh, this.dome, this.ball, this.stalk, this.dot);
     this.screen = { name: 'home' }; this.draft = null; this.toast = null;
     this.showRoom = false; this.menuOpen = true; this.dirty = true;
     this.headRef = [0, 1.6, 0]; this.headDir = [0, -1]; this.fps = 0; this.frames = 0; this.fpsAt = 0; this.mapAt = null;
-    this.setDetail(settings.detail ?? 2); this.slow = 0;
+    this.slow = 0;
     this.rebuild();
   }
 
@@ -194,30 +185,44 @@ export class App {
       this.anchors.maintain(frame, ref, this.house, this.here(), this.headRef, this.align, time, () => this.save(), this.floorSpace);
   }
 
-  // ---------- the asylum ----------
+  // ---------- the game being played ----------
 
-  ready() { if (this.buildAsylum()) { this.round.director = null; this.go('ready'); } }
+  /** Swaps in one of the worlds (see js/modes.js). Each has its own rooms, rules and menus; the map, menus and safety stay. */
+  async setGame(mode) {
+    if (this.game?.id === mode.id || this.coming === mode.id) return this.game; this.coming = mode.id;
+    let made; try { made = await mode.load(); } catch (e) { this.coming = null; throw e; } if (this.coming !== mode.id) return this.game; // another one was picked meanwhile
+    if (this.game) { this.world.remove(this.game.world.root); this.scene.remove(...this.game.extras); this.game.dispose?.(); }
+    this.game = new made.Game(this); this.coming = null; this.world.add(this.game.world.root); if (this.game.extras.length) this.scene.add(...this.game.extras); this.scene.fog = this.game.fog ?? null; this.game.setDetail(this.detail); this.dirty = true; return this.game;
+  }
+  get asylum() { return this.game?.world; }
+  get round() { return this.game?.round; }
+  get torch() { return this.game?.torch; }
+  get surfaces() { return this.game?.surfaces; }
 
-  /** False, with a message, when the asylum cannot be drawn: better to stay in the real room than in the dark. */
-  buildAsylum() {
-    try { this.asylum.build(this.house); } catch (e) { console.error(e); this.fault = e.message; }
-    if (!this.asylum.key || this.fault) { this.go('home'); this.say(`The asylum could not be drawn, so you are staying in your real room. Please report this: ${this.fault}`, 'bad', 30000); this.fault = null; return false; }
+  ready() { if (this.game && this.buildWorld()) { this.game.fresh(); this.go('ready'); } }
+
+  /** False, with a message, when the world cannot be drawn: better to stay in the real room than in the dark. */
+  buildWorld() {
+    const { world, name } = this.game;
+    if (!this.game.loaded && this.game.needsModels) return true; // built as soon as everything has arrived
+    try { world.build(this.house); } catch (e) { console.error(e); this.fault = e.message; }
+    if (!world.key || this.fault) { this.go('home'); this.say(`${name} could not be drawn, so you are staying in your real room. Please report this: ${this.fault}`, 'bad', 30000); this.fault = null; return false; }
     this.shape = safetyShape(this.house, { furniture: this.settings.nearFurniture === true });
     return true;
   }
 
   /** Also used to come back after a recenter or a break: always starts fully in the real room and fades in. */
   play() {
-    if (!this.buildAsylum()) return;
-    this.reveal = 1; this.showRoom = false; this.menuOpen = false; this.lost = false; this.torch.setHand(this.settings.hand); this.round.resume(this.house); this.go('play');
+    if (!this.game?.loaded || !this.buildWorld()) return;
+    this.reveal = 1; this.showRoom = false; this.menuOpen = false; this.lost = false; this.game.resume(this.house); this.go('play');
   }
   /** 2 high, 1 medium, 0 low. */
-  setDetail(n) { this.detail = n; this.surfaces.setDetail(n); this.torch.setDetail(n); this.dirty = true; }
+  setDetail(n) { this.detail = n; this.game?.setDetail(n); this.dirty = true; }
 
   /** Smoothness comes first: if the headset cannot keep up for five seconds in a row, detail steps down and stays down. */
   keepSmooth() {
     const rate = this.renderer.xr.getSession?.()?.frameRate || 72;
-    if (this.desktop || this.picked || !this.detail || !this.world.visible || !this.surfaces.loaded) { this.slow = 0; return; }
+    if (this.desktop || this.picked || !this.detail || !this.world.visible || !this.game?.loaded) { this.slow = 0; return; }
     this.slow = this.fps < rate * 0.88 ? this.slow + 1 : 0;
     if (this.slow >= 5) { this.slow = 0; this.setDetail(this.detail - 1); this.settings.detail = this.detail; this.saveSettings(); }
   }
@@ -327,16 +332,13 @@ export class App {
     const map = { house: h, head: this.aligned && n ? { p: this.headHouse(), dir: this.dirHouse() } : null, focus: s.room };
     const r0 = this.here()?.id;
     const boot = this.desktop ? '\nClick the view to look around; Esc frees the mouse.' : '';
-    const leave = b('Leave the asylum', () => { this.showRoom = false; this.go('home'); });
-    if (this.showRoom && this.playing) return { title: 'Real room. Paused.', text: 'The asylum is hidden and everything has stopped. Take your time.', buttons: [b('Continue', () => this.toggleRoom(), 'main'), leave] };
+    const G = this.game, leave = b(`Leave ${G?.name || ''}`, () => { this.showRoom = false; this.go('home'); });
+    if (!this.showRoom) { const own = G?.screen(s, b, { map, leave, home }); if (own) return own; }
+    if (this.showRoom && this.playing) return { title: 'Real room. Paused.', text: 'The game is hidden and everything has stopped. Take your time.', buttons: [b('Continue', () => this.toggleRoom(), 'main'), leave] };
     if (this.showRoom) return { title: 'Real room. Paused.', text: 'Everything virtual is hidden.', buttons: [b('Back to the map', () => this.toggleRoom(), 'main')] };
     switch (s.name) {
-      case 'dead': return { title: 'It got you', text: `You lasted ${clock(this.round.director.time)}. ${this.round.summary}\nThis is your real room, and nothing is moving. Take a breath.`, big: true, buttons: [b('Try again', () => { this.round.start(this.house); this.play(); }, 'main'), b('Leave the asylum', () => this.go('home'))] };
-      case 'won': return { title: 'You got out', text: `The front door opens, and you are home. ${clock(s.time)}.${s.best ? s.time < s.best ? ` Your fastest escape: ${clock(s.best)} before.` : ` Your best: ${clock(s.best)}.` : ''}\n${this.round.summary}`, big: true, buttons: [b('Play again', () => { this.round.start(this.house); this.play(); }, 'main'), b('Leave the asylum', () => this.go('home'))] };
-      case 'ready': return { title: 'Before you go in', text: 'Find 4 files on the walls. The last one leads to the key, and the key gets you out.\nVent rattling? Stand 3 feet away and aim at it for 3 seconds, or something gets in.\nIt only moves when you look away. Hold the light on it for 4 seconds and it runs. The battery refills while the light is off. Look down for your health.\nWalk slowly and never reach past furniture. Your real room fades in when you almost touch a wall.\nB or Y: real room and pause. X: menu. Trigger: flashlight.', map,
-        buttons: [this.surfaces.loaded ? b('Enter the asylum', () => this.play(), 'main') : b('Loading the asylum, one moment...', () => {}), b('Back', home)] };
-      case 'play': return { title: this.lost ? 'You left the map' : 'The asylum', text: this.lost ? 'This spot is not mapped, so you are seeing your real room. Walk back into a mapped room to carry on.' : `Frames per second: ${this.fps}   Draw calls: ${this.calls ?? '-'}\n${this.round.goal ? this.round.summary : ''}\nX hides this menu.`,
-        big: true, map: { ...map, focus: r0 }, buttons: [b('SHOW REAL ROOM', () => this.toggleRoom(), 'main'), b(`Flashlight: ${this.torch.on ? 'on' : 'off'}`, () => this.switchTorch()),
+      case 'play': return { title: this.lost ? 'You left the map' : G.title, text: this.lost ? 'This spot is not mapped, so you are seeing your real room. Walk back into a mapped room to carry on.' : `Frames per second: ${this.fps}   Draw calls: ${this.calls ?? '-'}\n${G.summary}\nX hides this menu.`,
+        big: true, map: { ...map, focus: r0 }, buttons: [b('SHOW REAL ROOM', () => this.toggleRoom(), 'main'), ...G.buttons(b),
           b(`Detail: ${['low', 'medium', 'high'][this.detail]}`, () => { this.picked = true; this.setDetail((this.detail + 2) % 3); this.settings.detail = this.detail; this.saveSettings(); }),
           b(`Also warn near furniture: ${this.settings.nearFurniture ? 'on' : 'off'}`, () => { this.settings.nearFurniture = !this.settings.nearFurniture; this.shape = safetyShape(this.house, { furniture: this.settings.nearFurniture }); this.saveSettings(); }), leave] };
       case 'search': return { title: 'Finding your home', text: 'Look slowly around the room so the headset can recognise it.', buttons: [b('Touch two corners instead', () => this.startAlign())] };
@@ -435,7 +437,7 @@ export class App {
         if (!n) return { title: 'Map your first room', text: `Stand in the room with a clear floor. Keep the yellow ball on the ${this.desktop ? 'spot you aim at' : 'front of your controller'} in sight.${boot}`, buttons: [b('Start', () => this.startDraft('room'), 'main'), ...this.handButton()] };
         const r = this.here(), buttons = [];
         if (r) buttons.push(b(r.name, () => this.go('room', { room: r.id }), 'main'));
-        buttons.push(b('ENTER THE ASYLUM', () => this.ready(), 'main'), b('Map another room', () => this.nextRoom()), b('All rooms', () => this.go('rooms', { page: 0 })),
+        buttons.push(b(G ? `ENTER ${G.name.toUpperCase()}` : 'Loading, one moment...', () => this.ready(), 'main'), b('Map another room', () => this.nextRoom()), b('All rooms', () => this.go('rooms', { page: 0 })),
           b('Re-check corners', () => this.startAlign(r?.id)), b('SHOW REAL ROOM', () => this.toggleRoom()), b('Headset status', () => this.go('status')), ...this.handButton());
         return { title: 'House map', text: `${n} room${n > 1 ? 's' : ''}, ${h.doorways.length} doorway${h.doorways.length === 1 ? '' : 's'}. ${r ? `You are in: ${r.name}.` : 'You are outside the mapped rooms.'}${boot}`, map, buttons };
       }
@@ -454,13 +456,6 @@ export class App {
     if (!this.house.doorways.some((d) => !d.rooms[1])) this.say('Tip: rooms link through doorways. You can mark the doorway from either side.', 'info', 9000);
     else this.say('Walk through the doorway (orange), then touch the corners of the next room.', 'info', 9000);
   }
-  finishRound(how) {
-    this.menuOpen = true;
-    if (how !== 'won') { this.go('dead'); this.sound.hush(true); return; }
-    const t = this.round.goal.time; let best = null; try { best = +localStorage.getItem('asylum.best') || null; if (!best || t < best) localStorage.setItem('asylum.best', String(t)); } catch { /* not critical */ }
-    this.go('won', { time: t, best }); this.sound.hush(false); this.sound.play('unlock', null, { gain: 0.9 }); this.cheer = performance.now() + 4500;
-  }
-  switchTorch() { if (this.round.note.reading) return this.round.closePage(); const ok = this.torch.toggle(); this.sound.play('click', null, { gain: ok ? 0.5 : 0.25 }); this.input.pulse(ok ? 0.3 : 0.12, 30); this.dirty = true; }
   toggleRoom() { this.showRoom = !this.showRoom; this.menuOpen = this.showRoom || !this.playing; if (!this.showRoom) this.reveal = 1; this.dirty = true; this.input.pulse(0.5, 80); }
   dirHouse() { const c = Math.cos(-this.align.yaw), s = Math.sin(-this.align.yaw), [x, z] = this.headDir; return [c * x + s * z, -s * x + c * z]; }
 
@@ -499,31 +494,28 @@ export class App {
         const tip = inp.point.tip.toArray();
         if (this.screen.name === 'draft') this.addPoint(tip);
         else if (this.screen.name === 'align') { if (!this.weakTracking()) this.touchAlign(tip); }
-      } else if (this.playing) { if (a === 'trigger') this.switchTorch(); }
+      } else if (this.playing) this.game.action(a);
       else if (a === 'finish' && this.screen.name === 'draft') this.finish();
       else if (a === 'undo') this.undo();
     }
 
     // What is visible
-    const show = !this.showRoom, inside = show && this.playing && this.aligned;
+    const show = !this.showRoom, G = this.game, inside = show && this.playing && this.aligned && !!G;
     this.view.setAlign(this.align);
     this.view.root.visible = show && this.aligned && !inside;
     if (inside) this.keepSafe(wall / 1000, dt); else this.sound.heartbeat(0, 0);
     const world = inside && this.reveal < 0.995; // fully revealed: draw nothing at all
-    this.world.visible = this.dome.visible = world; this.torch.group.visible = world && inp.point.ok;
+    this.world.visible = this.dome.visible = world;
     this.veil.set(world ? this.reveal : 0);
     if (world) {
       this.world.position.copy(this.view.root.position); this.world.rotation.copy(this.view.root.rotation);
       this.dome.position.set(...this.headRef);
-      this.asylum.update(wall / 1000, dt, this.here()?.id ?? this.asylum.lampRoom, this.torch.on && inp.point.ok ? this.torch.level : 0, { p: this.headHouse(), dir: this.dirHouse(), level: Math.abs(inp.head.elements[9]) < 0.7 });
-      inp.point.matrix.decompose(this.torch.group.position, this.torch.group.quaternion, this.torch.group.scale); this.torch.update(wall / 1000, this.headRef);
-    } else this.torch.dust.visible = false;
+    }
     // The game itself waits whenever the menu is up or the real room is showing through
     const running = world && this.reveal < 0.05 && !this.menuOpen && inp.hasHead;
     if (frame || this.desktop) this.sound.listen(inp.head.elements);
-    this.sound.hush(!running && !(this.screen.name === 'won' && wall < this.cheer)); // let the door finish opening
-    const over = running && this.round.update(dt, wall / 1000); if (over) this.finishRound(over);
-    this.round.strip(dt, wall / 1000, world && this.reveal < 0.3);
+    G?.frame({ dt, seconds: wall / 1000, wall, world, running, inp, shown: world && this.reveal < 0.3 });
+    this.sound.hush(!running && !(wall < (G?.cheer || 0))); // a winning tune may finish behind the menu
     const ballOn = touching && inp.point.ok && show;
     this.ball.visible = ballOn; this.stalk.visible = ballOn && !this.desktop;
     this.dot.visible = !!hit;
