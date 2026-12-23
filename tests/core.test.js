@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../js/geom.js';
+import fs from 'node:fs';
 import * as H from '../js/house.js';
 import { sampleHouse } from '../js/sample-house.js';
 
@@ -57,4 +58,23 @@ test('bad outlines and bad files are refused', () => {
   assert.match(H.checkCorners([[0, 0], [3, 3], [3, 0], [0, 3]]), /cross/);
   assert.throws(() => H.parseHouse({ hello: 1 }));
   assert.throws(() => H.parseHouse({ version: 1, rooms: [{ id: 'r1', corners: [[0, 0], [1, null], [1, 1]] }] }));
+});
+test('one touch adds a chair back, on the right side and with the right thickness', () => {
+  const h = sampleHouse(), room = h.rooms[0];
+  const { item } = H.addFurniture(h, room, [[0, 0.45, 0], [0.5, 0.45, 0.1], [0.4, 0.45, 0.6], [-0.1, 0.45, 0.5]], 'chair');
+  assert.deepEqual(item.points.length, 4);
+  assert.match(H.setBack(item, [0.2, 0.46, 0.1]).error, /TOP/);
+  assert.match(H.setBack(item, [3, 1, 3]).error, /away/);
+  const a = [0, 0], n = [-0.1 / Math.hypot(0.5, 0.1), 0.5 / Math.hypot(0.5, 0.1)]; // into the seat from side a-b
+  H.setBack(item, [a[0] + 0.25 + n[0] * 0.08, 0.9, a[1] + 0.05 + n[1] * 0.08]);
+  const back = H.furnitureParts(item)[1];
+  near(back.height, 0.9); near(G.area(back.points), Math.hypot(0.5, 0.1) * 0.08);
+  assert.ok(back.points.every((p) => G.pointInPoly(p, item.points) || G.distToOutline(p, item.points) < 0.02));
+  assert.deepEqual(H.parseHouse(JSON.parse(JSON.stringify(h))), h);
+});
+test('every script is versioned together, so an update never mixes old and new files', () => {
+  const root = new URL('../', import.meta.url), html = fs.readFileSync(new URL('index.html', root), 'utf8');
+  const map = JSON.parse(html.match(/<script type="importmap">([^]*?)<\/script>/)[1]).imports;
+  const v = html.match(/js\/main\.js\?v=(\d+)/)[1];
+  for (const f of fs.readdirSync(new URL('js/', root)).filter((k) => k !== 'main.js')) assert.equal(map[`./js/${f}`], `./js/${f}?v=${v}`);
 });

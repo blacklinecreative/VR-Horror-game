@@ -1,6 +1,7 @@
 // Desktop stand-in for the headset. The grey sample house plays the part of the real room seen through passthrough.
 import * as THREE from 'three';
 import { applyRigid, compose, dist, identity, invert, pointInPoly } from './geom.js';
+import { furnitureParts } from './house.js';
 
 const KEYS = { Space: 'trigger', Enter: 'finish', KeyZ: 'undo', KeyB: 'room', KeyM: 'menu' };
 
@@ -49,7 +50,7 @@ export class DesktopInput {
       if (!poly || pointInPoly([p[0], p[2]], poly)) best = { t, p, poly };
     };
     plane(0, null);
-    for (const f of this.real.furniture) plane(f.height, f.points);
+    for (const f of this.real.furniture) for (const k of furnitureParts(f)) plane(k.height, k.points);
     if (!best) return [this.pos[0] + d[0], this.pos[1] + d[1], this.pos[2] + d[2]];
     const corners = best.poly || [...this.real.rooms.flatMap((r) => r.corners), ...this.real.doorways.flatMap((k) => [k.a, k.b]), ...this.real.hazards.flatMap((k) => k.points)];
     for (const c of corners) if (dist(c, [best.p[0], best.p[2]]) < 0.15) return [c[0], best.p[1], c[1]];

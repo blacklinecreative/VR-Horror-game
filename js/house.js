@@ -5,7 +5,7 @@ import {
 } from './geom.js';
 
 export const VERSION = 1;
-export const FURNITURE = ['bed', 'couch', 'table', 'other'];
+export const FURNITURE = ['bed', 'couch', 'chair', 'table', 'other'];
 export const HAZARDS = ['stairs', 'pets', 'glass', 'keep out'];
 export const ROOM_NAMES = ['Living room', 'Bedroom', 'Kitchen', 'Hallway', 'Dining room', 'Office', 'Bathroom', 'Bedroom 2', 'Garage'];
 export const DOOR_SNAP = 0.45;      // how far a doorway touch may be from the wall it belongs to
@@ -143,6 +143,40 @@ export function addFurniture(house, room, pts, type) {
   return { item };
 }
 
+const inward = (pts, i) => {
+  const a = pts[i], b = pts[(i + 1) % pts.length], L = dist(a, b) || 1, c = centroid(pts);
+  const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L];
+  return (c[0] - a[0]) * n[0] + (c[1] - a[1]) * n[1] < 0 ? [-n[0], -n[1]] : n;
+};
+
+/** One touch on top of a backrest (or headboard): gives its side, height and thickness. */
+export function setBack(item, p) {
+  if (p[1] < item.height + 0.08) return { error: `Touch the TOP of the back. It must be higher than the seat (${item.height.toFixed(2)} m).` };
+  const q = [p[0], p[2]], pts = item.points;
+  let edge = 0, d = Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const k = closestOnSegment(q, pts[i], pts[(i + 1) % pts.length]).d;
+    if (k < d) { d = k; edge = i; }
+  }
+  if (d > 0.5) return { error: `That is ${d.toFixed(1)} m away from the ${item.type}. Touch the top of its back.` };
+  const n = inward(pts, edge), depth = (q[0] - pts[edge][0]) * n[0] + (q[1] - pts[edge][1]) * n[1];
+  // A back that leans out past the seat still counts, so the game keeps clear of it.
+  item.back = { edge, from: Math.min(0, depth), to: Math.max(0.06, depth), height: p[1] };
+  return { item };
+}
+
+/** The solid boxes that make up one piece of furniture: its body, plus a back if it has one. */
+export function furnitureParts(f) {
+  const parts = [{ points: f.points, height: f.height }];
+  if (f.back) {
+    const { edge, from, to, height } = f.back, n = inward(f.points, edge);
+    const a = f.points[edge], b = f.points[(edge + 1) % f.points.length];
+    const at = (p, k) => [p[0] + n[0] * k, p[1] + n[1] * k];
+    parts.push({ points: [at(a, from), at(b, from), at(b, to), at(a, to)], height });
+  }
+  return parts;
+}
+
 export function addHazard(house, room, pts, type) {
   if (pts.length < 2) return { error: 'Touch at least 2 points first.' };
   const o = outline(house, room, pts);
@@ -173,7 +207,7 @@ export function itemsInRoom(house, id) {
       const other = roomById(house, d.rooms.find((r) => r !== id));
       return { id: d.id, label: `Doorway to ${other ? other.name : 'unmapped'}` };
     }),
-    ...house.furniture.filter((f) => f.room === id).map((f) => ({ id: f.id, label: `${cap(f.type)}, ${f.height.toFixed(2)} m tall` })),
+    ...house.furniture.filter((f) => f.room === id).map((f) => ({ id: f.id, label: `${cap(f.type)}, ${Math.max(f.height, f.back?.height || 0).toFixed(2)} m tall` })),
     ...house.hazards.filter((f) => f.room === id).map((f) => ({ id: f.id, label: `Hazard: ${f.type}` })),
   ];
 }
@@ -235,9 +269,13 @@ export function parseHouse(data) {
     const [a, b] = pts([d.a, d.b], 2);
     return { id: id(d.id), a, b, height: num(d.height ?? DEFAULT_DOOR), rooms: [known(d.rooms?.[0]), known(d.rooms?.[1])] };
   });
-  house.furniture = list(data.furniture).map((f) => ({
-    id: id(f.id), type: FURNITURE.includes(f.type) ? f.type : 'other', room: known(f.room), points: pts(f.points, 3), height: num(f.height),
-  }));
+  house.furniture = list(data.furniture).map((f) => {
+    const item = { id: id(f.id), type: FURNITURE.includes(f.type) ? f.type : 'other', room: known(f.room), points: pts(f.points, 3), height: num(f.height) };
+    const k = f.back;
+    if (k && Number.isInteger(k.edge) && k.edge >= 0 && k.edge < item.points.length)
+      item.back = { edge: k.edge, from: num(k.from), to: num(k.to), height: num(k.height) };
+    return item;
+  });
   house.hazards = list(data.hazards).map((f) => ({
     id: id(f.id), type: HAZARDS.includes(f.type) ? f.type : 'keep out', room: known(f.room), points: pts(f.points, 3),
   }));

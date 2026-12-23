@@ -1,6 +1,6 @@
 // Everything drawn in the house frame: wireframe, the points being mapped, and the solid preview.
 import * as THREE from 'three';
-import { doorOnRoom, roomCenter, wallPieces } from './house.js';
+import { doorOnRoom, furnitureParts, roomCenter, wallPieces } from './house.js';
 import { dist } from './geom.js';
 
 const COLORS = { wall: 0x4dff9a, door: 0x35c8ff, open: 0xffa030, furniture: 0xf2f2f2, hazard: 0xff3b3b, draft: 0xffe14d, ref: 0xff6bf0 };
@@ -86,9 +86,10 @@ export class HouseView {
       }
     }
     for (const f of house.furniture) {
-      segs.push(...loop(f.points, f.height, COLORS.furniture, 0.015), ...loop(f.points, 0, COLORS.furniture, 0.008), ...posts(f.points, 0, f.height, COLORS.furniture, 0.008));
+      const parts = furnitureParts(f), top = Math.max(...parts.map((k) => k.height));
+      for (const k of parts) segs.push(...loop(k.points, k.height, COLORS.furniture, 0.015), ...loop(k.points, 0, COLORS.furniture, 0.008), ...posts(k.points, 0, k.height, COLORS.furniture, 0.008));
       const m = f.points.reduce((s, p) => [s[0] + p[0] / f.points.length, s[1] + p[1] / f.points.length], [0, 0]);
-      const t = label(f.type, '#ffffff'); t.position.set(m[0], f.height + 0.12, m[1]); t.scale.multiplyScalar(0.6); this.wire.add(t);
+      const t = label(f.type, '#ffffff'); t.position.set(m[0], top + 0.12, m[1]); t.scale.multiplyScalar(0.6); this.wire.add(t);
     }
     for (const f of house.hazards) {
       for (const y of [0.01, 0.6, 1.2]) segs.push(...loop(f.points, y, COLORS.hazard, 0.02));
@@ -178,7 +179,7 @@ export function solidHouse(house, palette = { wall: 0x5c6b62, floor: 0x4a4640, c
     pts.forEach((p, i) => wall(p, pts[(i + 1) % pts.length], 0, h, color));
     flat(pts, h, color, 1.15);
   };
-  for (const f of house.furniture) box(f.points, f.height, palette.furniture);
+  for (const f of house.furniture) for (const k of furnitureParts(f)) box(k.points, k.height, palette.furniture);
   for (const f of house.hazards) box(f.points, house.rooms.find((r) => r.id === f.room)?.height || 2.4, palette.hazard);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));

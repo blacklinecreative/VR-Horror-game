@@ -1,5 +1,5 @@
 // Made-up house for desktop testing. Three connected rooms with 12 cm walls. Not anyone's real home.
-import { addDoorway, addFurniture, addHazard, emptyHouse, setRoom } from './house.js';
+import { addDoorway, addFurniture, addHazard, emptyHouse, setBack, setRoom } from './house.js';
 
 export function sampleHouse() {
   const h = emptyHouse();
@@ -14,6 +14,7 @@ export function sampleHouse() {
   bed.name = 'Bedroom';
   const top = (y, ...p) => p.map(([x, z]) => [x, y, z]);
   addFurniture(h, living, top(0.45, [-2.45, -0.9], [-1.6, 1.1]), 'couch');
+  setBack(h.furniture[0], [-2.25, 0.85, 0.1]);
   addFurniture(h, living, top(0.74, [0.3, 1.0], [1.7, 1.0], [1.7, 1.8]), 'table');
   addFurniture(h, bed, top(0.55, [6.1, 1.4], [8.05, 1.4], [8.05, 2.95], [6.1, 2.95]), 'bed');
   addFurniture(h, bed, top(1.8, [4.2, 0.65], [5.2, 1.2]), 'other');

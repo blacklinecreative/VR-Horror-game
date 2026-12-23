@@ -14,7 +14,8 @@ const BREAK_AFTER = 20 * 60000;
 const HOW = {
   room: 'Touch each floor corner in order with the yellow ball, then pull the trigger. Touch corner 1 again (or squeeze the grip) to finish.\nCorner blocked? Hold the ball straight above it.',
   door: 'Touch both sides of the opening, at the wall. Any height is fine.',
-  furniture: 'Touch the TOP corners.\n2 = opposite corners (lined up with the wall)\n3 = three corners\n4 or more = the exact shape\nThen squeeze the grip.',
+  furniture: 'Touch the TOP corners.\n4 or more = the exact shape and angle\n3 = three corners\n2 = opposite corners (lined up with the wall)\nChair or couch? Touch the SEAT corners. You can add the back next. Then squeeze the grip.',
+  back: 'Touch the TOP of the back once, in the middle of its front edge. That sets which side it is on, how tall it is and how thick it is.',
   hazard: 'Touch the floor around the danger area: 2 opposite corners, or 3 or more around it. For glass, touch both ends. Then squeeze the grip.',
 };
 
@@ -159,9 +160,9 @@ export class App {
 
   // ---------- mapping ----------
 
-  startDraft(kind, room = null, redo = null) {
+  startDraft(kind, room = null, redo = null, item = null) {
     this.preview = false;
-    this.draft = { kind, points: [], room, redo };
+    this.draft = { kind, points: [], room, redo, item };
     this.go('draft'); this.drawDraft();
   }
 
@@ -176,6 +177,12 @@ export class App {
   addPoint(tip) {
     const d = this.draft, p = this.toHouse(tip);
     if (this.weakTracking()) return;
+    if (d.kind === 'back') {
+      const f = this.house.furniture.find((k) => k.id === d.item), r = H.setBack(f, p);
+      if (r.error) return this.say(r.error, 'bad', 9000);
+      this.draft = null; this.go('added', { room: d.room, item: f.id }); this.save();
+      return this.say(`Back added: ${f.back.height.toFixed(2)} m tall, ${((f.back.to - f.back.from) * 100).toFixed(0)} cm thick.`);
+    }
     const flat = [p[0], p[2]], last = d.points.at(-1);
     if (d.kind === 'room' && d.points.length >= 3 && dist(flat, [d.points[0][0], d.points[0][2]]) < CLOSE) return this.finish();
     if (last && Math.hypot(...last.map((v, i) => v - p[i])) < 0.05) return this.say('Same spot as the last point, so it was skipped.', 'info', 3000);
@@ -223,11 +230,12 @@ export class App {
     if (!type) return this.go('pick');
     const r = (d.kind === 'furniture' ? H.addFurniture : H.addHazard)(this.house, room, d.points, type);
     if (r.error) { this.go('draft'); return this.say(r.error, 'bad'); }
-    this.draft = null; this.go('room', { room: r.item.room || room.id }); this.save();
+    const where = r.item.room || room.id;
+    this.draft = null; this.go(...(d.kind === 'furniture' ? ['added', { room: where, item: r.item.id }] : ['room', { room: where }])); this.save();
     this.say(`${H.cap(type)} saved.`);
   }
 
-  cancel() { const d = this.draft; this.draft = null; this.drawDraft(); if (d?.room || d?.redo) this.go('room', { room: d.room || d.redo }); else this.go('home'); }
+  cancel() { const d = this.draft; this.draft = null; this.drawDraft(); if (d?.item) this.go('item', { room: d.room, item: d.item }); else if (d?.room || d?.redo) this.go('room', { room: d.room || d.redo }); else this.go('home'); }
 
   // ---------- menu screens ----------
 
@@ -258,9 +266,9 @@ export class App {
         buttons: [b('Mark a doorway', () => this.startDraft('door', s.room), 'main'), b('Room menu', () => this.go('room', { room: s.room })), b('Map the next room', () => this.nextRoom())] };
       case 'draft': {
         const d = this.draft, r = this.room(d.room || d.redo);
-        return { title: { room: r ? `Redo: ${r.name}` : 'New room', door: 'Mark a doorway', furniture: 'Add furniture', hazard: 'Mark a hazard' }[d.kind],
-          text: `${HOW[d.kind]}\nPoints: ${d.points.length}`, map: d.kind === 'room' ? null : map,
-          buttons: [b('Finish', () => this.finish(), 'main'), b('Undo last point', () => this.undo()), b('Cancel', () => this.cancel(), 'danger')] };
+        return { title: { room: r ? `Redo: ${r.name}` : 'New room', door: 'Mark a doorway', furniture: 'Add furniture', hazard: 'Mark a hazard', back: 'Add a back' }[d.kind],
+          text: `${HOW[d.kind]}${d.kind === 'back' ? '' : `\nPoints: ${d.points.length}`}`, map: d.kind === 'room' ? null : map,
+          buttons: d.kind === 'back' ? [b('Cancel', () => this.cancel(), 'danger')] : [b('Finish', () => this.finish(), 'main'), b('Undo last point', () => this.undo()), b('Cancel', () => this.cancel(), 'danger')] };
       }
       case 'pick': return { title: 'What is it?', text: '', map, buttons: [...(this.draft.kind === 'furniture' ? H.FURNITURE : H.HAZARDS).map((t) => b(H.cap(t), () => this.finish(t), 'main')), b('Back', () => this.go('draft'))] };
       case 'room': {
@@ -277,9 +285,26 @@ export class App {
       }
       case 'items': {
         const all = H.itemsInRoom(h, s.room), page = all.slice(s.page * 6, s.page * 6 + 6);
-        const buttons = page.map((i) => b(`Delete ${i.label}`, () => { H.deleteItem(h, i.id); this.go('items', { room: s.room, page: 0 }); this.save(); this.say(`Deleted: ${i.label}`); }, 'danger'));
+        const buttons = page.map((i) => b(i.label, () => this.go('item', { room: s.room, item: i.id })));
         if (all.length > 6) buttons.push(b('More', () => this.go('items', { room: s.room, page: (s.page + 1) % Math.ceil(all.length / 6) })));
-        return { title: `${this.room().name}: items`, text: all.length ? 'Pick an item to delete it.' : 'Nothing here yet.', map, buttons: [...buttons, b('Back', () => this.go('room', { room: s.room }))] };
+        return { title: `${this.room().name}: items`, text: all.length ? 'Pick an item to change or delete it.' : 'Nothing here yet.', map, buttons: [...buttons, b('Back', () => this.go('room', { room: s.room }))] };
+      }
+      case 'added': {
+        const f = h.furniture.find((k) => k.id === s.item);
+        return { title: `${H.cap(f.type)} saved`, text: f.back ? 'It has a back.' : 'Does it have a backrest or a headboard?', map,
+          buttons: [b('Add more furniture', () => this.startDraft('furniture', s.room), 'main'),
+            b(f.back ? 'Redo the back' : 'Add its back', () => this.startDraft('back', s.room, null, f.id)), b('Room menu', () => this.go('room', { room: s.room }))] };
+      }
+      case 'item': {
+        const i = H.itemsInRoom(h, s.room).find((k) => k.id === s.item), f = h.furniture.find((k) => k.id === s.item);
+        const buttons = [], list = () => this.go('items', { room: s.room, page: 0 });
+        if (f) {
+          buttons.push(b(f.back ? 'Redo the back' : 'Add its back', () => this.startDraft('back', s.room, null, f.id), 'main'));
+          if (f.back) buttons.push(b('Remove the back', () => { delete f.back; this.save(); }));
+          buttons.push(b('Change type', () => { f.type = H.FURNITURE[(H.FURNITURE.indexOf(f.type) + 1) % H.FURNITURE.length]; this.save(); }));
+        }
+        buttons.push(b('Delete it', () => { H.deleteItem(h, s.item); list(); this.save(); this.say(`Deleted: ${i.label}`); }, 'danger'), b('Done', list));
+        return { title: i.label, text: '', map, buttons };
       }
       case 'delete': return { title: 'Delete this room?', text: `${this.room().name}, its furniture and its hazards will be removed. This cannot be undone.`, map,
         buttons: [b('Keep it', () => this.go('room', { room: s.room }), 'main'), b('Delete it', () => { const name = this.room().name; this.anchors.forget(h, s.room); H.deleteRoom(h, s.room); home(); this.save(); this.say(`${name} deleted.`); }, 'danger')] };
