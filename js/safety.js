@@ -2,8 +2,10 @@
 import { closestOnSegment, dist, pointInPoly } from './geom.js';
 import { doorOnRoom, furnitureParts, roomById, tableChairs, wallPieces } from './house.js';
 
-export const NEAR = 0.5;   // passthrough starts to show here
-export const FULL = 0.25;  // and has fully replaced the asylum here
+// Passthrough starts to show at the first distance and has replaced the asylum at the second, in metres from the
+// middle of the head. The headset sticks out about 10 cm, so for walls this means almost touching.
+export const WALL = [0.24, 0.13];
+export const HAZARD = [0.5, 0.25]; // stairs, glass and the rest keep a real warning
 
 /** Everything the player could walk into, worked out once per map change. Furniture can be left out: it is drawn exactly where it really is. */
 export function safetyShape(house, { furniture = true } = {}) {
@@ -21,21 +23,28 @@ export function safetyShape(house, { furniture = true } = {}) {
   }
   return {
     rooms: house.rooms.map((r) => r.corners), passages, walls,
-    solids: [...(furniture ? house.furniture.flatMap((f) => [...furnitureParts(f), ...tableChairs(house, f)].map((k) => k.points)) : []), ...house.hazards.map((h) => h.points)],
+    furniture: furniture ? house.furniture.flatMap((f) => [...furnitureParts(f), ...tableChairs(house, f)].map((k) => k.points)) : [],
+    hazards: house.hazards.map((h) => h.points),
   };
 }
 
-/** Metres from a floor point [x, z] to the nearest solid thing. 0 = inside one, or outside the mapped home. */
-export function clearance(shape, p) {
-  if (![...shape.rooms, ...shape.passages].some((r) => pointInPoly(p, r))) return { d: 0, outside: true };
+function toShapes(shapes, p) {
   let d = Infinity;
-  for (const [a, b] of shape.walls) d = Math.min(d, closestOnSegment(p, a, b).d);
-  for (const s of shape.solids) {
-    if (pointInPoly(p, s)) return { d: 0, outside: false };
+  for (const s of shapes) {
+    if (pointInPoly(p, s)) return 0;
     for (let i = 0; i < s.length; i++) d = Math.min(d, closestOnSegment(p, s[i], s[(i + 1) % s.length]).d);
   }
-  return { d, outside: false };
+  return d;
 }
 
+/** Metres from a floor point [x, z] to the nearest wall or furniture (`d`) and hazard. 0 = inside one, or outside the mapped home. */
+export function clearance(shape, p) {
+  if (![...shape.rooms, ...shape.passages].some((r) => pointInPoly(p, r))) return { d: 0, hazard: 0, outside: true };
+  let d = toShapes(shape.furniture, p);
+  for (const [a, b] of shape.walls) d = Math.min(d, closestOnSegment(p, a, b).d);
+  return { d, hazard: toShapes(shape.hazards, p), outside: false };
+}
+
+const ramp = (d, [near, full]) => Math.max(0, Math.min(1, (near - d) / (near - full)));
 /** 0 = all asylum, 1 = all real room. */
-export const revealFor = (d) => Math.max(0, Math.min(1, (NEAR - d) / (NEAR - FULL)));
+export const revealFor = ({ d, hazard = Infinity }) => Math.max(ramp(d, WALL), ramp(hazard, HAZARD));

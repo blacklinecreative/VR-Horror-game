@@ -4,6 +4,7 @@ import * as G from '../js/geom.js';
 import fs from 'node:fs';
 import * as H from '../js/house.js';
 import * as S from '../js/safety.js';
+import * as V from '../js/sight.js';
 import { sampleHouse } from '../js/sample-house.js';
 
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} vs ${b}`);
@@ -23,6 +24,10 @@ test('a recenter keeps points in the same real place', () => {
   const after = G.compose(G.invert(T), align);          // T = new origin seen from the old one
   const real = G.applyRigid(T, G.applyRigid(after, p));
   G.applyRigid(align, p).forEach((v, i) => near(v, real[i]));
+});
+test('an L-shaped couch touched in order keeps its inner corner', () => {
+  const L = [[0, 0], [2.1, 0], [2.1, 2.2], [1.2, 2.2], [1.2, 1], [0, 1]];
+  assert.deepEqual(G.footprint(L), L); near(G.area(G.footprint([...L].reverse())), 3.18);
 });
 test('footprints from 2, 3 and 4 touches', () => {
   near(G.area(G.footprint([[0, 0], [2, 1]], 0)), 2);
@@ -83,13 +88,19 @@ test('clearance: middle of the room, near a wall, on the couch, in a doorway, ou
   const h = sampleHouse(), s = S.safetyShape(h), at = (x, z) => S.clearance(s, [x, z]);
   near(at(0, -0.5).d, 1.5);
   near(at(1, -1.7).d, 0.3);
-  assert.deepEqual(at(-2, 0), { d: 0, outside: false });
+  assert.equal(at(-2, 0).d, 0); assert.equal(at(-2, 0).outside, false);
   near(at(2.56, 0).d, 0.45, 0.01);            // between the rooms, halfway through the door
   assert.equal(at(-4, 0).outside, true);
-  assert.equal(at(3.3, -1.5).d, 0);           // the stairs hazard
+  assert.equal(at(3.3, -1.5).hazard, 0);      // the stairs
 });
-test('passthrough starts at 50 cm and is complete at 25 cm', () => {
-  assert.deepEqual([1, 0.5, 0.375, 0.25, 0].map(S.revealFor), [0, 0, 0.5, 1, 1]);
+test('walls only bring the real room back when almost touched; hazards much sooner', () => {
+  assert.deepEqual([1, 0.38, 0.24, 0.185, 0.13, 0].map((d) => +S.revealFor({ d }).toFixed(3)), [0, 0, 0, 0.5, 1, 1]);
+  assert.deepEqual([0.5, 0.375, 0.25].map((hazard) => S.revealFor({ d: 2, hazard })), [0, 0.5, 1]);
+});
+test('walking through the middle of a 60 cm doorway never starts the fade', () => {
+  const h = H.emptyHouse(), a = H.setRoom(h, [[0, 0], [3, 0], [3, 3], [0, 3]]).room ?? h.rooms[0]; H.setRoom(h, [[3.12, 0], [6, 0], [6, 3], [3.12, 3]]);
+  H.addDoorway(h, a, [3, 1.2], [3, 1.8]); const s = S.safetyShape(h);
+  for (let x = 2; x < 4.2; x += 0.02) assert.equal(S.revealFor(S.clearance(s, [x, 1.5])), 0, `x ${x}`);
 });
 test('an unlinked doorway is a shut door, not a way out', () => {
   const h = sampleHouse(); H.addDoorway(h, h.rooms[0], [-0.5, -2], [0.4, -2]);
@@ -140,5 +151,25 @@ test('furniture only triggers the real-room fade when asked to; walls and hazard
   const h = sampleHouse(), f = h.furniture.find((k) => k.type === 'table'), p = f.points.reduce((s, q) => [s[0] + q[0] / f.points.length, s[1] + q[1] / f.points.length], [0, 0]);
   assert.equal(S.clearance(S.safetyShape(h), p).d, 0);
   const calm = S.safetyShape(h, { furniture: false }); assert.ok(S.clearance(calm, p).d > 0.3);
-  assert.equal(calm.solids.length, h.hazards.length); assert.ok(calm.walls.length > 4);
+  assert.equal(calm.furniture.length, 0); assert.equal(calm.hazards.length, h.hazards.length); assert.ok(calm.walls.length > 4);
+});
+
+test('a room called hidden can never be seen: checked with 60,000 straight lines of sight', () => {
+  const h = sampleHouse(); H.setRoom(h, [[8.3, -2], [11, -2], [11, 5], [8.3, 5]]); H.addDoorway(h, h.rooms[2], [8.2, 3.2], [8.2, 4]);
+  const ports = V.portalsOf(h), shape = S.safetyShape(h, { furniture: false });
+  const cross = (p, q, a, b) => { const o = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]); return o(p, q, a) * o(p, q, b) < 0 && o(a, b, p) * o(a, b, q) < 0; };
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const inside = (room) => { const xs = room.corners.map((p) => p[0]), zs = room.corners.map((p) => p[1]); for (;;) { const p = [Math.min(...xs) + r() * (Math.max(...xs) - Math.min(...xs)), Math.min(...zs) + r() * (Math.max(...zs) - Math.min(...zs))]; if (G.pointInPoly(p, room.corners)) return p; } };
+  let open = 0, hidden = 0;
+  for (let i = 0; i < 600; i++) {
+    const from = h.rooms[i % h.rooms.length], p = inside(from), seen = V.sightLines(ports, p, from.id);
+    hidden += h.rooms.length - seen.size;
+    for (let k = 0; k < 100; k++) {
+      const to = h.rooms[k % h.rooms.length], q = inside(to); if (to === from || shape.walls.some(([a, b]) => cross(p, q, a, b))) continue;
+      if (![0.1, 0.3, 0.5, 0.7, 0.9].every((t) => { const m = G.lerp2(p, q, t); return [...shape.rooms, ...shape.passages].some((s) => G.pointInPoly(m, s)); })) continue;
+      open++; assert.ok(seen.has(to.id), `${from.name} ${p} sees ${to.name} ${q}`);
+      assert.ok(V.facing(seen.get(to.id), [q[0] - p[0], q[1] - p[1]], 0.01), 'and in the right direction');
+    }
+  }
+  assert.ok(open > 300, `${open} open lines`); assert.ok(hidden > 200, `${hidden} hidden rooms`);
 });

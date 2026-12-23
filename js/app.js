@@ -18,7 +18,7 @@ const BREAK_AFTER = 20 * 60000;
 const HOW = {
   room: 'Touch each floor corner in order with the yellow ball, then pull the trigger. Touch corner 1 again (or squeeze the grip) to finish.\nCorner blocked? Hold the ball straight above it.',
   door: 'Touch both sides of the opening, at the wall. Any height is fine.',
-  furniture: 'Touch the TOP corners.\n4 or more = the exact shape and angle\n3 = three corners\n2 = opposite corners (lined up with the wall)\nChair or couch? Touch the SEAT corners. You can add the back next. Then squeeze the grip.',
+  furniture: 'Touch the TOP corners.\n4 or more = the exact shape and angle\n3 = three corners\n2 = opposite corners (lined up with the wall)\nChair or couch? Touch the top of the ARMRESTS at the corners (no armrests: the seat). You can add the back next. Then squeeze the grip.',
   back: 'Touch the TOP of the back once, in the middle of its front edge. That sets which side it is on, how tall it is and how thick it is.',
   hazard: 'Touch the floor around the danger area: 2 opposite corners, or 3 or more around it. For glass, touch both ends. Then squeeze the grip.',
 };
@@ -224,8 +224,8 @@ export class App {
   /** Fades the real room in near anything solid. Runs every frame while the asylum is showing. */
   keepSafe(seconds, dt) {
     const known = this.input.hasHead && this.aligned;
-    this.near = known ? clearance(this.shape, this.headHouse()) : { d: 0, outside: true };
-    const want = revealFor(this.near.d);
+    this.near = known ? clearance(this.shape, this.headHouse()) : { d: 0, hazard: 0, outside: true };
+    const want = revealFor(this.near);
     // Quick to show the real room, slower to hide it again.
     this.reveal += (want - this.reveal) * Math.min(1, dt * (want > this.reveal ? 14 : 3.5));
     if (Math.abs(want - this.reveal) < 0.01) this.reveal = want;
@@ -326,7 +326,7 @@ export class App {
     if (this.showRoom && this.playing) return { title: 'Real room. Paused.', text: 'The asylum is hidden and everything has stopped. Take your time.', buttons: [b('Continue', () => this.toggleRoom(), 'main'), leave] };
     if (this.showRoom) return { title: 'Real room. Paused.', text: 'Everything virtual is hidden.', buttons: [b('Back to the map', () => this.toggleRoom(), 'main')] };
     switch (s.name) {
-      case 'ready': return { title: 'Before you go in', text: 'Stand in the middle of a room, away from walls and furniture.\nYour real room fades in, with a heartbeat, when you get within half a metre of a wall or a hazard. Furniture is drawn exactly where it really is, so walk around it.\nB or Y pauses and shows the real room.\nX opens this menu. The trigger switches the flashlight.', map,
+      case 'ready': return { title: 'Before you go in', text: 'Stand in the middle of a room, away from walls and furniture.\nYour real room fades in, with a heartbeat, only when you almost touch a wall, or get near a hazard. Rooms you cannot see may change, but walls and furniture always stay where they really are.\nB or Y pauses and shows the real room.\nX opens this menu. The trigger switches the flashlight.', map,
         buttons: [this.surfaces.loaded ? b('Enter the asylum', () => this.play(), 'main') : b('Loading the asylum, one moment...', () => {}), b('Back', home)] };
       case 'play': return { title: this.lost ? 'You left the map' : 'The asylum', text: this.lost ? 'This spot is not mapped, so you are seeing your real room. Walk back into a mapped room to carry on.' : `Frames per second: ${this.fps}   Draw calls: ${this.calls ?? '-'}\nX hides this menu.`,
         big: true, map: { ...map, focus: r0 }, buttons: [b('SHOW REAL ROOM', () => this.toggleRoom(), 'main'), b(`Flashlight: ${this.torch.on ? 'on' : 'off'}`, () => { this.torch.on = !this.torch.on; }),
@@ -366,9 +366,13 @@ export class App {
             b('Change name', () => this.go('name', { room: r.id, back: 'room' })),
             b('Move A and B', () => { H.nextRef(r); this.save(); }),
             b('Ceiling lower', () => { r.height = Math.max(2, +(r.height - 0.1).toFixed(1)); this.save(); }), b('Ceiling higher', () => { r.height = Math.min(5, +(r.height + 0.1).toFixed(1)); this.save(); }),
-            b(`Look: ${H.THEME_NAMES[H.themeOf(r)]}`, () => { r.theme = H.THEMES[(H.THEMES.indexOf(H.themeOf(r)) + 1) % H.THEMES.length]; this.save(); }),
+            b(`Look: ${r.theme ? H.THEME_NAMES[r.theme] : 'keeps changing'}`, () => this.go('look', { room: r.id })),
             b('Redo corners', () => this.startDraft('room', null, r.id)), b('Delete room', () => this.go('delete', { room: r.id }), 'danger'),
             b('Back', home)] };
+      }
+      case 'look': {
+        const r = this.room(), set = (t) => () => { if (t) r.theme = t; else delete r.theme; this.go('room', { room: r.id }); this.save(); };
+        return { title: `${r.name}: look`, text: 'A changing room turns into somewhere else whenever you cannot see it.', map: null, buttons: [b('Keeps changing', set(null), 'main'), ...H.THEMES.map((t) => b(H.THEME_NAMES[t], set(t))), b('Back', () => this.go('room', { room: r.id }))] };
       }
       case 'name': {
         const r = this.room(), done = () => this.go(s.back, { room: s.room, links: s.links });
@@ -497,7 +501,7 @@ export class App {
     if (world) {
       this.world.position.copy(this.view.root.position); this.world.rotation.copy(this.view.root.rotation);
       this.dome.position.set(...this.headRef);
-      this.asylum.update(wall / 1000, dt, this.here()?.id ?? this.asylum.lampRoom, this.torch.on && inp.point.ok ? this.torch.level : 0);
+      this.asylum.update(wall / 1000, dt, this.here()?.id ?? this.asylum.lampRoom, this.torch.on && inp.point.ok ? this.torch.level : 0, { p: this.headHouse(), dir: this.dirHouse(), level: Math.abs(inp.head.elements[9]) < 0.7 });
       inp.point.matrix.decompose(this.torch.group.position, this.torch.group.quaternion, this.torch.group.scale); this.torch.update(wall / 1000, this.headRef);
     } else this.torch.dust.visible = false;
     const ballOn = touching && inp.point.ok && show;

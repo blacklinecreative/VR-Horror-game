@@ -133,7 +133,7 @@ export function nearestWallAngle(p, poly) {
  * Footprint from touched corners:
  *  2 points = opposite corners of a box turned to match the nearest wall
  *  3 points = three corners in a row, the 4th is worked out
- *  4+       = used as touched, sorted around the middle
+ *  4+       = used as touched; if that crosses itself, sorted around the middle
  */
 export function footprint(pts, wallAngle = 0) {
   if (pts.length === 2) {
@@ -150,6 +150,7 @@ export function footprint(pts, wallAngle = 0) {
     const q = pts[k], a = pts[(k + 1) % 3], b = pts[(k + 2) % 3];
     return [[...a], [...q], [...b], [a[0] + b[0] - q[0], a[1] + b[1] - q[1]]];
   }
+  if (!selfIntersects(pts)) return pts.map((p) => [...p]); // touched in order, so an L-shape stays an L
   const m = [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length];
   return pts.map((p) => [...p]).sort((p, q) =>
     Math.atan2(p[1] - m[1], p[0] - m[0]) - Math.atan2(q[1] - m[1], q[0] - m[0]));

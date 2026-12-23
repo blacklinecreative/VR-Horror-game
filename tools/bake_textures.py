@@ -139,6 +139,25 @@ c, n, g = surf('denim_fabric_05'); fold = noise(55, 1, 10, 2.4); c = tint(c, '#a
 c = mix(c, c * rgb('#6b4a26'), smooth(0.62, 0.9, s) * 0.85); c = mix(c, c * rgb('#4a1c14'), smooth(0.95, 0.985, noise(57, 1, 14, 1.8)) * 0.9); c, n, g = grime(c, n * 0.8 + slope(fold, 5), g * 0, 58, False, 0.6); save('cloth', c, n, g, 512)
 c, n, g = surf('brown_leather'); c = tint(c, '#3a2c23', 0.25); tear = smooth(0.975, 0.985, noise(65, 5, 200, 1.1)); c = mix(c, np.ones_like(c) * rgb('#5c5342'), tear); c, n, g = grime(c, n + slope(-tear, 0.8), mix(np.full((N, N), 0.5, np.float32), np.zeros((N, N), np.float32), tear), 66, False, 0.8); save('leather', c, n, g, 512)
 
+# Boiler room: sweating brick
+c, n, g = surf('worn_brick_wall'); c = tint(c, '#7a5a4a', 0.55); m = smooth(0.8, 0.9, noise(131, 2, 60, 1.5)); c = mix(c, tint(surf('painted_plaster_wall')[0], '#8f897a', 0.1), m * 0.8)
+c, n, g = grime(c, n * 1.1, g * 0.5 + 0.05, 132, amount=1.2); save('wall_brick', c, n, g)
+
+# Padded cell: stitched canvas pads, 30 cm each
+c, n, g = surf('denim_fabric_05'); c = tint(c, '#b3a88c', 0.1); u, v = X * 8 % 1, Y * 8 % 1; e = np.minimum(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
+puff = (np.sin(np.pi * u) * np.sin(np.pi * v)) ** 0.4; wr = noise(141, 4, 60, 1.7); q = np.hypot(np.minimum(u, 1 - u), np.minimum(v, 1 - v))
+c = c * (0.3 + 0.7 * smooth(0, 0.1, e))[..., None] * (0.75 + 0.25 * puff)[..., None]; c = mix(c, np.ones_like(c) * rgb('#4a4030'), smooth(0.075, 0.06, q))
+c = mix(c, c * rgb('#6b4a26'), smooth(0.7, 0.95, noise(142, 1, 14, 1.8)) * 0.8); rip = smooth(0.955, 0.962, noise(143, 2, 50, 1.5)); c = mix(c, np.ones_like(c) * rgb('#5a5138') * (0.6 + 0.4 * wr[..., None]), rip)
+c, n, g = grime(c, n * 0.6 + slope(puff, 9) + slope(wr * (0.4 + 0.6 * smooth(0.3, 0, e)), 3) + slope(-rip, 0.7), np.full((N, N), 0.12, np.float32), 144); save('wall_padded', c, n, g)
+
+# Director's office: rotting wallpaper over dark panelling
+paint, an, _ = surf('painted_plaster_wall'); plaster, pn, _ = surf('rough_plaster_broken'); k = 2 * np.pi
+d = np.cos(k * 8 * X) * np.cos(k * 6 * Y) + 0.45 * np.cos(k * 16 * X + 2 * np.sin(k * 6 * Y)) + 0.3 * np.cos(k * 24 * Y) * np.cos(k * 8 * X); motif = smooth(0.35, 0.5, d) - 0.6 * smooth(0.95, 1.1, d)
+c = mix(tint(paint, '#6e3f38', 0.05), tint(paint, '#9a7a55', 0.05), motif * 0.7); m = noise(151, 2, 60, 1.5) + 0.08 * smooth(0.3, 0, Y); torn = smooth(0.86, 0.865, m); curl = smooth(0.835, 0.86, m) * (1 - torn)
+c = mix(c, tint(plaster, '#837a66', 0.4), torn) * (1 + 0.35 * curl[..., None]); n = an * 0.5 + pn * torn[..., None] + slope(curl * 0.8 - torn * 0.6, 0.6); g = np.full((N, N), 0.18, np.float32)
+w, wn, wg = surf('dark_wooden_planks', 1); w = tint(w * 1.2, '#4a352a', 0.4); split = 0.6; low = smooth(split - 0.002, split + 0.002, Y); c = mix(c, w, low); n = mix(n, wn, low); g = mix(g, 0.25 + wg * 0.4, low)
+rail = smooth(split - 0.02, split - 0.016, Y) * smooth(split + 0.02, split + 0.016, Y); c = mix(c, tint(w, '#33231b', 0.3), rail); n = n + slope(rail, 0.8); c, n, g = grime(c, n, g, 152); save('wall_office', c, n, g)
+
 # ---------- marks: 4 x 4 sheet of see-through decals ----------
 C = 512; r = np.random.default_rng(8)
 cells = []

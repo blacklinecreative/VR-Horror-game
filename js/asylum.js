@@ -1,10 +1,23 @@
 // Turns the house map into the asylum. Real things are always covered by something at least as big.
 import * as THREE from 'three';
 import { area, boundingBox, centroid, closestOnSegment, dist, distToOutline, lerp2, pointInPoly } from './geom.js';
-import { CHAIR_OUT, doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph, tableChairs, themeOf, wallPieces, WITH_BACK } from './house.js';
-import { MARKS, rng } from './textures.js';
+import { CHAIR_OUT, doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph, tableChairs, themeOf, THEMES, wallPieces } from './house.js';
+import { facing as inFront, portalsOf, sightLines } from './sight.js';
+import { MARKS, rng, SIGNS } from './textures.js';
 
 const WALL_TILE = 2.4; // metres of wall or floor covered by one texture
+
+/** What each kind of room is made of. `prefer` picks furniture that suits it. */
+const LOOKS = {
+  ward: { wall: 'ward', floor: 'ward', lamp: 0xdde3cb, fixture: 'radiator', trim: 'wood' },
+  operating: { wall: 'operating', floor: 'operating', lamp: 0xd5e4dc, fixture: 'cupboard', trim: 'metal', pipes: true, overTable: true, prefer: { table: 'operatingTable', bed: 'gurney' } },
+  corridor: { wall: 'corridor', floor: 'corridor', lamp: 0xdde3cb, fixture: 'fuses', trim: 'wood', pipes: true, tube: true },
+  morgue: { wall: 'operating', floor: 'corridor', tint: [0.62, 0.8, 0.92], lamp: 0xa9cfe6, fixture: 'cupboard', trim: 'metal', pipes: true, tube: true, prefer: { table: 'slab', bed: 'slab', fridge: 'coldCabinet', dresser: 'coldCabinet', other: 'coldCabinet' } },
+  boiler: { wall: 'brick', floor: 'corridor', tint: [1, 0.86, 0.74], lamp: 0xff9a55, fixture: 'fuses', trim: null, pipes: true, manyPipes: true, prefer: { table: 'woodTable', dresser: 'crates', other: 'crates', fridge: 'cabinet', bench: 'plankBench' } },
+  cell: { wall: 'padded', floor: 'padded', lamp: 0xe9dfc0, fixture: null, trim: null, scrawls: ['tally', 'scratch', 'look', 'sees', 'hand', 'help'], prefer: { bed: 'ironBed' } },
+  office: { wall: 'office', floor: 'wood', tint: [1, 0.95, 0.88], lamp: 0xffc98a, fixture: 'radiator', trim: null, scrawls: ['paper', 'log', 'hole', 'mould', 'sees', 'paper'], prefer: { table: 'woodTable', other: 'bookcase', dresser: 'drawers', fridge: 'bookcase' } },
+  nursery: { wall: 'ward', floor: 'wood', tint: [1.02, 0.82, 0.76], lamp: 0xf4d2b8, fixture: 'radiator', trim: 'wood', scrawls: ['hand', 'hand', 'tally', 'sees', 'help', 'paper', 'mould'], prefer: { bed: 'ironBed', table: 'woodTable', piano: 'piano' } },
+};
 const add = (p, u, k) => [p[0] + u[0] * k, p[1] + u[1] * k];
 
 /** Collects triangles per material, so each room ends up as a handful of draw calls. */
@@ -57,12 +70,12 @@ class Batch {
       const o = [i, i + 1].map((k) => u.clone().multiplyScalar(Math.cos(k / seg * 6.2832)).addScaledVector(v, Math.sin(k / seg * 6.2832)));
       const n = o.map((k) => k.toArray()), P = (base, k) => base.clone().addScaledVector(o[k], r).toArray(), w = 6.2832 * r / seg;
       this.quad(key, [P(A, 0), P(A, 1), P(B, 1), P(B, 0)], [n[0], n[1], n[1], n[0]], [[i * w, 0], [i * w + w, 0], [i * w + w, L], [i * w, L]], t);
-      if (caps) for (const [e, s] of [[A, -1], [B, 1]]) this.quad(key, [P(e, 0), P(e, 1), e.toArray(), e.toArray()], d.clone().multiplyScalar(s).toArray(), [[0, 0], [r, 0], [0, r], [0, r]], t);
+      if (caps) for (const [e, s] of [[A, -1], [B, 1]]) this.quad(key, [P(e, 0), P(e, 1), e.toArray(), e.toArray()], d.clone().multiplyScalar(s).toArray(), [...[i, i + 1].map((k) => [Math.cos(k / seg * 6.2832) * r, Math.sin(k / seg * 6.2832) * r]), [0, 0], [0, 0]], t);
     }
   }
   /** Sheet hanging down in folds from one long edge. `f` is the furniture frame, `s` which side it hangs on. */
   drape(key, f, ang, x0, x1, z, y, drop, s, r, tint = 1) {
-    const n = Math.max(8, Math.round((x1 - x0) / 0.05)), a = r() * 6, b = 14 + r() * 8, c = Math.cos(ang), q = Math.sin(ang), rows = [0, 0.15, 0.55, 1];
+    const n = Math.max(8, Math.round((x1 - x0) / 0.05)), a = r * 6, b = 14 + (r * 7 % 1) * 8, c = Math.cos(ang), q = Math.sin(ang), rows = [0, 0.15, 0.55, 1];
     const at = (i, k) => {
       const x = x0 + (x1 - x0) * i / n, w = rows[k], wave = Math.sin(x * b + a) * 0.6 + Math.sin(x * b * 2.3 + a * 2) * 0.4, nx = -s * Math.cos(x * b + a) * 0.55 * w, l = Math.hypot(nx, 1);
       const t = tint * (1 - 0.45 * w) * (0.82 + 0.18 * wave * w);
@@ -74,7 +87,7 @@ class Batch {
     const s = this.sets[key] = this.sets[key] || { pos: [], nor: [], uv: [], col: [], rgba: false };
     for (const t of THREE.ShapeUtils.triangulateShape(poly.map((p) => new THREE.Vector2(...p)), [])) {
       const [a, b, c] = t.map((i) => poly[i]), down = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0;
-      for (const p of down === up ? [a, c, b] : [a, b, c]) { s.pos.push(p[0], y, p[1]); s.nor.push(0, up ? 1 : -1, 0); s.uv.push(p[0] * scale, p[1] * scale); s.col.push(tint, tint, tint); }
+      for (const p of down === up ? [a, c, b] : [a, b, c]) { s.pos.push(p[0], y, p[1]); s.nor.push(0, up ? 1 : -1, 0); s.uv.push(p[0] * scale, p[1] * scale); s.col.push(...(Array.isArray(tint) ? tint : [tint, tint, tint])); }
     }
   }
   /** Upright solid from any floor shape. */
@@ -89,6 +102,10 @@ class Batch {
     });
     this.flat(topKey, poly, y1, true, tint, 1);
   }
+  sign(i, center, right, w, n) {
+    const u = (i % 4) / 4, v = 1 - (Math.floor(i / 4) + 1) / 4, at = (x, y) => center.map((c, k) => c + right[k] * x * w / 2 + (k === 1 ? y * w / 4 : 0) + n[k] * 0.012);
+    this.quad('signs', [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], n, [[u, v], [u + 0.25, v], [u + 0.25, v + 0.25], [u, v + 0.25]], [0.9, 0.9, 0.9]);
+  }
   /** Black that fades out: stands in for baked corner and contact shadows. */
   shade(p, n, alpha) { this.quad('shade', p, n, [[0, 0], [0, 0], [0, 0], [0, 0]], [0, 0, 0], alpha); }
   mark(name, center, right, up, w, h, n, tint = 1) {
@@ -97,6 +114,13 @@ class Batch {
     this.quad('marks', [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], n, [[u, v], [u + 0.25, v], [u + 0.25, v + 0.25], [u, v + 0.25]], [tint, tint, tint]);
   }
 }
+
+/** Notes down what to draw instead of drawing it, so the slow part can be spread over many frames. */
+class Plan {
+  constructor() { this.todo = []; }
+  *run(b) { const list = this.todo; this.todo = []; let i = 0; for (const [name, args] of list) { b[name](...args); if (++i % 4 === 0) yield; } }
+}
+for (const name of ['quad', 'box', 'soft', 'tube', 'drape', 'flat', 'prism', 'sign', 'shade', 'mark']) Plan.prototype[name] = function (...args) { this.todo.push([name, args]); };
 
 /** Local frame on a piece of furniture: x along its length, z across it. */
 const frameOf = (c, a) => (x, y, z) => [c[0] + x * Math.cos(a) - z * Math.sin(a), y, c[1] + x * Math.sin(a) + z * Math.cos(a)];
@@ -120,7 +144,7 @@ function gurney(b, box, h, back, room, r) {
     b.soft('leather', f(0, h - m / 2, 0), [L, m, D - 0.02], A, 1, 0.035);
     b.soft('cloth', f(-head * L * 0.12, h - m / 2 + 0.008, 0), [L * 0.7, m, D - 0.008], A, 1, 0.035); // sheet pulled over most of it
     b.soft('cloth', f(head * (L / 2 - 0.24), h + 0.03, 0), [0.36, 0.1, D * 0.66], A, 1.15, 0.05, 1.7);
-    for (const s of [-1, 1]) if (h - m > 0.3) b.drape('cloth', f, A, -head * L * 0.12 - L * 0.34, -head * L * 0.12 + L * 0.34, s * (D / 2 - 0.006), h - 0.03, Math.min(h * 0.45, 0.16 + r() * 0.16), s, r, 0.95);
+    for (const s of [-1, 1]) if (h - m > 0.3) b.drape('cloth', f, A, -head * L * 0.12 - L * 0.34, -head * L * 0.12 + L * 0.34, s * (D / 2 - 0.006), h - 0.03, Math.min(h * 0.45, 0.16 + r() * 0.16), s, r(), 0.95);
     b.box('metal', f(0, h - m - 0.03, 0), [L, 0.05, D - 0.02], A, 0.6);
     for (const x of [-1, 1]) for (const z of [-1, 1]) { b.tube('metal', f(x * X, 0.06, z * Z), f(x * X, h - m, z * Z), 0.017, 0.8); const w = f(x * X, 0.045, z * Z), k = 0.014; b.tube('leather', [w[0] + Math.sin(A) * k, w[1], w[2] - Math.cos(A) * k], [w[0] - Math.sin(A) * k, w[1], w[2] + Math.cos(A) * k], 0.045, 0.5, 12, true); }
     if (h > 0.45) b.box('metal', f(0, 0.2, 0), [L - 0.1, 0.02, D - 0.1], A, 0.5);
@@ -154,34 +178,137 @@ function operatingTable(b, box, h, back, room, r) {
   for (let i = 0; i < 5; i++) b.box('metal', f(t[0] - 0.08 + i * 0.04, h + 0.026, t[2] + (r() - 0.5) * 0.02), [0.008, 0.007, 0.12], A + (r() - 0.5) * 0.5, 1.5);
 }
 
-function bench(b, box, h, back, room, r) {
-  const f = frameOf(box.center, box.angle), A = box.angle, L = box.length, D = box.depth, slats = Math.max(3, Math.round(D / 0.16)), w = D / slats;
-  for (let i = 0; i < slats; i++) b.box('wood', f(0, h - 0.025, -D / 2 + w * (i + 0.5)), [L, 0.05, w - 0.018], A, 0.75 + r() * 0.4);
-  const legs = Math.max(2, Math.round(L / 0.9) + 1);
-  for (let i = 0; i < legs; i++) { const x = -L / 2 + 0.08 + (L - 0.16) * i / (legs - 1); b.box('metal', f(x, (h - 0.05) / 2, 0), [0.05, h - 0.05, D - 0.08], A, 0.45); }
-  const c = L * (0.3 + r() * 0.2); b.soft('leather', f((L - c) / 2 - 0.05, h + 0.02, 0), [c, 0.08, D * 0.9], A, 1.1, 0.035);
-  b.mark('splatter', f(-L * 0.2, h + 0.002, 0), [Math.cos(A), 0, Math.sin(A)], [-Math.sin(A), 0, Math.cos(A)], D * 0.8, D * 0.8, [0, 1, 0], 0.6);
-  if (back) slatBack(b, back, h, r);
-}
 function slatBack(b, back, h, r) {
   const k = boundingBox(back.points), f = frameOf(k.center, k.angle), H = back.height - h, n = Math.max(2, Math.round(H / 0.13));
   for (let i = 0; i < n; i++) b.box('wood', f(0, h + H * (i + 0.5) / n, 0), [k.length, H / n - 0.02, Math.min(0.04, k.depth)], k.angle, 0.7 + r() * 0.4);
   for (const x of [-1, 1]) b.box('metal', f(x * (k.length / 2 - 0.05), back.height / 2, 0), [0.045, back.height, k.depth], k.angle, 0.45);
 }
 
-function restraintChair(b, box, h, back, room, r) {
+/**
+ * Armchair or couch. The corners are touched on top of the armrests, so the seat sits about a foot lower
+ * between two padded arms, against the back that was measured. Corners touched at seat height stay a seat.
+ */
+function upholstered(b, box, h, back, room, r) {
+  let v = facing(box, room, box.length > box.depth * 1.3);
+  if (back) { // face away from the measured back
+    const k = centroid(back.points), to = [k[0] - box.center[0], k[1] - box.center[1]], a = box.angle; let best = -Infinity;
+    for (const [A, w, d] of [[a, box.length, box.depth], [a + Math.PI, box.length, box.depth], [a + Math.PI / 2, box.depth, box.length], [a - Math.PI / 2, box.depth, box.length]]) {
+      const s = (to[0] * Math.sin(A) - to[1] * Math.cos(A)) / d; if (s > best) { best = s; v = { A, w, d, f: frameOf(box.center, A), right: [Math.cos(A), 0, Math.sin(A)], n: [-Math.sin(A), 0, Math.cos(A)] }; }
+    }
+  }
+  const { A, w, d, f, right, n } = v, arms = h > 0.5, seat = arms ? Math.max(0.32, h - 0.3) : h, skin = r() < 0.7 ? 'leather' : 'cloth', t = skin === 'leather' ? 0.95 + r() * 0.35 : 0.6 + r() * 0.25;
+  const arm = arms ? Math.max(0.08, Math.min(0.2, w * 0.15)) : 0, inner = w - arm * 2, foot = 0.07, pad = Math.min(0.17, seat * 0.42), q = back && boundingBox(back.points);
+  const thick = Math.min(d * 0.4, Math.max(0.12, q ? Math.min(q.length, q.depth) : 0.16)), top = back ? back.height : h, zb = -d / 2 + thick / 2;
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.tube('wood', f(x * (w / 2 - 0.06), 0, z * (d / 2 - 0.06)), f(x * (w / 2 - 0.06), foot + 0.02, z * (d / 2 - 0.06)), 0.022, 0.5, 8);
+  b.soft(skin, f(0, (foot + seat - pad) / 2 + 0.02, 0), [w - arm, seat - pad - foot + 0.04, d - 0.03], A, t * 0.75, 0.03);
+  // Backrest: a firm shell with loose cushions leaning on it
+  b.soft(skin, f(0, (foot + top) / 2, zb), [w - (arms ? 0.02 : 0), top - foot, thick], A, t * 0.85, Math.min(0.07, thick * 0.45));
+  const count = Math.max(1, Math.round(inner / 0.62)), cw = inner / count, front = d / 2 - 0.005, deep = d - thick;
+  for (let i = 0; i < count; i++) {
+    const x = -inner / 2 + cw * (i + 0.5), k = t * (0.92 + r() * 0.16), sag = r() * 0.012;
+    b.soft(skin, f(x, seat - pad / 2 - sag, front - deep / 2), [cw - 0.008, pad, deep], A + (r() - 0.5) * 0.015, k, 0.05);
+    if (top - seat > 0.16) {
+      const H = top - seat - 0.03, T = Math.min(0.13, deep * 0.25), z = zb + thick / 2 + T / 2 - 0.03; b.soft(skin, f(x, seat + H / 2, z), [cw - 0.012, H, T], A + (r() - 0.5) * 0.03, k * 1.04, Math.min(0.055, T * 0.48));
+      const cols = Math.max(2, Math.round(cw / 0.2)); // buttons pulled into the padding
+      for (let c = 0; c < cols; c++) for (const y of H > 0.34 ? [0.36, 0.7] : [0.55]) { const bx = x + cw * 0.8 * ((c + 0.5) / cols - 0.5); b.tube(skin, f(bx, seat + H * y, z + T / 2 - 0.004), f(bx, seat + H * y, z + T / 2 + 0.005), 0.012, k * 0.45, 8, true); }
+    }
+  }
+  // Armrests: an upright panel with a fat rolled top, capped at the front
+  if (arms) for (const s of [-1, 1]) {
+    const x = s * (w / 2 - arm / 2), R = arm * 0.54; b.soft(skin, f(x, (foot + h - R) / 2, 0.01), [arm * 0.86, h - R - foot, d - 0.03], A, t * 0.85, 0.03);
+    b.tube(skin, f(x, h - R, zb), f(x, h - R, d / 2 - 0.004), R, t * 1.05, 14, true); b.tube('wood', f(x, h - R, d / 2 - 0.006), f(x, h - R, d / 2 + 0.004), R * 0.42, 0.6, 12, true);
+  }
+  const s = Math.min(0.5, inner * 0.8, deep * 0.8); b.mark(['pool', 'splatter', 'mould', 'hole'][Math.floor(r() * 4)], f((r() - 0.5) * (inner - s), seat + 0.004, front - deep / 2), right, n.map((k) => -k), s, s, [0, 1, 0]);
+}
+
+/** Index of the inward corner that makes an outline L-shaped, or -1. */
+function corner(P) {
+  const n = P.length, turn = (i) => { const a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); };
+  const way = Math.sign(P.reduce((t, a, i) => { const c = P[(i + 1) % n]; return t + a[0] * c[1] - c[0] * a[1]; }, 0));
+  let best = -1, most = 0.02; P.forEach((_, i) => { const t = -way * turn(i); if (t > most) { most = t; best = i; } }); return best;
+}
+
+/** L-shaped or crooked couch: the exact outline, with a low seat and padded sides everywhere except where people sit down. */
+function sectional(b, P, h, back, r) {
+  const n = P.length, arms = h > 0.5, seat = arms ? Math.max(0.32, h - 0.3) : h, k = corner(P), t = 0.95 + r() * 0.3;
+  b.prism('leather', P, 0.05, seat, t * 0.85);
+  let open = k >= 0 ? [(k + n - 1) % n, k] : [];
+  if (k < 0) { // the side furthest from the back is the front
+    const c = back ? centroid(back.points) : null, far = P.map((p, i) => { const m = lerp2(p, P[(i + 1) % n], 0.5); return c ? dist(m, c) : dist(p, P[(i + 1) % n]); }); open = [far.indexOf(Math.max(...far))];
+  }
+  if (arms) P.forEach((p, i) => {
+    if (open.includes(i)) return;
+    const q = P[(i + 1) % n], L = dist(p, q); if (L < 0.12) return;
+    const u = [(q[0] - p[0]) / L, (q[1] - p[1]) / L]; let v = [-u[1], u[0]]; const m = lerp2(p, q, 0.5); if (!pointInPoly(add(m, v, 0.02), P)) v = [-v[0], -v[1]];
+    const w = Math.min(0.16, L * 0.3), c = add(m, v, w / 2), A = Math.atan2(u[1], u[0]), R = w * 0.5, e = (s) => { const g = add(c, u, s * (L / 2 - 0.02)); return [g[0], h - R, g[1]]; };
+    b.soft('leather', [c[0], (0.06 + h - R) / 2, c[1]], [L - 0.01, h - R - 0.06, w * 0.9], A, t * 0.85, 0.03); b.tube('leather', e(-1), e(1), R, t, 12, true);
+  });
+  if (back) { const q = boundingBox(back.points); b.soft('leather', [q.center[0], back.height / 2 + 0.03, q.center[1]], [q.length, back.height - 0.06, q.depth], q.angle, t * 0.9, Math.min(0.06, q.depth * 0.45)); }
+}
+
+/** Anything at all, hidden under a dirty dust sheet. */
+function sheeted(b, box, h, back, room, r) {
+  const one = (k, H) => {
+    b.soft('cloth', [k.center[0], H - 0.02, k.center[1]], [k.length, 0.05, k.depth], k.angle, 1, 0.022); b.prism('leather', [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => { const p = frameOf(k.center, k.angle)(x * (k.length / 2 - 0.02), 0, z * (k.depth / 2 - 0.02)); return [p[0], p[2]]; }), 0, H - 0.04, 0.12);
+    for (const [A, w, d] of [[k.angle, k.length, k.depth], [k.angle + Math.PI / 2, k.depth, k.length]]) for (const s of [-1, 1]) b.drape('cloth', frameOf(k.center, A), A, -w / 2, w / 2, s * d / 2, H - 0.02, (H - 0.03) * (0.88 + r() * 0.1), s, r(), 1);
+  };
+  one(box, h); if (back) one(boundingBox(back.points), back.height);
+}
+
+/** Someone lying under a sheet. */
+function covered(b, f, A, L, D, h, head) {
+  const w = Math.min(0.5, D * 0.75), len = Math.min(1.75, L - 0.1);
+  for (const [x, l, k, y, rr] of [[0.42, 0.24, 0.42, 0.2, 0.1], [0.18, 0.62, 1, 0.21, 0.1], [-0.16, 0.6, 0.72, 0.15, 0.075], [-0.43, 0.2, 0.55, 0.23, 0.08]]) b.soft('cloth', f(head * x * len, h + y / 2 - 0.02, 0), [l * len / 1.6, y, w * k], A, 1.05, rr);
+  b.soft('cloth', f(0, h + 0.03, 0), [len, 0.1, w + 0.06], A, 1, 0.05); b.mark('pool', f(head * len * 0.18, h + 0.192, 0), [Math.cos(A), 0, Math.sin(A)], [-Math.sin(A), 0, Math.cos(A)], 0.3, 0.3, [0, 1, 0]);
+}
+
+/** Autopsy slab, sometimes still in use. */
+function slab(b, box, h, back, room, r) {
   const f = frameOf(box.center, box.angle), A = box.angle, L = box.length, D = box.depth;
-  b.box('wood', f(0, h - 0.035, 0), [L, 0.07, D], A, 0.9); b.soft('leather', f(0, h + 0.005, 0), [L * 0.86, 0.05, D * 0.86], A, 1.15, 0.022);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) b.box('wood', f(x * (L / 2 - 0.03), (h - 0.07) / 2, z * (D / 2 - 0.03)), [0.055, h - 0.07, 0.055], A, 0.7);
-  if (!back) return;
-  slatBack(b, back, h, r);
-  // Arm rests with straps, on the two sides next to the back
-  const k = boundingBox(back.points), g = frameOf(k.center, k.angle), into = Math.sign((box.center[0] - k.center[0]) * -Math.sin(k.angle) + (box.center[1] - k.center[1]) * Math.cos(k.angle)) || 1;
-  const reach = Math.min(L, D) * 0.75, top = h + Math.min(0.22, (back.height - h) * 0.55);
-  for (const x of [-1, 1]) {
-    b.box('wood', g(x * (k.length / 2 - 0.03), top, into * (reach / 2)), [0.06, 0.035, reach], k.angle, 0.85);
-    b.box('wood', g(x * (k.length / 2 - 0.03), (h + top) / 2, into * (reach - 0.04)), [0.04, top - h, 0.04], k.angle, 0.7);
-    b.soft('leather', g(x * (k.length / 2 - 0.03), top + 0.003, into * reach * 0.7), [0.085, 0.056, 0.05], k.angle, 0.8, 0.015, 3);
+  b.box('metal', f(0, h - 0.04, 0), [L, 0.08, D], A, 1); b.box('ceiling', f(0, (h - 0.08) / 2, 0), [L * 0.8, h - 0.08, D * 0.62], A, 0.75);
+  for (const z of [-1, 1]) b.box('metal', f(0, h + 0.01, z * (D / 2 - 0.02)), [L, 0.03, 0.04], A, 1.15); for (const x of [-1, 1]) b.box('metal', f(x * (L / 2 - 0.02), h + 0.01, 0), [0.04, 0.03, D], A, 1.15);
+  if (L > 1.3 && D > 0.5 && r() < 0.65) covered(b, f, A, L, D, h, r() < 0.5 ? 1 : -1);
+  else { const s = Math.min(1.1, L * 0.7, D * 1.2); b.mark('drag', f(0, h + 0.002, 0), [Math.cos(A), 0, Math.sin(A)], [-Math.sin(A), 0, Math.cos(A)], s, Math.min(s, D * 0.8), [0, 1, 0]); }
+}
+
+/** Iron bedstead with a bare, stained mattress. */
+function ironBed(b, box, h, back, room, r) {
+  const f = frameOf(box.center, box.angle), A = box.angle, L = box.length, D = box.depth, m = Math.min(0.17, h * 0.4), k = back ? centroid(back.points) : null;
+  const ends = [-1, 1].map((s) => f(s * L / 2, 0, 0)).map((p) => (k ? dist([p[0], p[2]], k) : distToOutline([p[0], p[2]], room.corners))), head = ends[0] < ends[1] ? -1 : 1;
+  b.soft('cloth', f(0, h - m / 2, 0), [L - 0.04, m, D - 0.02], A, 0.8, 0.05); b.box('metal', f(0, h - m - 0.025, 0), [L, 0.05, D], A, 0.4); b.soft('cloth', f(head * (L / 2 - 0.27), h + 0.03, 0), [0.34, 0.1, Math.min(0.6, D * 0.6)], A, 0.95, 0.05);
+  for (const s of [-1, 1]) {
+    const top = s === head ? h + 0.5 : h + 0.25, x = s * (L / 2 - 0.02), n = Math.max(3, Math.round(D / 0.15)); if (s === head && back) continue;
+    for (const z of [-1, 1]) b.tube('metal', f(x, 0, z * (D / 2 - 0.02)), f(x, top, z * (D / 2 - 0.02)), 0.019, 0.7); b.tube('metal', f(x, top, -D / 2 + 0.02), f(x, top, D / 2 - 0.02), 0.017, 0.8);
+    for (let i = 1; i < n; i++) b.tube('metal', f(x, h - m, -D / 2 + D * i / n), f(x, top, -D / 2 + D * i / n), 0.008, 0.7, 5);
+  }
+  b.mark(r() < 0.5 ? 'pool' : 'mould', f(-head * L * 0.1, h + 0.003, 0), [Math.cos(A), 0, Math.sin(A)], [-Math.sin(A), 0, Math.cos(A)], D * 0.7, D * 0.7, [0, 1, 0]); if (back) headrail(b, back);
+}
+
+/** Plain wooden table with papers on it. */
+function woodTable(b, box, h, back, room, r) {
+  const f = frameOf(box.center, box.angle), A = box.angle, L = box.length, D = box.depth, n = Math.max(3, Math.round(D / 0.17)), w = D / n;
+  for (let i = 0; i < n; i++) b.box('wood', f(0, h - 0.02, -D / 2 + w * (i + 0.5)), [L, 0.04, w - 0.004], A, 0.6 + r() * 0.25); b.box('wood', f(0, h - 0.09, 0), [L - 0.1, 0.1, D - 0.1], A, 0.45);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) b.box('wood', f(x * (L / 2 - 0.05), (h - 0.04) / 2, z * (D / 2 - 0.05)), [0.07, h - 0.04, 0.07], A, 0.55);
+  for (let i = 0; i < Math.min(5, 1 + L * 2); i++) { const a = r() * 6.28; b.mark(['paper', 'log', 'paper', 'splatter'][i % 4], f((r() - 0.5) * (L - 0.4), h + 0.002 + i * 0.001, (r() - 0.5) * Math.max(0, D - 0.4)), [Math.cos(a), 0, Math.sin(a)], [Math.sin(a), 0, -Math.cos(a)], 0.32, 0.32, [0, 1, 0]); }
+  const c = f((r() - 0.5) * L * 0.5, h, (r() - 0.5) * D * 0.4); b.tube('cloth', c, [c[0], h + 0.09, c[2]], 0.02, 1.3, 10, true); b.tube('leather', [c[0], h + 0.09, c[2]], [c[0], h + 0.105, c[2]], 0.002, 0.1, 4); // dead candle
+}
+
+/** Shelves crammed with files and rotting books. */
+function bookcase(b, box, h, back, room, r) {
+  const { A, w, d, f } = facing(box, room), rows = Math.max(1, Math.round(h / 0.34)), H = (h - 0.08) / rows, z = d / 2;
+  b.box('wood', f(0, h / 2, 0), [w, h, d], A, 0.45); b.box('leather', f(0, h / 2, z + 0.001), [w - 0.06, h - 0.06, 0.004], A, 0.08);
+  for (let i = 0; i <= rows; i++) b.box('wood', f(0, 0.04 + H * i, z + 0.014), [w, 0.03, 0.03], A, 0.7); for (const x of [-1, 1]) b.box('wood', f(x * (w / 2 - 0.02), h / 2, z + 0.014), [0.04, h, 0.03], A, 0.65);
+  for (let i = 0; i < rows; i++) for (let x = -w / 2 + 0.05; x < w / 2 - 0.09;) {
+    const t = 0.028 + r() * 0.035, y = (H - 0.05) * (0.62 + r() * 0.33); if (r() > 0.14) b.box(['leather', 'wood', 'cloth', 'leather'][Math.floor(r() * 4)], f(x + t / 2, 0.055 + H * i + y / 2, z + 0.011), [t - 0.003, y, 0.018], A, 0.5 + r() * 0.6, 3); x += t;
+  }
+}
+
+/** Stacked crates. */
+function crates(b, box, h, back, room, r) {
+  const f = frameOf(box.center, box.angle), A = box.angle, L = box.length, D = box.depth, rows = Math.max(1, Math.round(h / 0.6)), H = h / rows, n = Math.max(1, Math.min(4, Math.round(L / Math.max(D, 0.4)))), w = L / n;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) {
+    const x = -L / 2 + w * (i + 0.5), y = H * j, t = 0.7 + r() * 0.35; b.box('wood', f(x, y + H / 2, 0), [w - 0.012, H - 0.006, D], A, t, 2);
+    for (const z of [-1, 1]) { for (const e of [0.05, H - 0.05]) b.box('wood', f(x, y + e, z * (D / 2 + 0.006)), [w - 0.012, 0.09, 0.02], A, t * 0.7); for (const e of [-1, 1]) b.box('wood', f(x + e * (w / 2 - 0.05), y + H / 2, z * (D / 2 + 0.006)), [0.08, H, 0.022], A, t * 0.7); }
   }
 }
 
@@ -196,11 +323,7 @@ function cabinet(b, box, h, back, room, r) {
     }
     return;
   }
-  const n = Math.max(1, Math.min(4, Math.round(L / Math.max(D, 0.4)))), w = L / n;
-  for (let i = 0; i < n; i++) {
-    const x = -L / 2 + w * (i + 0.5), t = 0.75 + r() * 0.35; b.box('wood', f(x, h / 2, 0), [w - 0.012, h, D], A, t, 2);
-    for (const z of [-1, 1]) { for (const y of [0.05, h - 0.05]) b.box('wood', f(x, y, z * (D / 2 + 0.006)), [w - 0.012, 0.09, 0.02], A, t * 0.7); for (const e of [-1, 1]) b.box('wood', f(x + e * (w / 2 - 0.05), h / 2, z * (D / 2 + 0.006)), [0.08, h, 0.022], A, t * 0.7); }
-  }
+  crates(b, box, h, back, room, r);
 }
 
 /** Turns a box so that local +z is its front: the side with the most open floor before it. */
@@ -246,7 +369,7 @@ function wasteBin(b, box, h, back, room, r) {
   const { A, w, d, f, n, right } = facing(box, room), lid = Math.min(0.05, h * 0.12);
   b.soft('metal', f(0, (h - lid) / 2, 0), [w, h - lid, d], A, 0.8, Math.min(w, d) * 0.12); b.soft('metal', f(0, h - lid / 2, 0), [w + 0.02, lid, d + 0.02], A, 1.05, 0.018);
   b.box('metal', f(0, (h - lid) * 0.12, d / 2 + 0.02), [w * 0.3, 0.02, 0.05], A, 0.4);
-  if (w > 0.16) b.drape('cloth', f, A, -w * 0.3, w * 0.12, d / 2 + 0.012, h - lid * 0.8, h * 0.35, 1, r, 0.85);
+  if (w > 0.16) b.drape('cloth', f, A, -w * 0.3, w * 0.12, d / 2 + 0.012, h - lid * 0.8, h * 0.35, 1, r(), 0.85);
   b.mark('splatter', f(w * 0.12, h * 0.42, d / 2 + 0.004), right.map((v) => -v), [0, 1, 0], w * 0.7, w * 0.7, n);
 }
 
@@ -298,7 +421,14 @@ function tuckedChair(b, c, tableH, r) {
   for (let i = 0; i < n; i++) if (i === n - 1 || r() > 0.1) b.box('wood', f(0, low + step * (i + 0.5), out - 0.024), [w - 0.05, step - 0.025, 0.022], A + (r() - 0.5) * 0.02, t * (0.85 + r() * 0.3));
 }
 
-const MAKERS = { bed: gurney, table: operatingTable, couch: bench, chair: restraintChair, bench: plankBench, fridge: coldCabinet, 'garbage can': wasteBin, dresser: drawers, piano, other: cabinet };
+const MAKERS = { gurney, slab, ironBed, sheeted, operatingTable, woodTable, upholstered, plankBench, drawers, crates, bookcase, coldCabinet, cabinet, wasteBin, piano };
+const DRAWS_BACK = ['gurney', 'ironBed', 'sheeted', 'upholstered', 'plankBench', 'piano'];
+/** What each mapped thing can turn into. Every one fills the same space, so walking around it stays safe. The first is the usual one. */
+const SKINS = {
+  bed: ['gurney', 'ironBed', 'slab', 'sheeted'], couch: ['upholstered'], chair: ['upholstered'],
+  bench: ['plankBench', 'plankBench', 'sheeted'], table: ['operatingTable', 'woodTable', 'slab', 'sheeted'], dresser: ['drawers', 'crates', 'bookcase', 'sheeted'], fridge: ['coldCabinet', 'cabinet', 'bookcase', 'crates'],
+  'garbage can': ['wasteBin', 'wasteBin', 'crates'], piano: ['piano', 'piano', 'sheeted'], other: ['cabinet', 'bookcase', 'crates', 'drawers', 'sheeted'],
+};
 
 /** Heavy steel door drawn flat on a plane: `at` = middle of its bottom edge, `u` along it, `n` out of it. */
 function doorLeaf(b, at, u, n, w, h, r) {
@@ -323,6 +453,7 @@ export class Asylum {
     this.lamp = new THREE.PointLight(0xdde3cb, 0, 7, 1.6); this.root.add(this.lamp);
     this.ambient = new THREE.HemisphereLight(0x9fb0b8, 0x6a6054, 0.3); this.root.add(this.ambient); // faint, so nothing is ever pure black
     this.lampRoom = null; this.level = 0; this.flick = 1; this.nextFlick = 0;
+    this.shifting = true; this.shifts = 0; this.job = null; this.nextSight = 0; this.sight = new Map();
   }
 
   /** Rebuilds only when something visible changed, so saving an anchor does not cause a hitch. */
@@ -330,28 +461,72 @@ export class Asylum {
     const key = JSON.stringify([house.rooms.map(({ anchor, ref, ...r }) => r), house.doorways, house.furniture, house.hazards]);
     if (key === this.key) return;
     this.key = null; // only counts as built once every room has worked
-    for (const { group } of this.rooms.values()) { group.traverse((o) => o.geometry?.dispose()); this.root.remove(group); }
-    this.rooms.clear(); this.house = house;
-    const graph = roomGraph(house), mats = this.surfaces.mats;
-    for (const room of house.rooms) {
-      const b = new Batch(), lamp = this.buildRoom(b, house, room, rng(room.id)), group = new THREE.Group();
-      for (const [k, s] of Object.entries(b.sets)) {
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3));
-        g.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(s.col, s.rgba ? 4 : 3));
-        const m = new THREE.Mesh(g, mats[k]); m.renderOrder = k === 'shade' ? 1 : k === 'marks' ? 2 : 0;
-        m.castShadow = !['shade', 'marks', 'glow'].includes(k); m.receiveShadow = !['shade', 'glow'].includes(k); group.add(m);
-      }
-      // Draw this room when the player is in it, next door, or one further (seen through two doorways).
-      const seen = new Set([room.id]); for (let i = 0; i < 2; i++) for (const id of [...seen]) for (const e of graph[id]) seen.add(e.to);
-      this.root.add(group); this.rooms.set(room.id, { group, lamp, seen });
-    }
+    this.dropJob(); for (const e of this.rooms.values()) this.drop(e.group);
+    this.rooms.clear(); this.house = house; this.portals = portalsOf(house); this.nextSight = 0; this.sight = new Map();
+    for (const room of house.rooms) { let step; const work = this.make(room, themeOf(room), 0); do step = work.next(); while (!step.done); this.root.add(step.value.group); this.rooms.set(room.id, step.value); }
     this.key = key;
   }
+  drop(group) { group.traverse((o) => o.geometry?.dispose()); this.root.remove(group); }
+  dropJob() { if (this.job?.entry) this.drop(this.job.entry.group); this.job = null; }
 
-  buildRoom(b, house, room, r) {
-    const theme = themeOf(room), H = room.height, C = room.corners, mid = roomCenter(room), items = house.furniture.filter((f) => f.room === room.id);
-    b.flat(`floor:${theme}`, C, 0, true, 1, theme === 'corridor' ? 1 / WALL_TILE : 1 / 1.6); b.flat('ceiling', C, H, false, 0.8, 1 / WALL_TILE);
+  /** Builds one room in small steps, so a room can be remade during play without a dropped frame. */
+  *make(room, look, turn) {
+    const b = new Batch(), group = new THREE.Group(), mats = this.surfaces.mats;
+    const plan = new Plan(), work = this.buildRoom(plan, this.house, room, look, turn, rng(`${room.id}:${turn}`)); let step;
+    do { step = work.next(); yield; yield* plan.run(b); } while (!step.done);
+    const lamp = step.value;
+    for (const [k, s] of Object.entries(b.sets)) {
+      const g = new THREE.BufferGeometry();
+      for (const [name, list, size] of [['position', s.pos, 3], ['normal', s.nor, 3], ['uv', s.uv, 2], ['color', s.col, s.rgba ? 4 : 3]]) { g.setAttribute(name, new THREE.Float32BufferAttribute(list, size)); yield; }
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, mats[k]); m.renderOrder = k === 'shade' ? 1 : k === 'marks' ? 2 : 0;
+      m.castShadow = !['shade', 'marks', 'glow', 'signs'].includes(k); m.receiveShadow = !['shade', 'glow'].includes(k); group.add(m); yield;
+    }
+    return { group, lamp, look, turn, met: false, last: 0 };
+  }
+
+  /** `eye`: { p: [x, z], dir: [x, z], level: looking roughly straight ahead }, all in the house frame. */
+  watch(seconds, roomId, eye) {
+    if (seconds >= this.nextSight || !this.sight.has(roomId)) { this.nextSight = seconds + 0.08; this.sight = sightLines(this.portals, eye.p, roomId); }
+    for (const [id, e] of this.rooms) {
+      const lines = this.sight.get(id); e.group.visible = !!lines;
+      if (lines && (!eye.level || inFront(lines, eye.dir))) { e.met = true; e.last = seconds; }
+    }
+  }
+  hidden(id, seconds, wait) { return seconds - this.rooms.get(id).last > wait; }
+
+  /** Rooms that have been seen and are now completely out of view quietly become somewhere else. */
+  shift(seconds) {
+    const job = this.job;
+    if (!job) {
+      if (!this.shifting) return;
+      for (const [id, e] of this.rooms) {
+        const room = roomById(this.house, id); if (!e.met || room.theme || !this.hidden(id, seconds, 0.8)) continue;
+        const near = new Set([e.look, ...roomGraph(this.house)[id].map((k) => this.rooms.get(k.to)?.look)]), list = THEMES.filter((k) => !near.has(k)), look = list[Math.floor(Math.random() * list.length)];
+        this.job = { id, work: this.make(room, look, e.turn + 1 + Math.floor(Math.random() * 1e6)), warm: 0 }; return;
+      }
+      return;
+    }
+    if (!job.entry) {
+      try { for (const end = performance.now() + 1; performance.now() < end;) { const s = job.work.next(); if (s.done) { job.entry = s.value; job.entry.group.children.forEach((m) => { m.visible = false; }); this.root.add(job.entry.group); break; } } }
+      catch (e) { console.error('A room could not change:', e); this.rooms.get(job.id).met = false; this.dropJob(); }
+      return;
+    }
+    // Send it to the graphics chip one piece per frame, drawing nothing.
+    const list = job.entry.group.children, before = list[job.warm - 1];
+    if (before) { before.geometry.setDrawRange(0, Infinity); before.frustumCulled = true; before.visible = false; }
+    if (job.warm < list.length) { const m = list[job.warm++]; m.geometry.setDrawRange(0, 0); m.frustumCulled = false; m.visible = true; return; }
+    if (job.warm === list.length) job.warm++;
+    if (!this.hidden(job.id, seconds, 0.4)) return; // back in view: wait until nobody is looking
+    const old = this.rooms.get(job.id); list.forEach((m) => { m.visible = true; }); job.entry.group.visible = old.group.visible; job.entry.last = old.last;
+    this.drop(old.group); this.rooms.set(job.id, job.entry); this.job = null; this.shifts++;
+    if (this.lampRoom === job.id) this.lampRoom = null;
+  }
+
+  *buildRoom(b, house, room, theme, turn, r) {
+    const look = LOOKS[theme], tone = look.tint || [1, 1, 1], shade = (k) => tone.map((v) => v * k), floor = look.floor === 'wood' ? 'wood' : look.floor === 'padded' ? 'wall:padded' : `floor:${look.floor}`, H = room.height, C = room.corners, mid = roomCenter(room), items = house.furniture.filter((f) => f.room === room.id);
+    b.flat(floor, C, 0, true, shade(look.floor === 'padded' ? 0.7 : 1), look.floor === 'wood' ? 0.7 : look.floor === 'corridor' || look.floor === 'padded' ? 1 / WALL_TILE : 1 / 1.6);
+    if (look.floor === 'padded') b.flat('wall:padded', C, H, false, shade(0.75), 1 / WALL_TILE); else b.flat('ceiling', C, H, false, shade(0.8), 1 / WALL_TILE);
     const free = []; let run = 0;
     for (const w of wallPieces(house, room)) {
       const L = dist(w.a, w.b), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L]; let n = [-u[1], u[0]];
@@ -359,13 +534,13 @@ export class Asylum {
       const N = [n[0], 0, n[1]], U = (p) => (run + dist(w.a, p)) / WALL_TILE;
       const wall = (p, q, y0, y1) => {
         const P = [[p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]];
-        b.quad(`wall:${theme}`, P, N, [[U(p), y0 / H], [U(q), y0 / H], [U(q), y1 / H], [U(p), y1 / H]], [0.95, 0.95, 0.95]);
+        b.quad(`wall:${look.wall}`, P, N, [[U(p), y0 / H], [U(q), y0 / H], [U(q), y1 / H], [U(p), y1 / H]], shade(0.95));
       };
       const strip = (p, q, y0, y1, a0, a1) => b.shade([[p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]].map((k) => [k[0] + n[0] * 0.004, k[1], k[2] + n[1] * 0.004]), N, [a0, a0, a1, a1]);
       for (const [p, q] of w.solid) {
         const len = dist(p, q); if (len < 0.01) continue;
         wall(p, q, 0, H); strip(p, q, 0, 0.5, 0.6, 0); strip(p, q, H - 0.6, H, 0, 0.7);
-        const c = lerp2(p, q, 0.5); b.box(theme === 'operating' ? 'metal' : 'wood', [c[0] + n[0] * 0.01, 0.06, c[1] + n[1] * 0.01], [len, 0.12, 0.02], Math.atan2(u[1], u[0]), 0.5);
+        const c = lerp2(p, q, 0.5); if (look.trim) b.box(look.trim, [c[0] + n[0] * 0.01, 0.06, c[1] + n[1] * 0.01], [len, 0.12, 0.02], Math.atan2(u[1], u[0]), 0.5);
         b.shade([p, q, add(q, n, 0.45), add(p, n, 0.45)].map((k) => [k[0], 0.005, k[1]]), [0, 1, 0], [0.6, 0.6, 0, 0]);
         b.shade([p, q, add(q, n, 0.5), add(p, n, 0.5)].map((k) => [k[0], H - 0.005, k[1]]), [0, -1, 0], [0.7, 0.7, 0, 0]);
         free.push({ p, q, len, u, n });
@@ -381,38 +556,43 @@ export class Asylum {
       }
       // Pipes under the ceiling
       const P = add(w.a, n, 0.09), Q = add(w.b, n, 0.09);
-      if (theme !== 'ward') { b.tube('metal', [P[0], H - 0.14, P[1]], [Q[0], H - 0.14, Q[1]], 0.035, 0.5); b.tube('metal', [P[0], H - 0.23, P[1]], [Q[0], H - 0.23, Q[1]], 0.018, 0.7); }
-      run += L;
+      if (look.manyPipes) for (const [y, R] of [[0.36, 0.05], [0.5, 0.022]]) b.tube('metal', [P[0], H - y, P[1]], [Q[0], H - y, Q[1]], R, 0.6, 10);
+      if (look.pipes) { b.tube('metal', [P[0], H - 0.14, P[1]], [Q[0], H - 0.14, Q[1]], 0.035, 0.5); b.tube('metal', [P[0], H - 0.23, P[1]], [Q[0], H - 0.23, Q[1]], 0.018, 0.7); }
+      run += L; yield;
     }
-    for (const d of house.doorways) if (d.rooms[0] === room.id && d.rooms[1]) this.passage(b, house, d, r);
-    this.dressWalls(b, room, theme, free, items, r); this.rot(b, room, free, r);
+    for (const d of house.doorways) if (d.rooms[0] === room.id && d.rooms[1]) { this.passage(b, house, d, rng(d.id)); yield; } // same door every time, however the rooms change
+    this.dressWalls(b, room, look, theme, free, items, r); yield;
+    for (const w of free) { this.rot(b, room, [w], r); yield; }
     for (const f of items) {
       // One odd shape must never take the whole asylum down: it falls back to a plain solid block.
-      try { this.furnish(b, house, room, f, r); }
+      try { this.furnish(b, house, room, f, look, turn, r); }
       catch (e) { console.error('Furniture fell back to a block:', f.type, e); for (const k of furnitureParts(f)) b.prism('wood', k.points, 0, k.height, 0.7); }
+      yield;
+      for (const c of tableChairs(house, f)) { tuckedChair(b, c, f.height, r); yield; }
     }
     for (const h of house.hazards.filter((k) => (k.room || house.rooms[0].id) === room.id)) this.barricade(b, h, H);
     this.papers(b, house, room, r);
     // Lamp over the operating table if there is one, otherwise in the middle
-    const table = theme === 'operating' && items.find((f) => f.type === 'table'), at = table ? centroid(table.points) : mid;
+    const table = look.overTable && items.find((f) => f.type === 'table'), at = table ? centroid(table.points) : mid;
     const A = boundingBox(C).angle;
-    b.box('metal', [at[0], H - 0.05, at[1]], theme === 'corridor' ? [1.2, 0.06, 0.16] : [0.42, 0.06, 0.42], A, 0.5);
-    b.box('glow', [at[0], H - 0.095, at[1]], theme === 'corridor' ? [1.1, 0.03, 0.09] : [0.32, 0.03, 0.32], A, 1);
+    b.box('metal', [at[0], H - 0.05, at[1]], look.tube ? [1.2, 0.06, 0.16] : [0.42, 0.06, 0.42], A, 0.5);
+    b.box('glow', [at[0], H - 0.095, at[1]], look.tube ? [1.1, 0.03, 0.09] : [0.32, 0.03, 0.32], A, 1);
     return new THREE.Vector3(at[0], H - 0.35, at[1]);
   }
 
-  furnish(b, house, room, f, r) {
+  furnish(b, house, room, f, look, turn, r) {
     const [body, back] = furnitureParts(f), box = boundingBox(body.points);
     contactShadow(b, box);
     // L-shaped couches and other odd outlines keep their exact shape, so they never block real floor.
-    if (area(body.points) < 0.85 * box.length * box.depth) {
-      const soft = f.type === 'bed' || f.type === 'couch', steel = ['table', 'fridge', 'garbage can'].includes(f.type) ? 'metal' : 'wood'; b.prism(steel, body.points, 0, body.height, 0.75, soft ? 'cloth' : steel);
-      if (back) b.prism('wood', back.points, 0, back.height, 0.7);
+    const seat = f.type === 'chair' || f.type === 'couch';
+    if (area(body.points) < (seat ? 0.65 : 0.85) * box.length * box.depth || (seat && body.points.length > 4 && corner(body.points) >= 0)) {
+      if (seat) sectional(b, body.points, body.height, back, r);
+      else { const key = f.type === 'bed' ? 'leather' : ['table', 'fridge', 'garbage can'].includes(f.type) ? 'metal' : 'wood'; b.prism(key, body.points, 0, body.height, 0.75); if (back) b.prism(f.type === 'bed' ? 'leather' : 'wood', back.points, 0, back.height, 0.8); }
     } else {
-      MAKERS[f.type](b, box, body.height, back, room, r);
-      if (back && !WITH_BACK.includes(f.type)) b.prism('wood', back.points, 0, back.height, 0.7); // never leave a real back uncovered
+      const list = SKINS[f.type], skin = !turn ? list[0] : look.prefer?.[f.type] && r() < 0.65 ? look.prefer[f.type] : list[Math.floor(r() * list.length)];
+      MAKERS[skin](b, box, body.height, back, room, r);
+      if (back && !DRAWS_BACK.includes(skin)) b.prism('wood', back.points, 0, back.height, 0.7); // never leave a real back uncovered
     }
-    for (const c of tableChairs(house, f)) tuckedChair(b, c, f.height, r);
   }
 
   passage(b, house, d, r) {
@@ -437,26 +617,27 @@ export class Asylum {
     }
   }
 
-  dressWalls(b, room, theme, free, items, r) {
+  dressWalls(b, room, look, theme, free, items, r) {
     const busy = (p) => items.some((f) => pointInPoly(p, f.points) || distToOutline(p, f.points) < 0.25);
-    const marks = ['look', 'help', 'tally', 'hand', 'hole', 'splatter', 'paper', 'log', 'scratch', 'sees', 'mould'];
-    let fixtures = 0;
+    const marks = look.scrawls || ['look', 'help', 'tally', 'hand', 'hole', 'splatter', 'paper', 'log', 'scratch', 'sees', 'mould'];
+    let fixtures = 0; const plate = [...free].sort((x, y) => y.len - x.len)[0];
+    if (plate?.len > 1) { const k = add(plate.p, plate.u, 0.42), n = plate.n; b.sign(SIGNS[theme][Math.floor(r() * 2)], [k[0], 1.95, k[1]], [n[1], 0, -n[0]], 0.42, [n[0], 0, n[1]]); }
     for (const { p, q, len, u, n } of free) {
       const A = Math.atan2(u[1], u[0]), N = [n[0], 0, n[1]];
       // `right` as seen by someone facing the wall, so writing is never mirrored
       const right = [n[1], 0, -n[0]];
-      const c = lerp2(p, q, 0.5), fixture = len >= 1.6 && fixtures < 3 && !busy(add(c, n, 0.1));
+      const c = lerp2(p, q, 0.5), fixture = look.fixture && len >= 1.6 && fixtures < 3 && !busy(add(c, n, 0.1));
       for (let x = 0.7 + r() * 0.5; x < len - 0.6; x += 1.1 + r() * 1.3) {
-        if (fixture && theme !== 'ward' && Math.abs(x - len / 2) < 0.75) continue; // keep clear of the wall box
+        if (fixture && look.fixture !== 'radiator' && Math.abs(x - len / 2) < 0.75) continue; // keep clear of the wall box
         const c = add(p, u, x), k = marks[Math.floor(r() * marks.length)], s = k === 'paper' || k === 'log' ? 0.34 : k === 'hand' || k === 'scratch' ? 0.38 : 0.5 + r() * 0.4;
         b.mark(k, [c[0], 1.15 + r() * 0.65, c[1]], right, [0, 1, 0], s, s, N);
       }
       if (!fixture) continue;
       fixtures++;
-      if (theme === 'ward') { // cast-iron radiator
+      if (look.fixture === 'radiator') { // cast-iron radiator
         for (let i = 0; i < 9; i++) { const k = add(add(c, u, (i - 4) * 0.085), n, 0.055); b.soft('metal', [k[0], 0.4, k[1]], [0.07, 0.56, 0.08], A, 0.8, 0.028); }
         const s = add(add(c, u, -0.42), n, 0.05), e = add(add(c, u, 0.42), n, 0.05); b.tube('metal', [s[0], 0.18, s[1]], [e[0], 0.18, e[1]], 0.02, 0.5);
-      } else if (theme === 'operating') { // instrument cupboard
+      } else if (look.fixture === 'cupboard') { // instrument cupboard
         const k = add(c, n, 0.06); b.box('metal', [k[0], 1.6, k[1]], [0.8, 0.6, 0.12], A, 0.8);
         for (const e of [-0.2, 0.2]) { const g = add(add(c, u, e), n, 0.124); b.box('metal', [g[0], 1.6, g[1]], [0.34, 0.5, 0.008], A, 0.12); }
       } else { // fuse box with conduit
@@ -508,16 +689,16 @@ export class Asylum {
     }
   }
 
-  update(seconds, dt, roomId, torch = 0) {
-    for (const { group, seen } of this.rooms.values()) group.visible = seen.has(roomId);
+  update(seconds, dt, roomId, torch, eye) {
+    if (this.rooms.has(roomId)) { this.watch(seconds, roomId, eye); this.shift(seconds); }
     // One real light, moved to the lamp of the room the player is in. It fades out before it moves.
     const want = roomId === this.lampRoom ? 1 : 0;
     this.level += (want - this.level) * Math.min(1, dt * 5);
-    if (!want && this.level < 0.05 && this.rooms.has(roomId)) { this.lampRoom = roomId; this.lamp.position.copy(this.rooms.get(roomId).lamp); }
+    if (!want && this.level < 0.05 && this.rooms.has(roomId)) { const e = this.rooms.get(roomId); this.lampRoom = roomId; this.lamp.position.copy(e.lamp); this.lamp.color.set(LOOKS[e.look].lamp); }
     if (seconds > this.nextFlick) { const bad = Math.random() < 0.18; this.flick = bad ? 0.1 + Math.random() * 0.4 : 0.85 + Math.random() * 0.15; this.nextFlick = seconds + (bad ? 0.04 + Math.random() * 0.09 : 0.1 + Math.random() * 1.6); }
     this.lamp.intensity = 6 * this.level * this.flick;
     this.ambient.intensity = 0.42 + 0.35 * torch + 0.25 * this.level * this.flick; // stands in for light bouncing off the walls
-    if (this.mats) this.mats.glow.color.setRGB(0.8, 0.88, 0.7).multiplyScalar(0.15 + 0.85 * this.level * this.flick);
+    this.surfaces.mats.glow.color.copy(this.lamp.color).multiplyScalar(0.15 + 0.85 * this.level * this.flick);
   }
 }
 

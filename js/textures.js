@@ -12,9 +12,24 @@ export const MARKS = { hand: 0, splatter: 1, tally: 2, help: 3, look: 4, paper: 
 
 const SURFACES = { // material name: [file, how shiny]
   'wall:ward': ['wall_ward', 0x262626], 'wall:corridor': ['wall_corridor', 0x262626], 'wall:operating': ['wall_operating', 0x303030],
+  'wall:brick': ['wall_brick', 0x202020], 'wall:padded': ['wall_padded', 0x0c0c0c], 'wall:office': ['wall_office', 0x1c1c1c],
   'floor:ward': ['floor_ward', 0x2c2c2c], 'floor:corridor': ['floor_corridor', 0x2c2c2c], 'floor:operating': ['floor_operating', 0x2c2c2c],
   ceiling: ['ceiling', 0x181818], metal: ['metal', 0x4a4a4a], wood: ['wood', 0x1c1c1c], cloth: ['cloth', 0x080808], leather: ['leather', 0x2a2a2a],
 };
+/** Enamel room signs: 4 x 4 cells, two for each look. */
+export const SIGNS = { ward: [0, 1], operating: [2, 3], corridor: [4, 5], morgue: [6, 7], boiler: [8, 9], cell: [10, 11], office: [12, 13], nursery: [14, 15] };
+const SIGN_TEXT = ['WARD 3', 'WARD 11', 'SURGERY 2', 'THEATRE 5', 'WEST WING', 'LEVEL -2', 'MORGUE', 'COLD ROOM', 'BOILER', 'NO ENTRY', 'ISOLATION', 'CELL 217', 'DIRECTOR', 'RECORDS', 'CHILDREN', 'WARD 9'];
+function signSheet() {
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), r = rng('signs'); cv.width = 1024; cv.height = 512;
+  SIGN_TEXT.forEach((t, i) => {
+    const x = (i % 4) * 256, y = Math.floor(i / 4) * 128; g.save(); g.beginPath(); g.rect(x, y, 256, 128); g.clip();
+    g.fillStyle = '#a7a38c'; g.fillRect(x, y, 256, 128); g.strokeStyle = '#26302c'; g.lineWidth = 6; g.strokeRect(x + 10, y + 10, 236, 108);
+    g.fillStyle = '#1f2623'; g.font = 'bold 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x + 128, y + 66, 210);
+    for (let k = 0; k < 26; k++) { const a = x + r() * 256, b = y + (r() < 0.6 ? (r() < 0.5 ? 0 : 128) : r() * 128), R = 6 + r() * 26, f = g.createRadialGradient(a, b, 0, a, b, R); f.addColorStop(0, `rgba(${60 + r() * 30},${28 + r() * 14},14,.85)`); f.addColorStop(1, 'rgba(60,30,14,0)'); g.fillStyle = f; g.fillRect(a - R, b - R, R * 2, R * 2); }
+    g.restore();
+  });
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 2; return t;
+}
 const url = (file) => new URL(`../assets/${file}?v=5`, import.meta.url).href;
 
 /** Decoded off the main thread and sent to the GPU one at a time, so loading never freezes the headset. */
@@ -62,6 +77,7 @@ export class Surfaces {
     this.mats = Object.fromEntries(Object.entries(SURFACES).map(([k, [, specular]]) => [k, lit({ specular, color: 0x808080 })]));
     this.mats.marks = lit({ specular: 0x202020, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.mats.marks.visible = false; // until its picture has arrived
+    this.mats.signs = lit({ specular: 0x303030, map: signSheet(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.mats.shade = new THREE.MeshBasicMaterial({ color: 0x000000, vertexColors: true, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.mats.glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
     this.ready = this.load(renderer);

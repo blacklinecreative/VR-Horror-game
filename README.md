@@ -9,7 +9,7 @@ You walk through it for real.
 ## Status
 
 - [x] Stage 1: mapping, saving, realignment, wireframe, desktop test house
-- [x] Stage 2: asylum rooms, flashlight, proximity passthrough, heartbeat, pause
+- [x] Stage 2: asylum rooms, flashlight, proximity passthrough, heartbeat, pause, rooms that change while out of sight
 - [ ] Stage 3: monster, sound, jump scares
 - [ ] Stage 4: vents, key, win and lose
 
@@ -31,6 +31,7 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/asylum.js` | Asylum rooms, props, lamp, flashlight, dust |
 | `js/textures.js`, `assets/` | Photo-scanned surfaces and the shader that uses them |
 | `tools/bake_textures.py` | Makes `assets/` from [Poly Haven](https://polyhaven.com) scans (CC0, free for any use) |
+| `js/sight.js` | Which rooms could be in view, so hidden ones can change |
 | `js/safety.js` | Distance to anything solid, and when to show the real room |
 | `js/audio.js` | Generated sounds |
 | `js/panel.js` | Hand menu and mini map |
