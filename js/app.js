@@ -4,6 +4,7 @@ import * as H from './house.js';
 import { applyRigid, area, compose, dist, distToOutline, fitRigid, identity, invert, pointInPoly } from './geom.js';
 import { Anchors, disagreement, ease, rigidOf } from './anchors.js';
 import { Asylum, Flashlight } from './asylum.js';
+import { Surfaces } from './textures.js';
 import { Sound } from './audio.js';
 import { clearance, revealFor, safetyShape } from './safety.js';
 import { HouseView, Veil, blackoutDome } from './view.js';
@@ -34,14 +35,16 @@ export class App {
     this.stalk = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.004, 0.05), this.ball.material);
     this.dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, depthTest: false }));
     this.dot.renderOrder = 1001;
-    this.asylum = new Asylum(); this.torch = new Flashlight(); this.veil = new Veil(); this.sound = new Sound();
+    this.surfaces = new Surfaces(renderer); this.surfaces.ready.then(() => { this.dirty = true; });
+    this.asylum = new Asylum(this.surfaces); this.torch = new Flashlight(this.surfaces); this.veil = new Veil(); this.sound = new Sound();
     this.reveal = 1; this.shape = null; this.near = { d: Infinity, outside: false };
     this.world = new THREE.Group(); this.world.add(this.asylum.root); // same frame as view.root
     scene.fog = new THREE.FogExp2(0x070a08, 0.12);
-    scene.add(this.view.root, this.world, this.torch.group, this.veil.mesh, this.panel.mesh, this.dome, this.ball, this.stalk, this.dot);
+    scene.add(this.view.root, this.world, this.torch.group, this.torch.dust, this.veil.mesh, this.panel.mesh, this.dome, this.ball, this.stalk, this.dot);
     this.screen = { name: 'home' }; this.draft = null; this.toast = null;
     this.showRoom = false; this.menuOpen = true; this.dirty = true;
     this.headRef = [0, 1.6, 0]; this.headDir = [0, -1]; this.fps = 0; this.frames = 0; this.fpsAt = 0; this.mapAt = null;
+    this.setDetail(settings.detail ?? 2); this.slow = 0;
     this.rebuild();
   }
 
@@ -195,6 +198,16 @@ export class App {
     this.asylum.build(this.house); this.shape = safetyShape(this.house);
     this.reveal = 1; this.showRoom = false; this.menuOpen = false; this.lost = false; this.go('play');
   }
+  /** 2 high, 1 medium, 0 low. */
+  setDetail(n) { this.detail = n; this.surfaces.setDetail(n); this.torch.setDetail(n); this.dirty = true; }
+
+  /** Smoothness comes first: if the headset cannot keep up for five seconds in a row, detail steps down and stays down. */
+  keepSmooth() {
+    const rate = this.renderer.xr.getSession?.()?.frameRate || 72;
+    if (this.desktop || this.picked || !this.detail || !this.world.visible || !this.surfaces.loaded) { this.slow = 0; return; }
+    this.slow = this.fps < rate * 0.88 ? this.slow + 1 : 0;
+    if (this.slow >= 5) { this.slow = 0; this.setDetail(this.detail - 1); this.settings.detail = this.detail; this.saveSettings(); }
+  }
   get playing() { return this.screen.name === 'play'; }
 
   /** The headset menu came up or the headset came off: pause instead of leaving the player blind. */
@@ -306,9 +319,10 @@ export class App {
     if (this.showRoom) return { title: 'Real room. Paused.', text: 'Everything virtual is hidden.', buttons: [b('Back to the map', () => this.toggleRoom(), 'main')] };
     switch (s.name) {
       case 'ready': return { title: 'Before you go in', text: 'Stand in the middle of a room, away from walls and furniture.\nYour real room fades in when you get within half a metre of anything, with a heartbeat.\nB or Y pauses and shows the real room.\nX opens this menu. The trigger switches the flashlight.', map,
-        buttons: [b('Enter the asylum', () => this.play(), 'main'), b('Back', home)] };
+        buttons: [this.surfaces.loaded ? b('Enter the asylum', () => this.play(), 'main') : b('Loading the asylum, one moment...', () => {}), b('Back', home)] };
       case 'play': return { title: this.lost ? 'You left the map' : 'The asylum', text: this.lost ? 'This spot is not mapped, so you are seeing your real room. Walk back into a mapped room to carry on.' : `Frames per second: ${this.fps}   Draw calls: ${this.calls ?? '-'}\nX hides this menu.`,
-        map: { ...map, focus: r0 }, buttons: [b('SHOW REAL ROOM', () => this.toggleRoom(), 'main'), b(`Flashlight: ${this.torch.on ? 'on' : 'off'}`, () => { this.torch.on = !this.torch.on; }), leave] };
+        big: true, map: { ...map, focus: r0 }, buttons: [b('SHOW REAL ROOM', () => this.toggleRoom(), 'main'), b(`Flashlight: ${this.torch.on ? 'on' : 'off'}`, () => { this.torch.on = !this.torch.on; }),
+          b(`Detail: ${['low', 'medium', 'high'][this.detail]}`, () => { this.picked = true; this.setDetail((this.detail + 2) % 3); this.settings.detail = this.detail; this.saveSettings(); }), leave] };
       case 'search': return { title: 'Finding your home', text: 'Look slowly around the room so the headset can recognise it.', buttons: [b('Touch two corners instead', () => this.startAlign())] };
       case 'align': {
         const r = this.room(), next = s.touches.length ? 'B' : 'A';
@@ -325,8 +339,8 @@ export class App {
         buttons.push(b('No, touch two corners', () => { const m = this.before; this.touched = this.before = null; if (m) Object.assign(this, m); this.startAlign(s.room); }));
         return { title: 'Do the lines fit?', text: 'Look around. The green lines should sit on your real walls and corners, within a few centimetres.', map, buttons };
       }
-      case 'saved': return { title: 'Room saved', text: `${this.linkText(s.links, n)}\nLook around: do the green lines sit on your walls?`, map,
-        buttons: [b('Mark a doorway', () => this.startDraft('door', s.room), 'main'), b('Room menu', () => this.go('room', { room: s.room })), b('Map the next room', () => this.nextRoom())] };
+      case 'saved': return { title: `${this.room().name} saved`, text: `${this.linkText(s.links, n)}\nLook around: do the green lines sit on your walls?`, map,
+        buttons: [b('Mark a doorway', () => this.startDraft('door', s.room), 'main'), b('Name this room', () => this.go('name', { room: s.room, back: 'saved', links: s.links }), 'main'), b('Room menu', () => this.go('room', { room: s.room })), b('Map the next room', () => this.nextRoom())] };
       case 'draft': {
         const d = this.draft, r = this.room(d.room || d.redo);
         return { title: { room: r ? `Redo: ${r.name}` : 'New room', door: 'Mark a doorway', furniture: 'Add furniture', hazard: 'Mark a hazard', back: 'Add a back' }[d.kind],
@@ -340,12 +354,17 @@ export class App {
           buttons: [
             b('Add doorway', () => this.startDraft('door', r.id), 'main'), b('Add furniture', () => this.startDraft('furniture', r.id), 'main'),
             b('Mark hazard', () => this.startDraft('hazard', r.id), 'main'), b('Items...', () => this.go('items', { room: r.id, page: 0 })),
-            b('Change name', () => { const l = H.ROOM_NAMES.filter((k) => k === r.name || !h.rooms.some((q) => q.name === k)); r.name = l[(l.indexOf(r.name) + 1) % l.length]; this.save(); }),
+            b('Change name', () => this.go('name', { room: r.id, back: 'room' })),
             b('Move A and B', () => { H.nextRef(r); this.save(); }),
             b('Ceiling lower', () => { r.height = Math.max(2, +(r.height - 0.1).toFixed(1)); this.save(); }), b('Ceiling higher', () => { r.height = Math.min(5, +(r.height + 0.1).toFixed(1)); this.save(); }),
             b(`Look: ${H.THEME_NAMES[H.themeOf(r)]}`, () => { r.theme = H.THEMES[(H.THEMES.indexOf(H.themeOf(r)) + 1) % H.THEMES.length]; this.save(); }),
             b('Redo corners', () => this.startDraft('room', null, r.id)), b('Delete room', () => this.go('delete', { room: r.id }), 'danger'),
             b('Back', home)] };
+      }
+      case 'name': {
+        const r = this.room(), done = () => this.go(s.back, { room: s.room, links: s.links });
+        return { title: 'Which room is this?', text: `Now: ${r.name}. You can pick the same kind more than once.`, map: null,
+          buttons: [...H.ROOM_NAMES.map((k) => { const name = H.freeName(h, k, r); return b(name, () => { r.name = name; done(); this.save(); }, 'main'); }), b('Back', done)] };
       }
       case 'items': {
         const all = H.itemsInRoom(h, s.room), page = all.slice(s.page * 6, s.page * 6 + 6);
@@ -428,7 +447,7 @@ export class App {
 
     const wall = performance.now();
     this.frames++;
-    if (wall - this.fpsAt > 1000) { this.fps = Math.round(this.frames * 1000 / (wall - this.fpsAt)); this.frames = 0; this.fpsAt = wall; this.calls = this.renderer.info.render.calls; if (this.screen.name === 'status' || (this.playing && this.menuOpen)) this.dirty = true; }
+    if (wall - this.fpsAt > 1000) { this.fps = Math.round(this.frames * 1000 / (wall - this.fpsAt)); this.frames = 0; this.fpsAt = wall; this.keepSmooth(); this.calls = this.renderer.info.render.calls; if (this.screen.name === 'status' || (this.playing && this.menuOpen)) this.dirty = true; }
     if (this.toast && wall > this.toast.until) { this.toast = null; this.dirty = true; }
     if (!this.desktop && wall > this.breakAt && !['break', 'confirm'].includes(this.screen.name) && !this.draft && this.aligned) { this.held = this.screen; this.go('break'); this.menuOpen = true; inp.pulse(0.6, 400); }
 
@@ -464,9 +483,9 @@ export class App {
     if (world) {
       this.world.position.copy(this.view.root.position); this.world.rotation.copy(this.view.root.rotation);
       this.dome.position.set(...this.headRef);
-      this.asylum.update(wall / 1000, dt, this.here()?.id ?? this.asylum.lampRoom);
-      inp.point.matrix.decompose(this.torch.group.position, this.torch.group.quaternion, this.torch.group.scale); this.torch.update(wall / 1000);
-    }
+      this.asylum.update(wall / 1000, dt, this.here()?.id ?? this.asylum.lampRoom, this.torch.on && inp.point.ok ? this.torch.level : 0);
+      inp.point.matrix.decompose(this.torch.group.position, this.torch.group.quaternion, this.torch.group.scale); this.torch.update(wall / 1000, this.headRef);
+    } else this.torch.dust.visible = false;
     const ballOn = touching && inp.point.ok && show;
     this.ball.visible = ballOn; this.stalk.visible = ballOn && !this.desktop;
     this.dot.visible = !!hit;

@@ -62,7 +62,7 @@ export class Panel {
     }
     const lines = model.text ? this.wrap(model.text, '31px system-ui, sans-serif', W - 2 * PAD) : [];
     g.fillStyle = '#e4ebe7'; lines.forEach((l, i) => g.fillText(l, PAD, y + 24 + i * 40)); y += lines.length * 40 + 16;
-    const n = model.buttons.length, one = n <= 3, cols = one ? 1 : 2, rows = Math.ceil(n / cols), bh = one ? 96 : 80, gap = 12;
+    const n = model.buttons.length, one = n <= 3 || model.big, cols = one ? 1 : 2, rows = Math.ceil(n / cols), bh = one ? 96 : 80, gap = 12;
     const top = H - PAD - rows * (bh + gap) + gap;
     this.hits = model.buttons.map((b, i) => {
       const w = (W - 2 * PAD - (cols - 1) * gap) / cols;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { area, boundingBox, centroid, closestOnSegment, dist, distToOutline, lerp2, pointInPoly } from './geom.js';
 import { doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph, themeOf, wallPieces } from './house.js';
-import { MARKS, makeMarks, makeTextures, rng } from './textures.js';
+import { MARKS, rng } from './textures.js';
 
 const WALL_TILE = 2.4; // metres of wall or floor covered by one texture
 const add = (p, u, k) => [p[0] + u[0] * k, p[1] + u[1] * k];
@@ -13,9 +13,10 @@ class Batch {
   quad(key, p, n, uv, col, alpha = null) {
     const s = this.sets[key] = this.sets[key] || { pos: [], nor: [], uv: [], col: [], rgba: !!alpha };
     const a = p[1].map((v, i) => v - p[0][i]), b = p[2].map((v, i) => v - p[0][i]);
-    const face = (a[1] * b[2] - a[2] * b[1]) * n[0] + (a[2] * b[0] - a[0] * b[2]) * n[1] + (a[0] * b[1] - a[1] * b[0]) * n[2];
+    const smooth = Array.isArray(n[0]), m = smooth ? n[0].map((v, i) => v + n[1][i] + n[2][i]) : n; // one normal, or one per corner
+    const face = (a[1] * b[2] - a[2] * b[1]) * m[0] + (a[2] * b[0] - a[0] * b[2]) * m[1] + (a[0] * b[1] - a[1] * b[0]) * m[2];
     for (const i of face >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
-      s.pos.push(...p[i]); s.nor.push(...n); s.uv.push(...uv[i]);
+      s.pos.push(...p[i]); s.nor.push(...(smooth ? n[i] : n)); s.uv.push(...uv[i]);
       const c = Array.isArray(col[0]) ? col[i] : col;
       s.col.push(...c); if (alpha) s.col.push(alpha[i]);
     }
@@ -31,14 +32,43 @@ class Batch {
     this.quad(key, [at(-X, Y, -Z), at(X, Y, -Z), at(X, Y, Z), at(-X, Y, Z)], [0, 1, 0], uv, hi);
     if (cy - Y > 0.02) this.quad(key, [at(-X, -Y, -Z), at(X, -Y, -Z), at(X, -Y, Z), at(-X, -Y, Z)], [0, -1, 0], uv, lo);
   }
-  tube(key, a, b, r, tint = 1, seg = 6) {
+  /** Box with rounded edges, for anything padded. */
+  soft(key, [cx, cy, cz], size, ang = 0, tint = 1, r = 0.03, scale = 1) {
+    const c = Math.cos(ang), s = Math.sin(ang), half = size.map((v) => v / 2); r = Math.min(r, ...half.map((v) => v * 0.98));
+    const cuts = half.map((h) => [-h, -h + r * 0.3, -h + r, h - r, h - r * 0.3, h]);
+    const point = (p) => {
+      const inner = p.map((v, i) => Math.max(-half[i] + r, Math.min(half[i] - r, v))), d = p.map((v, i) => v - inner[i]), l = Math.hypot(...d) || 1;
+      const n = d.map((v) => v / l), q = inner.map((v, i) => v + n[i] * r), t = tint * (0.62 + 0.38 * Math.min(1, Math.max(0, (cy + q[1]) / 0.9)));
+      return { p: [cx + q[0] * c - q[2] * s, cy + q[1], cz + q[0] * s + q[2] * c], n: [n[0] * c - n[2] * s, n[1], n[0] * s + n[2] * c], c: [t, t, t] };
+    };
+    for (const axis of [0, 1, 2]) for (const side of [-1, 1]) {
+      if (axis === 1 && side < 0) continue; // undersides are never seen
+      const [u, v] = [0, 1, 2].filter((k) => k !== axis);
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+        const at = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => { const k = []; k[axis] = side * half[axis]; k[u] = cuts[u][a]; k[v] = cuts[v][b]; return k; }), g = at.map(point);
+        this.quad(key, g.map((k) => k.p), g.map((k) => k.n), at.map((k) => [k[u] * scale, k[v] * scale]), g.map((k) => k.c));
+      }
+    }
+  }
+  tube(key, a, b, r, tint = 1, seg = 8, caps = false) {
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(); d.normalize();
-    const u = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize(), v = d.clone().cross(u);
+    const u = new THREE.Vector3(Math.abs(d.y) > 0.9 ? 1 : 0, Math.abs(d.y) > 0.9 ? 0 : 1, 0).cross(d).normalize(), v = d.clone().cross(u), t = [tint, tint, tint];
     for (let i = 0; i < seg; i++) {
       const o = [i, i + 1].map((k) => u.clone().multiplyScalar(Math.cos(k / seg * 6.2832)).addScaledVector(v, Math.sin(k / seg * 6.2832)));
-      const n = o[0].clone().add(o[1]).normalize(), P = (base, k) => base.clone().addScaledVector(o[k], r).toArray();
-      this.quad(key, [P(A, 0), P(A, 1), P(B, 1), P(B, 0)], n.toArray(), [[0, 0], [0.1, 0], [0.1, L], [0, L]], [tint, tint, tint]);
+      const n = o.map((k) => k.toArray()), P = (base, k) => base.clone().addScaledVector(o[k], r).toArray(), w = 6.2832 * r / seg;
+      this.quad(key, [P(A, 0), P(A, 1), P(B, 1), P(B, 0)], [n[0], n[1], n[1], n[0]], [[i * w, 0], [i * w + w, 0], [i * w + w, L], [i * w, L]], t);
+      if (caps) for (const [e, s] of [[A, -1], [B, 1]]) this.quad(key, [P(e, 0), P(e, 1), e.toArray(), e.toArray()], d.clone().multiplyScalar(s).toArray(), [[0, 0], [r, 0], [0, r], [0, r]], t);
     }
+  }
+  /** Sheet hanging down in folds from one long edge. `f` is the furniture frame, `s` which side it hangs on. */
+  drape(key, f, ang, x0, x1, z, y, drop, s, r, tint = 1) {
+    const n = Math.max(8, Math.round((x1 - x0) / 0.05)), a = r() * 6, b = 14 + r() * 8, c = Math.cos(ang), q = Math.sin(ang), rows = [0, 0.15, 0.55, 1];
+    const at = (i, k) => {
+      const x = x0 + (x1 - x0) * i / n, w = rows[k], wave = Math.sin(x * b + a) * 0.6 + Math.sin(x * b * 2.3 + a * 2) * 0.4, nx = -s * Math.cos(x * b + a) * 0.55 * w, l = Math.hypot(nx, 1);
+      const t = tint * (1 - 0.45 * w) * (0.82 + 0.18 * wave * w);
+      return { p: f(x, y - drop * w * (0.86 + 0.14 * Math.sin(x * 5 + a)), z + s * (0.004 + w * 0.012 + w * 0.011 * wave)), n: [(nx * c - s * q) / l, 0, (nx * q + s * c) / l], uv: [x, w * drop], c: [t, t, t] };
+    };
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { const g = [at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1)]; this.quad(key, g.map((e) => e.p), g.map((e) => e.n), g.map((e) => e.uv), g.map((e) => e.c)); }
   }
   flat(key, poly, y, up, tint, scale) {
     const s = this.sets[key] = this.sets[key] || { pos: [], nor: [], uv: [], col: [], rgba: false };
@@ -62,9 +92,9 @@ class Batch {
   /** Black that fades out: stands in for baked corner and contact shadows. */
   shade(p, n, alpha) { this.quad('shade', p, n, [[0, 0], [0, 0], [0, 0], [0, 0]], [0, 0, 0], alpha); }
   mark(name, center, right, up, w, h, n, tint = 1) {
-    const i = MARKS[name], u = (i % 4) / 4, v = 1 - (Math.floor(i / 4) + 1) / 2;
+    const i = MARKS[name], u = (i % 4) / 4, v = 1 - (Math.floor(i / 4) + 1) / 4;
     const at = (x, y) => center.map((c, k) => c + right[k] * x * w / 2 + up[k] * y * h / 2 + n[k] * 0.006);
-    this.quad('marks', [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], n, [[u, v], [u + 0.25, v], [u + 0.25, v + 0.5], [u, v + 0.5]], [tint, tint, tint]);
+    this.quad('marks', [at(-1, -1), at(1, -1), at(1, 1), at(-1, 1)], n, [[u, v], [u + 0.25, v], [u + 0.25, v + 0.25], [u, v + 0.25]], [tint, tint, tint]);
   }
 }
 
@@ -87,17 +117,19 @@ function gurney(b, box, h, back, room, r) {
   for (let i = 0; i < n; i++) {
     const c2 = frameOf(box.center, A)(0, 0, (i - (n - 1) / 2) * D), c = [c2[0], c2[2]], f = frameOf(c, A), Z = D / 2 - 0.03, X = L / 2 - 0.03;
     const m = Math.min(0.14, h * 0.4);
-    b.box('cloth', f(0, h - m / 2, 0), [L, m, D - 0.02], A, 0.95);
-    b.box('cloth', f(head * (L / 2 - 0.24), h + 0.03, 0), [0.36, 0.08, D * 0.66], A, 1.15);
+    b.soft('leather', f(0, h - m / 2, 0), [L, m, D - 0.02], A, 1, 0.035);
+    b.soft('cloth', f(-head * L * 0.12, h - m / 2 + 0.008, 0), [L * 0.7, m, D - 0.008], A, 1, 0.035); // sheet pulled over most of it
+    b.soft('cloth', f(head * (L / 2 - 0.24), h + 0.03, 0), [0.36, 0.1, D * 0.66], A, 1.15, 0.05, 1.7);
+    for (const s of [-1, 1]) if (h - m > 0.3) b.drape('cloth', f, A, -head * L * 0.12 - L * 0.34, -head * L * 0.12 + L * 0.34, s * (D / 2 - 0.006), h - 0.03, Math.min(h * 0.45, 0.16 + r() * 0.16), s, r, 0.95);
     b.box('metal', f(0, h - m - 0.03, 0), [L, 0.05, D - 0.02], A, 0.6);
-    for (const x of [-1, 1]) for (const z of [-1, 1]) { b.tube('metal', f(x * X, 0.06, z * Z), f(x * X, h - m, z * Z), 0.017, 0.8); b.box('metal', f(x * X, 0.05, z * Z), [0.09, 0.09, 0.03], A, 0.35); }
+    for (const x of [-1, 1]) for (const z of [-1, 1]) { b.tube('metal', f(x * X, 0.06, z * Z), f(x * X, h - m, z * Z), 0.017, 0.8); const w = f(x * X, 0.045, z * Z), k = 0.014; b.tube('leather', [w[0] + Math.sin(A) * k, w[1], w[2] - Math.cos(A) * k], [w[0] - Math.sin(A) * k, w[1], w[2] + Math.cos(A) * k], 0.045, 0.5, 12, true); }
     if (h > 0.45) b.box('metal', f(0, 0.2, 0), [L - 0.1, 0.02, D - 0.1], A, 0.5);
     for (const z of [-1, 1]) { b.tube('metal', f(-X * 0.55, h + 0.16, z * Z), f(X * 0.55, h + 0.16, z * Z), 0.011); for (const x of [-0.55, 0, 0.55]) b.tube('metal', f(x * X, h - m, z * Z), f(x * X, h + 0.16, z * Z), 0.009, 1, 4); }
-    for (const x of [-0.05, 0.27]) b.box('metal', f(-head * L * x, h - m / 2 + 0.004, 0), [0.055, m + 0.012, D + 0.004], A, 0.22);
-    b.mark(r() < 0.5 ? 'splatter' : 'hand', f(-head * L * 0.1, h + 0.004, 0), [Math.cos(A), 0, Math.sin(A)], [-Math.sin(A), 0, Math.cos(A)], 0.6, Math.min(0.6, D * 0.8), [0, 1, 0]);
+    for (const x of [-0.05, 0.27]) b.soft('leather', f(-head * L * x, h - m / 2 + 0.012, 0), [0.055, m + 0.012, D + 0.012], A, 0.75, 0.03, 3);
+    const stain = r() < 0.6 ? 'pool' : 'hand', w = stain === 'pool' ? Math.min(0.7, D * 0.85) : 0.36; b.mark(stain, f(-head * L * 0.1, h + 0.01, 0), [Math.cos(A), 0, Math.sin(A)], [-Math.sin(A), 0, Math.cos(A)], w, w, [0, 1, 0]);
     // Drip stand inside the footprint at the head end
     const pole = f(head * X, 0, Z), top = h + 0.95; b.tube('metal', [pole[0], h - m, pole[2]], [pole[0], top, pole[2]], 0.01, 0.9);
-    b.box('cloth', [pole[0], top - 0.16, pole[2]], [0.03, 0.2, 0.12], A, 0.8); b.box('metal', [pole[0], top, pole[2]], [0.02, 0.02, 0.2], A, 0.9);
+    b.soft('leather', [pole[0], top - 0.16, pole[2]], [0.035, 0.2, 0.12], A, 1.3, 0.016, 2); b.tube('leather', [pole[0], top - 0.26, pole[2]], f(head * X * 0.9, h, Z * 0.7), 0.004, 0.8, 5); b.box('metal', [pole[0], top, pole[2]], [0.02, 0.02, 0.2], A, 0.9);
   }
   if (back) headrail(b, back);
 }
@@ -127,7 +159,7 @@ function bench(b, box, h, back, room, r) {
   for (let i = 0; i < slats; i++) b.box('wood', f(0, h - 0.025, -D / 2 + w * (i + 0.5)), [L, 0.05, w - 0.018], A, 0.75 + r() * 0.4);
   const legs = Math.max(2, Math.round(L / 0.9) + 1);
   for (let i = 0; i < legs; i++) { const x = -L / 2 + 0.08 + (L - 0.16) * i / (legs - 1); b.box('metal', f(x, (h - 0.05) / 2, 0), [0.05, h - 0.05, D - 0.08], A, 0.45); }
-  const c = L * (0.3 + r() * 0.2); b.box('cloth', f((L - c) / 2 - 0.05, h + 0.025, 0), [c, 0.07, D * 0.86], A, 0.6);
+  const c = L * (0.3 + r() * 0.2); b.soft('leather', f((L - c) / 2 - 0.05, h + 0.02, 0), [c, 0.08, D * 0.9], A, 1.1, 0.035);
   b.mark('splatter', f(-L * 0.2, h + 0.002, 0), [Math.cos(A), 0, Math.sin(A)], [-Math.sin(A), 0, Math.cos(A)], D * 0.8, D * 0.8, [0, 1, 0], 0.6);
   if (back) slatBack(b, back, h, r);
 }
@@ -139,7 +171,7 @@ function slatBack(b, back, h, r) {
 
 function restraintChair(b, box, h, back, room, r) {
   const f = frameOf(box.center, box.angle), A = box.angle, L = box.length, D = box.depth;
-  b.box('wood', f(0, h - 0.035, 0), [L, 0.07, D], A, 0.9); b.box('cloth', f(0, h + 0.012, 0), [L * 0.8, 0.03, D * 0.8], A, 0.55);
+  b.box('wood', f(0, h - 0.035, 0), [L, 0.07, D], A, 0.9); b.soft('leather', f(0, h + 0.005, 0), [L * 0.86, 0.05, D * 0.86], A, 1.15, 0.022);
   for (const x of [-1, 1]) for (const z of [-1, 1]) b.box('wood', f(x * (L / 2 - 0.03), (h - 0.07) / 2, z * (D / 2 - 0.03)), [0.055, h - 0.07, 0.055], A, 0.7);
   if (!back) return;
   slatBack(b, back, h, r);
@@ -149,7 +181,7 @@ function restraintChair(b, box, h, back, room, r) {
   for (const x of [-1, 1]) {
     b.box('wood', g(x * (k.length / 2 - 0.03), top, into * (reach / 2)), [0.06, 0.035, reach], k.angle, 0.85);
     b.box('wood', g(x * (k.length / 2 - 0.03), (h + top) / 2, into * (reach - 0.04)), [0.04, top - h, 0.04], k.angle, 0.7);
-    b.box('metal', g(x * (k.length / 2 - 0.03), top + 0.003, into * reach * 0.7), [0.075, 0.05, 0.05], k.angle, 0.2);
+    b.soft('leather', g(x * (k.length / 2 - 0.03), top + 0.003, into * reach * 0.7), [0.085, 0.056, 0.05], k.angle, 0.8, 0.015, 3);
   }
 }
 
@@ -180,27 +212,21 @@ function doorLeaf(b, at, u, n, w, h, r) {
     for (const y of [0.18, h * 0.5, h - 0.12]) b.box('metal', p(0, y, z * 0.03), [w - 0.04, 0.09, 0.02], A, 0.4);
     b.box('metal', p(0, h * 0.75, z * 0.027), [Math.min(0.34, w * 0.5), 0.26, 0.012], A, 0.05);
     for (const x of [-0.09, 0, 0.09]) b.box('metal', p(x, h * 0.75, z * 0.038), [0.016, 0.27, 0.014], A, 0.9);
-    b.box('metal', p(w * 0.38, h * 0.46, z * 0.055), [0.03, 0.2, 0.04], A, 0.95);
+    b.tube('metal', p(w * 0.38, h * 0.4, z * 0.075), p(w * 0.38, h * 0.52, z * 0.075), 0.012, 1.1, 8, true); for (const y of [0.4, 0.52]) b.box('metal', p(w * 0.38, h * y, z * 0.05), [0.03, 0.03, 0.05], A, 0.8);
+    b.tube('metal', p(w * 0.38, h * 0.36, z * 0.02), p(w * 0.38, h * 0.36, z * 0.036), 0.026, 0.9, 12, true); b.tube('leather', p(w * 0.38, h * 0.36, z * 0.03), p(w * 0.38, h * 0.36, z * 0.038), 0.008, 0.1, 6, true);
+    for (const y of [0.18, h * 0.5, h - 0.12]) for (let i = 0; i < 5; i++) { const x = (i / 4 - 0.5) * (w - 0.12); b.tube('metal', p(x, y, z * 0.03), p(x, y, z * 0.045), 0.009, 1, 6, true); }
     const nn = [n[0] * z, 0, n[1] * z];
-    if (r() < 0.6) b.mark(r() < 0.5 ? 'hand' : 'tally', p(-w * 0.1, h * 0.58, z * 0.045), [u[0] * z, 0, u[1] * z], [0, 1, 0], 0.3, 0.3, nn);
+    if (r() < 0.6) b.mark(['hand', 'scratch', 'tally'][Math.floor(r() * 3)], p(-w * 0.1, h * 0.58, z * 0.045), [u[0] * z, 0, u[1] * z], [0, 1, 0], 0.3, 0.3, nn);
   }
 }
 
 export class Asylum {
-  constructor() {
+  constructor(surfaces) {
+    this.surfaces = surfaces;
     this.root = new THREE.Group(); this.rooms = new Map(); this.key = null;
-    this.lamp = new THREE.PointLight(0xcfe0b8, 0, 7, 1.6); this.root.add(this.lamp);
-    this.root.add(new THREE.HemisphereLight(0x9fb3a6, 0x3b3428, 0.4)); // faint, so nothing is ever pure black
+    this.lamp = new THREE.PointLight(0xdde3cb, 0, 7, 1.6); this.root.add(this.lamp);
+    this.ambient = new THREE.HemisphereLight(0x9fb0b8, 0x6a6054, 0.3); this.root.add(this.ambient); // faint, so nothing is ever pure black
     this.lampRoom = null; this.level = 0; this.flick = 1; this.nextFlick = 0;
-  }
-
-  materials() {
-    if (this.mats) return this.mats;
-    this.mats = Object.fromEntries(Object.entries(makeTextures()).map(([k, map]) => [k, new THREE.MeshLambertMaterial({ map, vertexColors: true })]));
-    this.mats.marks = new THREE.MeshLambertMaterial({ map: makeMarks(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    this.mats.shade = new THREE.MeshBasicMaterial({ color: 0x000000, vertexColors: true, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    this.mats.glow = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false });
-    return this.mats;
   }
 
   /** Rebuilds only when something visible changed, so saving an anchor does not cause a hitch. */
@@ -210,14 +236,15 @@ export class Asylum {
     this.key = key;
     for (const { group } of this.rooms.values()) { group.traverse((o) => o.geometry?.dispose()); this.root.remove(group); }
     this.rooms.clear(); this.house = house;
-    const graph = roomGraph(house), mats = this.materials();
+    const graph = roomGraph(house), mats = this.surfaces.mats;
     for (const room of house.rooms) {
       const b = new Batch(), lamp = this.buildRoom(b, house, room, rng(room.id)), group = new THREE.Group();
       for (const [k, s] of Object.entries(b.sets)) {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(s.nor, 3));
         g.setAttribute('uv', new THREE.Float32BufferAttribute(s.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(s.col, s.rgba ? 4 : 3));
-        const m = new THREE.Mesh(g, mats[k]); m.renderOrder = k === 'shade' ? 1 : k === 'marks' ? 2 : 0; group.add(m);
+        const m = new THREE.Mesh(g, mats[k]); m.renderOrder = k === 'shade' ? 1 : k === 'marks' ? 2 : 0;
+        m.castShadow = !['shade', 'marks', 'glow'].includes(k); m.receiveShadow = !['shade', 'glow'].includes(k); group.add(m);
       }
       // Draw this room when the player is in it, next door, or one further (seen through two doorways).
       const seen = new Set([room.id]); for (let i = 0; i < 2; i++) for (const id of [...seen]) for (const e of graph[id]) seen.add(e.to);
@@ -227,7 +254,7 @@ export class Asylum {
 
   buildRoom(b, house, room, r) {
     const theme = themeOf(room), H = room.height, C = room.corners, mid = roomCenter(room), items = house.furniture.filter((f) => f.room === room.id);
-    b.flat(`floor:${theme}`, C, 0, true, 0.9, 1 / WALL_TILE); b.flat('ceiling', C, H, false, 0.8, 1 / WALL_TILE);
+    b.flat(`floor:${theme}`, C, 0, true, 1, theme === 'corridor' ? 1 / WALL_TILE : 1 / 1.6); b.flat('ceiling', C, H, false, 0.8, 1 / WALL_TILE);
     const free = []; let run = 0;
     for (const w of wallPieces(house, room)) {
       const L = dist(w.a, w.b), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L]; let n = [-u[1], u[0]];
@@ -261,7 +288,7 @@ export class Asylum {
       run += L;
     }
     for (const d of house.doorways) if (d.rooms[0] === room.id && d.rooms[1]) this.passage(b, house, d, r);
-    this.dressWalls(b, room, theme, free, items, r);
+    this.dressWalls(b, room, theme, free, items, r); this.rot(b, room, free, r);
     for (const f of items) {
       const [body, back] = furnitureParts(f), box = boundingBox(body.points);
       contactShadow(b, box);
@@ -305,7 +332,7 @@ export class Asylum {
 
   dressWalls(b, room, theme, free, items, r) {
     const busy = (p) => items.some((f) => pointInPoly(p, f.points) || distToOutline(p, f.points) < 0.25);
-    const marks = ['look', 'help', 'tally', 'hand', 'hole', 'splatter', 'paper'];
+    const marks = ['look', 'help', 'tally', 'hand', 'hole', 'splatter', 'paper', 'log', 'scratch', 'sees', 'mould'];
     let fixtures = 0;
     for (const { p, q, len, u, n } of free) {
       const A = Math.atan2(u[1], u[0]), N = [n[0], 0, n[1]];
@@ -314,19 +341,39 @@ export class Asylum {
       const c = lerp2(p, q, 0.5), fixture = len >= 1.6 && fixtures < 3 && !busy(add(c, n, 0.1));
       for (let x = 0.7 + r() * 0.5; x < len - 0.6; x += 1.1 + r() * 1.3) {
         if (fixture && theme !== 'ward' && Math.abs(x - len / 2) < 0.75) continue; // keep clear of the wall box
-        const c = add(p, u, x), k = marks[Math.floor(r() * marks.length)], s = k === 'paper' ? 0.3 : 0.45 + r() * 0.35;
+        const c = add(p, u, x), k = marks[Math.floor(r() * marks.length)], s = k === 'paper' || k === 'log' ? 0.34 : k === 'hand' || k === 'scratch' ? 0.38 : 0.5 + r() * 0.4;
         b.mark(k, [c[0], 1.15 + r() * 0.65, c[1]], right, [0, 1, 0], s, s, N);
       }
       if (!fixture) continue;
       fixtures++;
       if (theme === 'ward') { // cast-iron radiator
-        for (let i = 0; i < 9; i++) { const k = add(add(c, u, (i - 4) * 0.085), n, 0.055); b.box('metal', [k[0], 0.4, k[1]], [0.055, 0.56, 0.08], A, 0.6); }
+        for (let i = 0; i < 9; i++) { const k = add(add(c, u, (i - 4) * 0.085), n, 0.055); b.soft('metal', [k[0], 0.4, k[1]], [0.07, 0.56, 0.08], A, 0.8, 0.028); }
         const s = add(add(c, u, -0.42), n, 0.05), e = add(add(c, u, 0.42), n, 0.05); b.tube('metal', [s[0], 0.18, s[1]], [e[0], 0.18, e[1]], 0.02, 0.5);
       } else if (theme === 'operating') { // instrument cupboard
         const k = add(c, n, 0.06); b.box('metal', [k[0], 1.6, k[1]], [0.8, 0.6, 0.12], A, 0.8);
         for (const e of [-0.2, 0.2]) { const g = add(add(c, u, e), n, 0.124); b.box('metal', [g[0], 1.6, g[1]], [0.34, 0.5, 0.008], A, 0.12); }
       } else { // fuse box with conduit
         const k = add(c, n, 0.05); b.box('metal', [k[0], 1.55, k[1]], [0.36, 0.5, 0.1], A, 0.7); b.tube('metal', [k[0], 1.8, k[1]], [k[0], room.height - 0.14, k[1]], 0.014, 0.6);
+      }
+    }
+  }
+
+  /** Damp, cobwebs, loose cable and crumbled plaster. Only on surfaces, above head height, or tight against a wall. */
+  rot(b, room, free, r) {
+    const H = room.height;
+    for (const { p, q, len, u, n } of free) {
+      const N = [n[0], 0, n[1]], right = [n[1], 0, -n[0]], left = [-n[1], 0, n[0]], uRight = u[0] * right[0] + u[1] * right[2] > 0;
+      if (len > 0.7) for (const [c, k, dir] of [[p, 1, uRight ? right : left], [q, -1, uRight ? left : right]]) {
+        if (r() < 0.55) { const s = Math.min(0.75, len * 0.45) * (0.6 + r() * 0.4), m = add(c, u, k * s / 2); b.mark('web', [m[0] + n[0] * 0.012, H - s / 2, m[1] + n[1] * 0.012], dir, [0, 1, 0], s, s, N); }
+      }
+      for (let x = 0.5 + r(); x < len - 0.5; x += 1.6 + r() * 2) { const s = 0.7 + r() * 0.5, m = add(p, u, x), low = r() < 0.4; b.mark(low ? 'mould' : 'drips', [m[0], low ? s * 0.45 : H - s / 2, m[1]], right, [0, 1, 0], s, s, N); }
+      for (let i = Math.round(len * 5); i > 0; i--) {
+        const s = 0.008 + r() ** 3 * 0.035, k = add(add(p, u, 0.06 + r() * (len - 0.12)), n, 0.03 + r() ** 2 * 0.09), t = 0.5 + r() * 0.6;
+        b.box('ceiling', [k[0], s * 0.3, k[1]], [s * (1 + r()), s * 0.6, s], r() * 3, t, 4);
+      }
+      if (len > 1.5 && H > 2.3 && r() < 0.5) { // cut cable hanging from the ceiling
+        let k = add(add(p, u, 0.3 + r() * (len - 0.6)), n, 0.1 + r() * 0.15), y = H; const drop = Math.min(H - 2.1, 0.5);
+        for (let i = 0; i < 5; i++) { const e = [k[0] + (r() - 0.5) * 0.05, k[1] + (r() - 0.5) * 0.05]; b.tube('leather', [k[0], y, k[1]], [e[0], y - drop / 5, e[1]], 0.005, 0.25, 5); k = e; y -= drop / 5; }
       }
     }
   }
@@ -346,38 +393,68 @@ export class Asylum {
   /** Loose patient files. Flat on the floor: nothing here ever looks like something to step over. */
   papers(b, house, room, r) {
     const xs = room.corners.map((p) => p[0]), zs = room.corners.map((p) => p[1]), solid = [...house.furniture, ...house.hazards];
-    for (let i = 0, made = 0; i < 40 && made < 6; i++) {
+    for (let i = 0, made = 0; i < 40 && made < 7; i++) {
       const p = [Math.min(...xs) + r() * (Math.max(...xs) - Math.min(...xs)), Math.min(...zs) + r() * (Math.max(...zs) - Math.min(...zs))];
       if (!pointInPoly(p, room.corners) || distToOutline(p, room.corners) < 0.25 || solid.some((f) => pointInPoly(p, f.points) || distToOutline(p, f.points) < 0.2)) continue;
-      const a = r() * 6.28, k = made++ < 4 ? 'paper' : 'splatter', s = k === 'paper' ? 0.32 : 0.7;
+      const a = r() * 6.28, k = ['paper', 'drag', 'log', 'pool', 'paper', 'splatter', 'log'][made++], s = k === 'paper' || k === 'log' ? 0.34 : k === 'drag' ? 1.1 : 0.7;
       b.mark(k, [p[0], 0.004, p[1]], [Math.cos(a), 0, Math.sin(a)], [Math.sin(a), 0, -Math.cos(a)], s, s, [0, 1, 0], 0.85);
     }
   }
 
-  update(seconds, dt, roomId) {
+  update(seconds, dt, roomId, torch = 0) {
     for (const { group, seen } of this.rooms.values()) group.visible = seen.has(roomId);
     // One real light, moved to the lamp of the room the player is in. It fades out before it moves.
     const want = roomId === this.lampRoom ? 1 : 0;
     this.level += (want - this.level) * Math.min(1, dt * 5);
     if (!want && this.level < 0.05 && this.rooms.has(roomId)) { this.lampRoom = roomId; this.lamp.position.copy(this.rooms.get(roomId).lamp); }
     if (seconds > this.nextFlick) { const bad = Math.random() < 0.18; this.flick = bad ? 0.1 + Math.random() * 0.4 : 0.85 + Math.random() * 0.15; this.nextFlick = seconds + (bad ? 0.04 + Math.random() * 0.09 : 0.1 + Math.random() * 1.6); }
-    this.lamp.intensity = 5 * this.level * this.flick;
+    this.lamp.intensity = 6 * this.level * this.flick;
+    this.ambient.intensity = 0.42 + 0.35 * torch + 0.25 * this.level * this.flick; // stands in for light bouncing off the walls
     if (this.mats) this.mats.glow.color.setRGB(0.8, 0.88, 0.7).multiplyScalar(0.15 + 0.85 * this.level * this.flick);
   }
 }
 
-/** Torch in the pointing hand. */
+/** Torch in the pointing hand, with real shadows when detail is high, and dust drifting through its beam. */
 export class Flashlight {
-  constructor() {
+  constructor(surfaces) {
+    this.surfaces = surfaces;
     this.group = new THREE.Group(); this.on = true; this.level = 1; this.next = 0;
-    this.light = new THREE.SpotLight(0xfff0d0, 0, 11, 0.44, 0.65, 1.5); this.light.position.set(0, 0, -0.06); this.light.target.position.set(0, 0, -2);
-    const metal = new THREE.MeshLambertMaterial({ color: 0x3a3d3c }), body = new THREE.CylinderGeometry(0.016, 0.016, 0.13, 10), cone = new THREE.CylinderGeometry(0.017, 0.027, 0.045, 12);
+    const l = this.light = new THREE.SpotLight(0xfff0d8, 0, 11, 0.5, 0.6, 1.5); l.position.set(0, 0, -0.06); l.target.position.set(0, 0, -2);
+    l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.camera.near = 0.12; l.shadow.bias = -0.0015; l.shadow.normalBias = 0.01; l.shadow.radius = 2.5;
+    const metal = new THREE.MeshLambertMaterial({ color: 0x3a3d3c }), body = new THREE.CylinderGeometry(0.016, 0.016, 0.13, 14), cone = new THREE.CylinderGeometry(0.017, 0.027, 0.045, 18);
     body.rotateX(Math.PI / 2); body.translate(0, 0, 0.05); cone.rotateX(Math.PI / 2); cone.translate(0, 0, -0.035);
-    this.lens = new THREE.Mesh(new THREE.CircleGeometry(0.024, 12).rotateY(Math.PI).translate(0, 0, -0.058), new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false }));
-    this.group.add(this.light, this.light.target, new THREE.Mesh(body, metal), new THREE.Mesh(cone, metal), this.lens);
+    this.lens = new THREE.Mesh(new THREE.CircleGeometry(0.024, 16).rotateY(Math.PI).translate(0, 0, -0.058), new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false }));
+    this.group.add(l, l.target, new THREE.Mesh(body, metal), new THREE.Mesh(cone, metal), this.lens);
+    this.dust = dust();
   }
-  update(seconds) {
+  /** 2 = shadows and dust, 1 = no shadows, 0 = plain. */
+  setDetail(n) { this.detail = n; this.light.castShadow = n > 1; this.dusty = n > 0; }
+  update(seconds, head) {
     if (seconds > this.next) { const dip = Math.random() < 0.12; this.level = dip ? 0.2 + Math.random() * 0.5 : 0.93 + Math.random() * 0.07; this.next = seconds + (dip ? 0.03 + Math.random() * 0.08 : 0.15 + Math.random() * 3); }
-    this.light.intensity = this.on ? 26 * this.level : 0; this.lens.visible = this.on;
+    const cookie = this.light.castShadow ? this.surfaces.beam : null; // three only uses the beam picture together with shadows
+    if (this.light.map !== cookie) this.light.map = cookie;
+    this.light.intensity = this.on ? (cookie ? 54 : 30) * this.level : 0; this.lens.visible = this.on;
+    const d = this.dust, u = d.material.uniforms; d.visible = this.on && this.dusty && this.group.visible;
+    if (d.visible) { u.time.value = seconds % 10000; u.head.value.set(...head); u.from.value.copy(this.group.position); u.dir.value.set(0, 0, -1).applyQuaternion(this.group.quaternion); u.level.value = this.level; }
   }
+}
+
+function dust(n = 260) {
+  const r = rng('dust'), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, () => r() * 3), 3));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 }, head: { value: new THREE.Vector3() }, from: { value: new THREE.Vector3() }, dir: { value: new THREE.Vector3(0, 0, -1) }, level: { value: 1 } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float time, level; uniform vec3 head, from, dir; varying float glow;
+      void main() {
+        vec3 p = position + vec3( sin( time * 0.11 + position.y * 5.0 ), -time * 0.018, cos( time * 0.09 + position.x * 4.0 ) ) * vec3( 0.12, 1.0, 0.12 );
+        p = head + mod( p - head, 3.0 ) - 1.5; // the same small cloud follows the player around
+        vec3 d = p - from; float l = length( d );
+        glow = level * smoothstep( 0.87, 0.97, dot( d / l, dir ) ) * smoothstep( 0.1, 0.4, l ) / ( 0.6 + l * l );
+        vec4 mv = viewMatrix * vec4( p, 1.0 ); gl_Position = projectionMatrix * mv;
+        gl_PointSize = glow < 0.01 ? 0.0 : clamp( projectionMatrix[1][1] * 2.6 / -mv.z, 1.5, 7.0 );
+      }`,
+    fragmentShader: `varying float glow; void main() { float a = smoothstep( 0.5, 0.0, length( gl_PointCoord - 0.5 ) ); gl_FragColor = vec4( vec3( 1.0, 0.93, 0.8 ) * a * min( glow, 1.0 ) * 0.42, 0.0 ); }`,
+  }));
+  m.frustumCulled = false; m.renderOrder = 5; m.visible = false;
+  return m;
 }

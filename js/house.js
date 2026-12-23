@@ -9,7 +9,7 @@ export const FURNITURE = ['bed', 'couch', 'chair', 'table', 'other'];
 export const HAZARDS = ['stairs', 'pets', 'glass', 'keep out'];
 export const THEMES = ['ward', 'operating', 'corridor'];
 export const THEME_NAMES = { ward: 'Ward', operating: 'Operating room', corridor: 'Corridor' };
-export const ROOM_NAMES = ['Living room', 'Bedroom', 'Kitchen', 'Hallway', 'Dining room', 'Office', 'Bathroom', 'Bedroom 2', 'Garage'];
+export const ROOM_NAMES = ['Foyer', 'Living room', 'Den', 'Sitting room', 'Dining room', 'Kitchen', 'Bedroom', 'Bathroom', 'Hallway', 'Office', 'Garage'];
 export const DOOR_SNAP = 0.45;      // how far a doorway touch may be from the wall it belongs to
 export const WALL_THICKNESS = 0.6;  // most a wall between two rooms may measure when linking them
 export const DEFAULT_CEILING = 2.4;
@@ -35,15 +35,20 @@ export function roomAt(house, p) {
 /** The chosen theme, or a sensible one from the room's name and shape. */
 export function themeOf(room) {
   if (THEMES.includes(room.theme)) return room.theme;
-  if (/hall|corridor|stair|entry/i.test(room.name)) return 'corridor';
+  if (/hall|corridor|stair|entry|foyer/i.test(room.name)) return 'corridor';
   if (/kitchen|bath|laundry|garage/i.test(room.name)) return 'operating';
   const b = boundingBox(room.corners);
   return b.length > 2.6 * b.depth ? 'corridor' : 'ward';
 }
 
-export function suggestName(house) {
-  return ROOM_NAMES.find((n) => !house.rooms.some((r) => r.name === n)) || `Room ${house.rooms.length + 1}`;
+/** `base` itself, or "Bedroom 2", "Bedroom 3"... when other rooms already use it. */
+export function freeName(house, base, room = null) {
+  const taken = new Set(house.rooms.filter((r) => r !== room).map((r) => r.name));
+  let name = base; for (let i = 2; taken.has(name); i++) name = `${base} ${i}`;
+  return name;
 }
+/** Placeholder until the player picks a name from the list. */
+export const suggestName = (house) => freeName(house, 'New room');
 
 /** Walls ordered longest first; a longer baseline gives a more exact realignment angle. */
 export function wallsByLength(room) {

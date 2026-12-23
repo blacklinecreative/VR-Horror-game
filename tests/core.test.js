@@ -105,3 +105,12 @@ test('bounding box of a turned table', () => {
   const b = G.boundingBox([[0, 0], [2, 1], [1.5, 2], [-0.5, 1]].map((p) => p));
   near(b.length, Math.hypot(2, 1)); near(b.depth, Math.hypot(0.5, 1)); near(b.center[0], 0.75); near(b.center[1], 1);
 });
+
+test('rooms of the same kind get their own number, and a foyer looks like a corridor', () => {
+  for (const n of ['Foyer', 'Living room', 'Den', 'Sitting room', 'Dining room', 'Kitchen', 'Bedroom', 'Bathroom', 'Hallway']) assert.ok(H.ROOM_NAMES.includes(n), n);
+  const h = { rooms: [{ name: 'Bedroom' }, { name: 'Bedroom 2' }, { name: 'Den' }] };
+  assert.equal(H.freeName(h, 'Bedroom'), 'Bedroom 3');
+  assert.equal(H.freeName(h, 'Bedroom', h.rooms[0]), 'Bedroom');
+  assert.equal(H.freeName(h, 'Foyer'), 'Foyer');
+  assert.equal(H.themeOf({ name: 'Foyer', corners: [[0, 0], [3, 0], [3, 3], [0, 3]] }), 'corridor');
+});

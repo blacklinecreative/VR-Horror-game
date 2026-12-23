@@ -28,7 +28,9 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/app.js` | Flow and menu screens |
 | `js/anchors.js` | Persistent spatial anchors and drift correction |
 | `js/view.js` | Wireframe, passthrough veil and blackout dome |
-| `js/asylum.js`, `js/textures.js` | Asylum rooms, props, lights and painted textures |
+| `js/asylum.js` | Asylum rooms, props, lamp, flashlight, dust |
+| `js/textures.js`, `assets/` | Photo-scanned surfaces and the shader that uses them |
+| `tools/bake_textures.py` | Makes `assets/` from [Poly Haven](https://polyhaven.com) scans (CC0, free for any use) |
 | `js/safety.js` | Distance to anything solid, and when to show the real room |
 | `js/audio.js` | Generated sounds |
 | `js/panel.js` | Hand menu and mini map |

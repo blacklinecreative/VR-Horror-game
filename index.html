@@ -5,24 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Asylum Home</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
-  "./js/anchors.js": "./js/anchors.js?v=4",
-  "./js/app.js": "./js/app.js?v=4",
-  "./js/asylum.js": "./js/asylum.js?v=4",
-  "./js/audio.js": "./js/audio.js?v=4",
-  "./js/geom.js": "./js/geom.js?v=4",
-  "./js/house.js": "./js/house.js?v=4",
-  "./js/input-desktop.js": "./js/input-desktop.js?v=4",
-  "./js/input-xr.js": "./js/input-xr.js?v=4",
-  "./js/panel.js": "./js/panel.js?v=4",
-  "./js/safety.js": "./js/safety.js?v=4",
-  "./js/sample-house.js": "./js/sample-house.js?v=4",
-  "./js/storage.js": "./js/storage.js?v=4",
-  "./js/textures.js": "./js/textures.js?v=4",
-  "./js/view.js": "./js/view.js?v=4"
+  "./js/anchors.js": "./js/anchors.js?v=5",
+  "./js/app.js": "./js/app.js?v=5",
+  "./js/asylum.js": "./js/asylum.js?v=5",
+  "./js/audio.js": "./js/audio.js?v=5",
+  "./js/geom.js": "./js/geom.js?v=5",
+  "./js/house.js": "./js/house.js?v=5",
+  "./js/input-desktop.js": "./js/input-desktop.js?v=5",
+  "./js/input-xr.js": "./js/input-xr.js?v=5",
+  "./js/panel.js": "./js/panel.js?v=5",
+  "./js/safety.js": "./js/safety.js?v=5",
+  "./js/sample-house.js": "./js/sample-house.js?v=5",
+  "./js/storage.js": "./js/storage.js?v=5",
+  "./js/textures.js": "./js/textures.js?v=5",
+  "./js/view.js": "./js/view.js?v=5"
 } }
 </script>
 </head>
@@ -41,7 +41,7 @@
   </section>
   <section class="option">
     <label><input type="checkbox" id="wide"> <span><b>Whole-house mode (experimental).</b> Asks the headset to hide its boundary so you can walk from room to room.
-      If it works, the headset will <b>not</b> warn you about walls. Mark stairs, glass and steps as hazards first.</span></label>
+      If it works, the headset will <b>not</b> warn you about walls. Mark stairs, glass and steps as hazards first. The game cannot see people or pets, and with the boundary hidden the headset may not outline them either, so only use this when nobody else is walking around.</span></label>
   </section>
   <button id="enter" disabled>Enter</button>
   <p id="status" role="status"></p>
@@ -79,6 +79,6 @@
     <button id="sample" class="small">Load sample house</button> <button id="blank" class="small">Start empty map</button>
   </div>
 </div>
-<script type="module" src="js/main.js?v=4"></script>
+<script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>
