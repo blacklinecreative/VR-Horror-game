@@ -9,7 +9,7 @@ export function slerp(a, b, k) { const c = clamp(dot(a, b), -1, 1), t = Math.aco
 /** from and to: distances from the grip along the weapon. kind: edge cuts, point stabs, blunt only bruises.
  *  swing: how quickly the head of the weapon follows the hand, one-handed and two-handed. heft: weight that lands in a blow. */
 export const WEAPONS = {
-  shard: { name: 'Shardblade', line: 'As long as you are tall, and light as air. It cuts anything but Shardplate.', length: 1.46, tail: 0.33, heft: 1.7, swing: [52, 66], hands: 2, gap: 0.2, parts: [{ from: 0.18, to: 1.38, kind: 'edge', deep: 1.35 }, { from: 1.38, to: 1.46, kind: 'point', deep: 1.35 }], parry: [0.04, 1.15], reach: 1.05 },
+  shard: { name: 'Titan blade', line: 'As long as you are tall, and light as air. Only enchanted plate can stop it.', length: 1.46, tail: 0.33, heft: 1.7, swing: [52, 66], hands: 2, gap: 0.2, parts: [{ from: 0.18, to: 1.38, kind: 'edge', deep: 1.35 }, { from: 1.38, to: 1.46, kind: 'point', deep: 1.35 }], parry: [0.04, 1.15], reach: 1.05 },
   sword: { name: 'Sword and shield', line: 'Quick, and the shield stops almost anything.', grip: [0, 0], length: 0.84, tail: 0.13, heft: 1.0, swing: [46, 50], hands: 1, shield: true, parts: [{ from: 0.12, to: 0.80, kind: 'edge' }, { from: 0.80, to: 0.84, kind: 'point' }], parry: [0.04, 0.6], reach: 0.70 },
   longsword: { name: 'Longsword', line: 'Two hands, long reach, cuts and stabs. Use the grip button on both hands.', length: 1.06, tail: 0.28, heft: 1.35, swing: [34, 52], hands: 2, gap: 0.19, parts: [{ from: 0.16, to: 1.01, kind: 'edge' }, { from: 1.01, to: 1.06, kind: 'point' }], parry: [0.04, 0.75], reach: 0.88 },
   spear: { name: 'Spear', line: 'Keeps him away. Stab with the point; the shaft can block.', length: 1.22, tail: 0.85, heft: 1.25, swing: [22, 42], hands: 2, gap: 0.55, lead: true, parts: [{ from: 1.0, to: 1.16, kind: 'edge', weak: 0.55 }, { from: 1.16, to: 1.22, kind: 'point' }, { from: 0.1, to: 0.98, kind: 'blunt' }], parry: [-0.6, 0.95], reach: 1.08 },
@@ -24,21 +24,21 @@ export const placeOf = (bone) => PLACES[bone] || PLACES[bone.replace(/_[lr]$/, '
 export const KIND = { SKIN: 0, CLOTH: 1, LEATHER: 2, MAIL: 3, PLATE: 4 };
 
 /** What one blow does. speed: metres per second of the weapon against the body, straight into it. slide: along it.
- *  align: 1 when the edge (or the point) leads, 0 when it lands flat. wound: how badly this spot already bleeds, 0 to 1. */
+ *  align: 1 when the edge (or the point) leads, 0 when it lands flat. wound: how badly this spot is already cracked, 0 to 1. */
 export function blow({ heft, part, speed, slide = 0, align = 1, kind, bone, wound = 0, seconds = 0 }) {
   const place = placeOf(bone), hard = heft * speed * speed * 0.5, blunt = hard * (part.kind === 'blunt' ? 1 : 0.55); let cut = 0, dent = 0, through = false;
   if (part.kind !== 'blunt') { const keen = align ** 2 * (part.deep || 1) * (part.weak || 1), power = part.kind === 'edge' ? hard * keen + Math.min(slide, 6) * 0.5 * align : heft * (speed * 3.5 + (speed > 12 ? speed * speed * 0.35 : 0)) * keen;
     const need = ([1.2, 2.6, 4, part.kind === 'point' ? 9 : 48, part.kind === 'point' ? 34 : 88][kind] ?? 3) * (bone === 'neck_01' && kind === KIND.MAIL ? 0.5 : 1); if (power > need) { cut = Math.min(1.4, (power - need) / 42); through = cut > 0.12; } }
   if (kind === KIND.PLATE) dent = clamp((blunt * (part.deep ? 1.5 : 1.2) - 1.2) / 26, 0, 1);
-  const bruise = clamp((blunt - 2.5) / 30, 0, 1) * [1, 0.85, 0.85, 0.65, 0.42][kind]; let damage = (cut * 34 + bruise * 15) * place.worth; if (cut > 0 && wound > 0) damage *= 1 + 0.9 * wound; // an open wound is the best place to hit again
+  const bruise = clamp((blunt - 2.5) / 30, 0, 1) * [1, 0.85, 0.85, 0.65, 0.42][kind]; let damage = (cut * 34 + bruise * 15) * place.worth; if (cut > 0 && wound > 0) damage *= 1 + 0.9 * wound; // a crack is the best place to hit again
   return { cut, dent, bruise, damage: Math.min(damage, 95), through, hard, stagger: clamp(blunt / 26 + cut * 0.5, 0, 1.5), sever: part.kind === 'edge' && !!place.limb && kind !== KIND.PLATE && cut * (place.limb === 'leg' ? 0.8 : 1) * (part.deep || 1) > (kind === KIND.MAIL ? 0.62 : 0.5) + place.thick * 2.2 - wound * 0.25, neck: part.kind === 'edge' && bone === 'neck_01' && kind !== KIND.PLATE && cut > 0.35, place: place.name };
 }
 /** Speed of a blade's edge meeting a body, sorted into "into it", "along it" and how well the edge leads. */
 export function meet(velocity, normal, blade, edge, kind) { const v = len(velocity), d = v ? unit(velocity) : [0, 0, 0], into = Math.max(0, -dot(velocity, normal)); if (kind === 'point') return { speed: Math.max(0, dot(velocity, blade)), slide: 0, align: clamp(dot(d, blade), 0, 1) }; const flat = Math.abs(dot(d, cross(blade, edge))); return { speed: into * 0.7 + v * 0.3, slide: Math.abs(dot(velocity, blade)), align: clamp(1.12 - flat * 1.1, 0, 1) }; }
 
-// ---------- Shardplate ----------
+// ---------- enchanted plate ----------
 
-/** Every piece of Shardplate takes about three good blows: scarred, cracked and leaking light, then it bursts and leaves that part bare. */
+/** Every piece of enchanted plate takes about three good blows: each one cracks it further, then it bursts and leaves that part bare. */
 export const SECTIONS = { helm: 'Helm', chest: 'Breastplate', skirt: 'Belt plate', shoulder_l: 'Left shoulder', shoulder_r: 'Right shoulder', arm_l: 'Left arm', arm_r: 'Right arm', thigh_l: 'Left thigh', thigh_r: 'Right thigh', shin_l: 'Left shin', shin_r: 'Right shin' };
 export function sectionOf(bone) { const s = bone.match(/_([lr])$/)?.[1], b = bone.replace(/_[lr]$/, ''); return { head: 'helm', neck_01: 'helm', spine_03: 'chest', spine_02: 'chest', spine_01: 'skirt', pelvis: 'skirt', clavicle: `shoulder_${s}`, upperarm: `shoulder_${s}`, lowerarm: `arm_${s}`, hand: `arm_${s}`, thigh: `thigh_${s}`, calf: `shin_${s}`, foot: `shin_${s}` }[b] || 'chest'; }
 export class Plate {
@@ -128,10 +128,10 @@ export function after(id, all) { const x = STRIKES[id]?.end.hand[0] || 0, y = ST
 
 // ---------- the opponent's mind ----------
 
-/** Who wears Shardplate, for each level. */
-export const SHARDBEARERS = [
+/** Who wears enchanted plate, for each level. */
+export const TITANS = [
   { name: 'The Young Lord', plate: 0.8, blade: 1, look: { cloth: [0.09, 0.10, 0.13], steel: [0.34, 0.40, 0.50], trim: [0.75, 0.78, 0.85], glow: [0.45, 0.75, 1] } }, { name: 'The Veteran', plate: 1, blade: 5, look: { cloth: [0.05, 0.10, 0.07], steel: [0.13, 0.27, 0.20], trim: [0.85, 0.62, 0.28], glow: [0.5, 1, 0.75] } },
-  { name: 'The Highprince', plate: 1.15, blade: 0, look: { cloth: [0.035, 0.05, 0.14], steel: [0.09, 0.14, 0.34], trim: [1, 0.74, 0.32], glow: [0.40, 0.70, 1] } }, { name: 'The Black Shardbearer', plate: 1.35, blade: 2, look: { cloth: [0.17, 0.012, 0.018], steel: [0.085, 0.080, 0.095], trim: [0.95, 0.30, 0.16], glow: [1, 0.28, 0.16] } },
+  { name: 'The Iron King', plate: 1.15, blade: 0, look: { cloth: [0.035, 0.05, 0.14], steel: [0.09, 0.14, 0.34], trim: [1, 0.74, 0.32], glow: [0.40, 0.70, 1] } }, { name: 'The Black Titan', plate: 1.35, blade: 2, look: { cloth: [0.17, 0.012, 0.018], steel: [0.085, 0.080, 0.095], trim: [0.95, 0.30, 0.16], glow: [1, 0.28, 0.16] } },
 ];
 export const LEVELS = [
   { id: 'soldier', name: 'Man-at-arms', line: 'All attack. He hardly ever blocks, and you can see every blow coming.', wear: 'soldier', health: 80, see: 0.42, block: 0.42, wind: 0.78, blow: 0.37, rest: 0.85, wait: [1.0, 2.0], combo: 0.30, feint: 0, tire: 2, ward: 0.10, shock: 0.70, cover: 0, hurt: 0.7, size: 0.93, look: { cloth: [0.075, 0.07, 0.065], steel: [0.7, 0.68, 0.66], trim: [0.6, 0.55, 0.5] } },

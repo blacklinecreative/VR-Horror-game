@@ -216,13 +216,6 @@
 "split": "train",
 "row": 300746
 },
-"195952": {
-"title": "swing blood splatter.",
-"user": "minian89",
-"license": "CC0-1.0",
-"split": "train",
-"row": 407756
-},
 "203226": {
 "title": "CrackingEggshell3.",
 "user": "janko74",
@@ -804,27 +797,6 @@
 "split": "train",
 "row": 391220
 },
-"395370": {
-"title": "Sword stab 1.",
-"user": "ihitokage",
-"license": "CC0-1.0",
-"split": "test",
-"row": 39562
-},
-"395372": {
-"title": "Sword stab 3.",
-"user": "ihitokage",
-"license": "CC0-1.0",
-"split": "train",
-"row": 133181
-},
-"395373": {
-"title": "Sword stab 2.",
-"user": "ihitokage",
-"license": "CC0-1.0",
-"split": "train",
-"row": 440081
-},
 "396561": {
 "title": "bangs and reverb 1.",
 "user": "dbspin",
@@ -853,26 +825,12 @@
 "split": "train",
 "row": 277518
 },
-"403532": {
-"title": "Porre Stabbing Knife Various.",
-"user": "LamaMakesMusic",
-"license": "CC0-1.0",
-"split": "train",
-"row": 99800
-},
 "404337": {
 "title": "Simple Zaps.",
 "user": "SomeSine",
 "license": "CC0-1.0",
 "split": "train",
 "row": 294315
-},
-"406582": {
-"title": "Blood Spatter Squelch Near Mono.",
-"user": "_stubb",
-"license": "CC0-1.0",
-"split": "train",
-"row": 12419
 },
 "407305": {
 "title": "door wood heavy antique castle dungeon lock unlock turn key open close latch echo +bg voices.",
@@ -887,13 +845,6 @@
 "license": "CC0-1.0",
 "split": "train",
 "row": 18831
-},
-"411671": {
-"title": "BloodSquish.",
-"user": "deoking",
-"license": "CC0-1.0",
-"split": "train",
-"row": 336026
 },
 "418164": {
 "title": "gentle chime tree.",
@@ -1238,13 +1189,6 @@
 "split": "train",
 "row": 429138
 },
-"477748": {
-"title": "Man Pain Divers.",
-"user": "RepDac3",
-"license": "CC0-1.0",
-"split": "train",
-"row": 215582
-},
 "480723": {
 "title": "R08-10-Large Crowd Murmur.",
 "user": "craigsmith",
@@ -1532,13 +1476,6 @@
 "split": "train",
 "row": 18922
 },
-"535354": {
-"title": "Blood Gore Slime Squish.",
-"user": "EminYILDIRIM",
-"license": "CC0-1.0",
-"split": "train",
-"row": 30070
-},
 "536066": {
 "title": "Bow Impact.",
 "user": "EminYILDIRIM",
@@ -1783,13 +1720,6 @@
 "license": "CC0-1.0",
 "split": "train",
 "row": 98730
-},
-"607909": {
-"title": "Gore Cabbage.",
-"user": "IENBA",
-"license": "CC0-1.0",
-"split": "train",
-"row": 279895
 },
 "609945": {
 "title": "Rock Splash 4.",

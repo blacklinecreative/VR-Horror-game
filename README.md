@@ -59,7 +59,7 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/duel-motion.js` | How an opponent's arms move: every movement has momentum and flows into the next |
 | `js/duel-touch.js` | Blades that bind and press, footprints and drag marks in the sand, and breath |
 | `js/duel-hands.js`, `js/duel-foe.js`, `js/duel-moves.js` | The player's body and the weight of a weapon, the opponent's body, and the sword forms, blows, plate and decisions |
-| `js/duel-body.js`, `js/duel-gear.js`, `js/duel-gore.js`, `js/duel-place.js`, `js/duel-view.js` | What the duel draws: armoured fighters, blades, blood and light, the arenas, and what you see when hurt |
+| `js/duel-body.js`, `js/duel-gear.js`, `js/duel-gore.js`, `js/duel-place.js`, `js/duel-view.js` | What the duel draws: armoured fighters, blades, stone chips and dust, the arenas, and what you see when hurt |
 | `js/heist-gear.js`, `js/heist-places.js`, `js/museum-look.js` | What the heist draws, where it may stand, and the eleven museum rooms |
 | `js/lit.js`, `js/light.js`, `js/models.js`, `js/art.js` | Realistic light baked while loading, scanned objects, paintings |
 | `js/people.js`, `js/dragon.js`, `js/palace-cast.js`, `js/magic.js` | Characters, the dragon, wand and spells |

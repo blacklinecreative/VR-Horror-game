@@ -1,7 +1,7 @@
 // The home screen: pick a world, then start it. It does not need three.js, so it appears before the game has loaded.
 import { MODES, modeOf } from './modes.js';
 
-const $ = (id) => document.getElementById(id), KEY = 'asylum.mode', PICTURES = 1;
+const $ = (id) => document.getElementById(id), KEY = 'asylum.mode', PICTURES = 2;
 const url = (m, small) => `assets/modes/${m.id}${small ? '_s' : ''}.webp?v=${PICTURES}`;
 let current = null, rooms = 0;
 

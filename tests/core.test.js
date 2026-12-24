@@ -314,10 +314,10 @@ test('the map has spare copies, and a broken or lost one comes back', async () =
     kept.clear(); kept.set('t', JSON.stringify(hurt)); assert.equal(new Store('t').load().rooms.length, h.rooms.length - 1, 'a damaged map keeps its good rooms'); assert.ok(kept.has('t.damaged'));
   } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: before }); }
 });
-test('Shardplate: a scar, cracks, and it bursts at about the third blow on the same piece', async () => {
-  const { Plate, SECTIONS, sectionOf, SHARDBEARERS, LEVELS } = await import('../js/duel-moves.js'), p = new Plate(1), seen = [];
+test('enchanted plate: a scar, cracks, and it bursts at about the third blow on the same piece', async () => {
+  const { Plate, SECTIONS, sectionOf, TITANS, LEVELS } = await import('../js/duel-moves.js'), p = new Plate(1), seen = [];
   while (p.has('spine_03')) seen.push(p.hit('spine_03', 70)); assert.ok(seen.length >= 2 && seen.length <= 5, String(seen.length)); assert.equal(seen.at(-1).state, 'shatter'); assert.ok(seen.every((r, i) => !i || r.left < seen[i - 1].left)); assert.ok(p.has('head') && p.has('hand_l'), 'only that piece is gone');
-  assert.ok(SECTIONS[sectionOf('calf_r')]); assert.equal(SHARDBEARERS.length, LEVELS.length); for (const [id] of Object.entries(SECTIONS)) assert.ok(p.full[id] > 0);
+  assert.ok(SECTIONS[sectionOf('calf_r')]); assert.equal(TITANS.length, LEVELS.length); for (const [id] of Object.entries(SECTIONS)) assert.ok(p.full[id] > 0);
 });
 test('better swordsmen see sooner, block more and rest less; nobody attacks out of turn', async () => {
   const { Brain, LEVELS } = await import('../js/duel-moves.js'); for (let i = 1; i < LEVELS.length; i++) { const a = LEVELS[i - 1], b = LEVELS[i]; assert.ok(b.see < a.see && b.block > a.block && b.rest < a.rest && b.wind < a.wind); }
@@ -351,8 +351,8 @@ test('a beginner only attacks; the better ones block, also right after their own
   for (const L of LEVELS) { const b = new Brain(L, 'shard', rnd); let n = 0; while (!b.blocked() && n < 20) n++; assert.ok(n >= 2 && n <= 6); assert.equal(b.state, 'stunned'); for (let t = 0; t < 0.6; t += dt) assert.equal(b.step(dt, { ...calm, threat: { id: 9 } }).act, 'stunned'); } // his guard is broken: now he is open
   const b = new Brain(LEVELS[2], 'shard', rnd); b.wait = 0; b.cover = 1; assert.ok(!b.step(dt, { ...calm, turn: true }).begin); assert.ok(b.step(dt, { ...calm, turn: true, open: true }).begin); // covers himself, until the other makes a mistake
 });
-test('Shardblade or steel: the setting is kept, and the blade cuts to its very end', async () => {
-  const src = fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'); assert.match(src, /cuts: 'soul'/); assert.match(src, /next\('cuts', \['soul', 'sever'\]\)/); assert.match(src, /s\.part\.kind === 'point' && Math\.abs\(v\.dot\(H\.dir\)\)/); assert.doesNotMatch(src, /\/\/[^\n]*this\.status\.card\.follow/);
+test('no blood in the duel, and the blade cuts to its very end', async () => {
+  const src = fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'); for (const f of fs.readdirSync(new URL('../js/', import.meta.url)).filter((n) => n.startsWith('duel-'))) assert.doesNotMatch(fs.readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8'), /uBlood|\.spray\(|\.wound\(|'flesh'|'scream'/, f); assert.match(src, /s\.part\.kind === 'point' && Math\.abs\(v\.dot\(H\.dir\)\)/); assert.doesNotMatch(src, /\/\/[^\n]*this\.status\.card\.follow/);
 });
 test('opponents never run', async () => { const src = fs.readFileSync(new URL('../js/duel-foe.js', import.meta.url), 'utf8'); assert.ok(+src.match(/WALK = ([\d.]+)/)[1] <= 1.1); });
 

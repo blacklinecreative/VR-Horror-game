@@ -31,7 +31,7 @@ export class Hero {
   /** C: the same things a Foe gets. */
   constructor(C) { this.C = C; this.swing = new Swing(); this.touch = new Contacts(); this.breath = new Breath(0.24); this.p = new V3(); this.v = new V3(); this.head = new V3(0, 1.6, 0); this.stand = 0; this.yaw = 0; this.arm = { l: true, r: true }; this.health = 100; this.wounds = {}; this.samples = []; this.arrows = []; this.feet = null; this.side = 'r'; this.fresh = true; this.speed = 0; this.cutId = 0; this.idle = 9; this.shake = 0; }
 
-  /** Puts armour on. shard: Shardplate that lights up in `glow`. */
+  /** Puts armour on. shard: the enchanted plate. */
   arrive(shard, glow = [0.4, 0.7, 1]) { this.leave(); const L = shard ? { ...MINE.shard, glow } : MINE.steel; this.look = L; this.plate = shard ? new Plate(1.15) : null; this.body = new Fighter(this.C.renderer, this.C.data, this.C.shared, { ...L, wear: WEAR[L.wear].filter((k) => !OPEN.includes(k)) }); this.body.clean(); this.body.material.uniforms.uNear.value = 0.27; this.C.root.add(this.body.group); this.health = 100; this.wounds = {}; this.arm = { l: true, r: true }; this.feet = null; this.dead = false; }
   leave() { if (!this.body) return; this.body.gone = true; this.C.root.remove(this.body.group); this.body.dispose(); this.body = null; }
   take(id, blade = 0) {
@@ -94,12 +94,12 @@ export class Hero {
     for (const [k, other] of [['l', 'r'], ['r', 'l']]) { const F = this.feet[k], w = spot(F.s), far = Math.hypot(w[0] - F.p[0], w[1] - F.p[1]) + Math.abs(turn(this.yaw - F.yaw)) * 0.15; if (F.t >= 1 && far > 0.14 && this.feet[other].t >= 0.6) { F.t = 0; F.from = [...F.p]; } if (F.t < 1) { F.t = Math.min(1, F.t + dt / 0.24); const q = F.t * F.t * (3 - 2 * F.t); F.p = [F.from[0] + (w[0] - F.from[0]) * q, F.from[1] + (w[1] - F.from[1]) * q]; F.yaw += turn(this.yaw - F.yaw) * Math.min(1, dt * 12); if (F.t === 1) this.C.on('step', this, F); } const y = F.t < 1 ? Math.sin(Math.PI * F.t) * 0.06 : 0; o.feet[k] = { p: body.in(new V3(F.p[0], y, F.p[1])), yaw: turn(F.yaw - this.yaw) + F.s * 0.16, pitch: 0 }; }
     const local = (v) => v.clone().applyAxisAngle(UP, -this.yaw), put = (H, d, e) => ({ p: body.in(H.p.clone()), d: local(d), e: local(e) }); o.hands.l = o.hands.r = null; const own = (H) => [new V3(0, 0, -1).applyQuaternion(H.q), new V3(0, -1, 0).applyQuaternion(H.q)];
     const { main, off } = this; if (main?.ok) { const [d, e] = own(main); o.hands[main.side] = this.dir && this.W && !this.W.bow ? put(main, this.dir, this.edge) : put(main, d, e); } if (off?.ok) { const [d, e] = own(off); if (this.both && this.W && !this.W.bow) { const l = off.p.clone().sub(this.p).dot(this.dir), at = this.p.clone().addScaledVector(this.dir, this.W.lead ? clamp(l, 0.10, 0.95) : clamp(l, -(this.W.tail - 0.02), -0.085)); o.hands[off.side] = put({ p: at }, this.dir, this.edge); } else o.hands[off.side] = put(off, d, e); }
-    for (const s of ['l', 'r']) if (!this.arm[s]) o.hands[s] = null; body.tick(dt); body.solve(); this.chest = body.bone('spine_03', this.chest || new V3()); this.hip = body.bone('pelvis', this.hip || new V3());
+    for (const s of ['l', 'r']) if (!this.arm[s]) o.hands[s] = null; body.solve(); this.chest = body.bone('spine_03', this.chest || new V3()); this.hip = body.bone('pelvis', this.hip || new V3());
   }
   dispose() { this.lay(); this.leave(); this.trail?.dispose(); }
 }
 
-/** The arc of light that a Shardblade leaves in the air: brightest just inside the point, fading out to both sides and with time. */
+/** The arc of light that a titan blade leaves in the air: brightest just inside the point, fading out to both sides and with time. */
 export class Trail {
   constructor(n = 16) {
     this.n = n; this.list = []; const g = new THREE.BufferGeometry(), idx = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 9), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n * 3), 1).setUsage(THREE.DynamicDrawUsage)); for (let i = 0; i < n - 1; i++) for (const k of [0, 1]) { const a = i * 3 + k; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); } g.setIndex(idx);
