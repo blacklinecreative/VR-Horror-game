@@ -54,6 +54,8 @@ export class Plate {
 
 /** Guards of the old fencing books. hand: where the main hand is, dir: where the weapon points, twist and lean: of the chest. */
 export const GUARDS = {
+  // hurt: the point drops and the hand sinks to the hip. one: what is left when only one arm is.
+  hurt: { hand: [-0.27, 0.98, 0.26], dir: [0.10, -0.42, 0.90], twist: -0.35, lean: 0.20 }, one: { hand: [-0.24, 1.17, 0.38], dir: [0.20, 0.66, 0.72], twist: -0.55, lean: 0.12 }, oneHigh: { hand: [-0.32, 1.56, 0.10], dir: [0.04, 0.80, -0.55], twist: -0.45, lean: 0.08 },
   plough: { hand: [-0.16, 1.10, 0.36], dir: [0.16, 0.62, 0.77], twist: -0.35, lean: 0.10 }, roof: { hand: [-0.27, 1.52, 0.14], dir: [0.05, 0.86, -0.42], twist: -0.55, lean: 0.06 }, ox: { hand: [-0.24, 1.66, 0.20], dir: [0.22, -0.10, 0.96], twist: -0.5, lean: 0.10 }, fool: { hand: [-0.10, 0.98, 0.34], dir: [0.14, -0.48, 0.86], twist: -0.2, lean: 0.14 }, tail: { hand: [-0.34, 1.02, -0.04], dir: [-0.25, -0.45, -0.82], twist: -0.85, lean: 0.12 }, long: { hand: [-0.10, 1.26, 0.52], dir: [0.10, 0.12, 0.98], twist: -0.15, lean: 0.08 },
   shield: { hand: [-0.34, 1.12, 0.20], dir: [0.16, 0.80, 0.52], twist: 0.35, lean: 0.12 }, high: { hand: [-0.32, 1.56, 0.02], dir: [-0.05, 0.72, -0.60], twist: 0.2, lean: 0.08 }, pike: { hand: [-0.28, 1.12, 0.05], dir: [0.20, 0.16, 0.96], twist: -0.75, lean: 0.12 }, pikeHigh: { hand: [-0.26, 1.46, 0.02], dir: [0.18, -0.02, 0.98], twist: -0.75, lean: 0.08 }, bow: { hand: [0.12, 1.42, 0.55], dir: [0.0, 0.99, 0.05], twist: -1.0, lean: 0.0 },
 };

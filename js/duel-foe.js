@@ -1,7 +1,7 @@
 // The opponent's body: where he stands, how he holds and swings his weapon, how he takes a hit and how he goes down.
 import * as THREE from 'three';
 import { Fighter, WEAR } from './duel-body.js';
-import { Brain, GUARDS, parry, Plate, slerp, Strike, target, vec, WEAPONS } from './duel-moves.js';
+import { Brain, GUARDS, parry, Plate, slerp, Strike, STRIKES, target, vec, WEAPONS } from './duel-moves.js';
 
 const V3 = THREE.Vector3, E = new THREE.Euler(0, 0, 0, 'YXZ'), { mix, unit, clamp, smooth, add, sub, len } = vec, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), arr = (v) => [v.x, v.y, v.z];
 export const WALK = 1.05; // metres a second: nobody runs in this game
@@ -33,14 +33,14 @@ export class Foe {
       if (want.act === 'stunned') { this.strike = null; this.struck = true; }
     } else {
       if (want.act === 'parry' && P.blade) { const A = this.local(P.blade.a), B = this.local(P.blade.b), v = P.blade.v, c = Math.cos(this.yaw), s = Math.sin(this.yaw), lv = [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c]; if (this.W.shield && this.arm.l) { this.off.to = parry(this.W, A, B, lv, true); to = GUARDS.shield; rate = 9; } else { to = { ...parry(this.W, A, B, lv), twist: clamp(-B[0] * 0.6, -0.5, 0.5), lean: 0.02 }; rate = 13 + 18 * this.L.block; } }
-      else if (want.act === 'stunned') { to = { hand: [-0.36, 1.12 + 0.05 * Math.sin(this.t * 7), 0.12], dir: unit([-0.7, 0.25, 0.3]), twist: -0.5, lean: -0.14 }; rate = 6; } else { const G = GUARDS[want.guard || this.brain.guard]; to = { ...G, hand: [G.hand[0] + 0.012 * Math.sin(this.t * 1.7), G.hand[1] + 0.016 * Math.sin(this.t * 2.3), G.hand[2]] }; rate = 6; }
+      else if (want.act === 'stunned') { const G = GUARDS.hurt; to = { ...G, hand: [G.hand[0], G.hand[1] + 0.02 * Math.sin(this.t * 5), G.hand[2]] }; rate = 6; } else { const name = want.guard || this.brain.guard, G = GUARDS[this.W.gap && !this.arm.l && !this.W.lead ? (name === 'roof' || name === 'ox' ? 'oneHigh' : 'one') : name]; to = { ...G, hand: [G.hand[0] + 0.012 * Math.sin(this.t * 1.7), G.hand[1] + 0.016 * Math.sin(this.t * 2.3), G.hand[2]] }; rate = 6; }
       const q = 1 - Math.exp(-dt * rate); m.hand = mix(m.hand, to.hand, q); m.dir = slerp(m.dir, unit(to.dir), q); m.edge = unit(mix(m.edge, to.edge || [0, -0.3, 1], q)); m.twist += (to.twist - m.twist) * q; m.lean += (to.lean - m.lean) * q;
     }
     this.pose(dt, P);
   }
   S(id) { return new Strike(id, this.W, this.m, [0, 1.4, 1], [1, 1, 1]).S; }
   targets(P) { return { head: this.local(P.head), chest: this.local(P.chest), hip: this.local(P.hip) }; }
-  begin(want, P) { const T = this.targets(P), S0 = this.S(want.begin); this.strike = new Strike(want.begin, this.W, { ...this.m }, target(S0.aim, T, S0.travel), want.times); this.strike.s = 0; this.strike.phase = 0; this.strike.feint = want.feint; this.C.on('wind', this); }
+  begin(want, P) { if (this.boards > 1 && Math.random() < 0.6 + 0.3 * this.L.block) { want.begin = STRIKES[want.begin].thrust || this.W.lead ? 'thrustLow' : 'leg'; want.feint = null; } const T = this.targets(P), S0 = this.S(want.begin); this.strike = new Strike(want.begin, this.W, { ...this.m }, target(S0.aim, T, S0.travel), want.times); this.strike.s = 0; this.strike.phase = 0; this.strike.feint = want.feint; this.C.on('wind', this); }
   /** His blow met steel: he is thrown back a little. */
   blocked(hard) { if (this.strike) { const v = this.strike.S.travel || [0, 0, -1]; this.m.hand = add(this.m.hand, v, -0.05); this.m.dir = unit(add(this.m.dir, v, -0.35)); this.strike = null; } this.struck = true; this.brain.stopped(hard); this.shake([-(this.m.hand[0]) * 0.4, -0.5 * hard]); }
   shake([x, z]) { this.joltV[0] += x * 3.2; this.joltV[1] += z * 3.2; }

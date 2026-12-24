@@ -1,6 +1,8 @@
 import os,sys,math
 import bpy, addon_utils, numpy as np
 from mathutils import Matrix, Vector, Quaternion
+from scipy.optimize import minimize
+from scipy.spatial.transform import Rotation
 addon_utils.enable('bl_ext.user_default.mpfb', default_set=True)
 from bl_ext.user_default.mpfb.services.humanservice import HumanService as H
 from bl_ext.user_default.mpfb.services.targetservice import TargetService as T
@@ -37,9 +39,22 @@ for s in 'lr':
     if '-' in ''.join(sys.argv[4:5]): sign=-sign
     for n,a in cur.items():
         for i,g in enumerate(a): turn(rig.pose.bones[f'{n}_0{i+1}_{s}'],axis,sign*g)
-    t1=rig.pose.bones['thumb_01_'+s]; turn(t1,along,(-1 if s=='l' else 1)*(30)*1.); turn(t1,axis,sign*18); turn(rig.pose.bones['thumb_02_'+s],axis,sign*28); turn(rig.pose.bones['thumb_03_'+s],axis,sign*38)
     P2=lambda n:W@rig.pose.bones[n+'_'+s].head; tips=[W@rig.pose.bones[f'{n}_03_{s}'].tail for n in cur]; mids=[P2(f'{n}_02') for n in cur]; roots=[P2(f'{n}_01') for n in cur]
     c=sum([ (a+b+d)/3 for a,b,d in zip(tips,mids,roots)],Vector())/4; info[s]=dict(grip=list(c),axis=list(across),along=list(along),palm=list(palm))
+    # the thumb closes over the fingers from the other side of the handle, as in a real fist
+    A=lambda v:np.array(v,float); J=[A(P('thumb_01')),A(P('thumb_02')),A(P('thumb_03')),A(W@rig.pose.bones['thumb_03_'+s].tail)]; g,ax,al,pa=A(c),A(across),A(along),A(palm); bones=[(A(P2(f'{n}_0{i}')),A(W@rig.pose.bones[f'{n}_0{i}_{s}'].tail)) for n in ('index','middle') for i in (1,2,3)]
+    if ((A(mids[0])+A(mids[1]))/2-A(roots[0]))@pa<0: pa=-pa
+    knuckle=(A(P2('index_02'))+A(P2('middle_02')))/2; goal=g+al*.010+ax*.034+pa*.046
+    def fk(x):
+        R1=Rotation.from_rotvec(x[:3]); R2=R1*Rotation.from_rotvec(x[3:6]); R3=R2*Rotation.from_rotvec(x[6:9]); b=J[0]+R1.apply(J[1]-J[0]); e=b+R2.apply(J[2]-J[1]); return [J[0],b,e,e+R3.apply(J[3]-J[2])],(R1,R2,R3)
+    def near(p,a,b): t=np.clip((p-a)@(b-a)/((b-a)@(b-a)),0,1); return np.linalg.norm(p-a-(b-a)*t)
+    def cost(x):
+        Q,_=fk(x); pts=[Q[1]*(1-t)+Q[2]*t for t in (.3,.6,1)]+[Q[2]*(1-t)+Q[3]*t for t in (.35,.7,1)]; e=((Q[3]-goal)**2).sum()*4e4; e+=sum(max(0,.021-near(p,a,b))**2 for p in pts for a,b in bones)*6e4
+        for p in pts: r=p-g; r=r-ax*(r@ax); e+=max(0,.029-np.linalg.norm(r))**2*6e4
+        return e+.25*(x[:3]@x[:3])+.12*(x[3:6]@x[3:6])+.12*(x[6:9]@x[6:9])+3*max(0,np.linalg.norm(x[3:6])-1.1)**2+3*max(0,np.linalg.norm(x[6:9])-1.2)**2
+    rs=np.random.default_rng(1); best=min((minimize(cost,rs.normal(0,.35,9),method='L-BFGS-B') for _ in range(24)),key=lambda r:r.fun); Q,R=fk(best.x); loc=lambda p:np.round(np.array([(p-g)@al,(p-g)@ax,(p-g)@pa])*1000); print('THUMB',s,round(best.fun,3),[loc(q).tolist() for q in Q],'goal',loc(goal),'fingers',[loc(a).tolist() for a,_ in bones],np.round(best.x,2))
+    M0=[(W@rig.pose.bones[f'thumb_0{i}_{s}'].matrix).copy() for i in (1,2,3)]
+    for i in range(3): r=Matrix(R[i].as_matrix().tolist()).to_4x4(); m=r@Matrix.Translation(-Vector(J[i]))@M0[i]; rig.pose.bones[f'thumb_0{i+1}_{s}'].matrix=W.inverted()@Matrix.Translation(Vector(Q[i]))@m; bpy.context.view_layer.update()
 bpy.context.view_layer.update(); print(info)
 print('POSE',[(n,[round(x,3) for x in (W@rig.pose.bones[n].head)]) for n in ('hand_l','index_01_l','index_02_l','index_03_l','thumb_03_l')])
 def dump(o):
