@@ -7,8 +7,9 @@ import { COLOURS } from './dragon.js';
 import { face, Shade, SPELLS } from './magic.js';
 import { texture } from './models.js';
 import { crown } from './people.js';
-import { FIGURES, NAMES, RIDDLES, RUNES } from './palace-data.js';
+import { FIGURES, NAMES, POTIONS, RIDDLES, RUNES } from './palace-data.js';
 import { Dusty, INGREDIENTS } from './palace-props.js';
+import { Chest, Desk, HEARTS, HeartStand, nameOf, Plinth, Scales } from './palace-craft.js';
 
 const V = (p) => new THREE.Vector3(...p), pick = (a) => a[Math.floor(Math.random() * a.length)], mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), d3 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), rand = (a, b) => a + Math.random() * (b - a);
 const shuffled = (a) => a.map((v) => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
@@ -26,16 +27,18 @@ class Step {
   dispose() { for (const g of this.mine) this.S.set.remove(g); for (const a of this.aims) this.S.remove(a); this.mine = []; }
 }
 
-/** Finding the wand: the very first thing. */
+/** Finding the wand: the very first thing. It lies on a velvet cushion. */
 class TakeWand extends Step {
-  constructor(G, s) { super(G, s); const p = this.S.front(0.9, -0.15); this.at = p; G.wandAt = { p, spin: 0 }; this.aim({ p: () => this.at, r: 0.16, title: 'A wand', line: 'hold the trigger', hold: 0.9, run: () => { G.wandAt = null; G.save.wand = true; G.keep(); this.S.sparks.emit(p, 60, { colour: [1, 0.8, 0.4], speed: 1, size: 0.05 }); this.S.play('wake', null, { gain: 0.5 }); this.done(); } }); }
+  constructor(G, s) { super(G, s); const { S } = this, f = S.front(0.95), pl = this.stand = new Plinth(G, [f[0], f[2]], { high: 0.94 }), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pl.yaw + 1.1, 0)), p = [pl.x, pl.up + 0.016, pl.z]; G.wandAt = { p, q }; this.it = G.hands.add({ g: new THREE.Group(), p, half: 0.016, r: 0.15, lay: false, kind: 'wand', grip: 'wand', title: 'A wand', line: 'Hold the trigger to take it', shine: 5, sound: 'sparkle', take: () => { this.got = true; } }); }
+  update() { const { G, S } = this; if (G.wandAt) { G.wandAt.p = this.it.p; } if (!this.got) return; const c = this.it.p; G.hands.remove(this.it); G.wandAt = null; G.save.wand = true; G.keep(); G.app.input.pulse(0.9, 260); S.sparks.emit(c, 90, { colour: [1, 0.8, 0.4], speed: 1, size: 0.05 }); S.play('wake', null, { gain: 0.5 }); G.linger(this.stand); this.stand = null; this.done(); }
+  dispose() { super.dispose(); if (this.it.state !== 'gone') this.G.hands.remove(this.it); this.G.wandAt = null; this.stand?.dispose(); }
 }
 
 const WHAT = {
   statue: { spell: 'light', hold: 2.2 },
   candle: { title: 'Candle', spell: 'light', hold: 0.9, model: 'wooden_candlestick', size: 0.3, y: [1.05, 1.85], sound: 'fire', after: (st, o) => { const q = o.g.position, top = o.g.userData.half?.[1] || 0.15; st.S.lamps.push(o.lamp = [q.x, q.y + top + 0.022, q.z, 0.05]); } },
-  burner: { title: 'Lamp', spell: 'fire', hold: 1.3, model: 'vintage_oil_lamp', size: 0.26, y: [1.05, 1.6], sound: 'fire', after: (st, o) => { const q = o.g.position; st.S.lamps.push(o.lamp = [q.x, q.y + 0.05, q.z, 0.07]); } },
-  book: { title: 'Runaway book', spell: 'lift', hold: 1.5, model: 'book_encyclopedia_set_01', size: 0.24, y: [1.1, 1.95], move: 0.55, sound: 'page', gone: true }, plant: { title: 'Withered plant', spell: 'mend', hold: 1.9, model: 'potted_plant_04', size: 0.34, y: [0.95, 1.5], sound: 'sparkle', tint: [0.42, 0.28, 0.14] }, clock: { title: 'Stopped clock', spell: 'mend', hold: 1.7, model: 'mantel_clock_01', size: 0.28, y: [1.1, 1.8], sound: 'tick' },
+  burner: { title: 'Lamp', spell: 'fire', hold: 1.3, model: 'vintage_oil_lamp', size: 0.26, rest: 'plinth', y: [1.05, 1.6], sound: 'fire', after: (st, o) => { const q = o.g.position; st.S.lamps.push(o.lamp = [q.x, q.y + 0.05, q.z, 0.07]); } },
+  book: { title: 'Runaway book', spell: 'lift', hold: 1.5, model: 'book_encyclopedia_set_01', size: 0.24, y: [1.1, 1.95], move: 0.55, sound: 'page', gone: true }, plant: { title: 'Withered plant', spell: 'mend', hold: 1.9, model: 'potted_plant_04', size: 0.36, rest: 'floor', y: [0.95, 1.5], sound: 'sparkle', tint: [0.42, 0.28, 0.14] }, clock: { title: 'Stopped clock', spell: 'mend', hold: 1.7, model: 'mantel_clock_01', size: 0.28, rest: 'plinth', y: [1.1, 1.8], sound: 'tick' },
   butterfly: { title: 'Butterfly', spell: 'light', hold: 1.1, make: (st) => st.G.props.butterfly(pick([[1, 0.55, 0.1], [0.25, 0.55, 1], [0.95, 0.85, 0.2], [0.85, 0.3, 0.75], [0.3, 0.85, 0.55]])), y: [1, 1.9], move: 0.32, r: 0.09, flap: true, sound: 'glass' }, star: { title: 'Fallen star', spell: 'lift', hold: 1.3, orb: [0.75, 0.88, 1], y: [0.9, 2.1], move: 0.75, r: 0.09, sound: 'glass', gone: true }, wisp: { title: 'Ember wisp', spell: 'frost', hold: 1.4, orb: [1, 0.3, 0.06], y: [1, 1.9], move: 0.4, r: 0.1, sound: 'frost', gone: true, sparks: [1, 0.35, 0.08] },
 };
 /** Point at things and hold: lighting, mending, catching, counting. */
@@ -43,8 +46,8 @@ class AimAt extends Step {
   constructor(G, s) {
     super(G, s); const w = this.w = WHAT[s.what], { S } = this; this.left = s.n; this.list = [];
     if (s.what === 'statue') { const a = G.actor('orsin'); a.stand(null, 1); this.aim({ p: () => a.chest(), r: 0.3, title: 'Grey as stone', line: 'hold the trigger', hold: w.hold, colour: SPELLS.light.colour, run: () => { a.warm(); S.play('sparkle', a.chest()); S.play('wake', a.chest(), { gain: 0.4 }); this.done(); } }); return; }
-    const at = S.spots(s.n, { gap: w.move ? 0.45 : 0.4, furniture: false, apart: 0.7 }); at.forEach((p, i) => {
-      const y = rand(...w.y), o = { p: [p[0], y, p[1]], to: null, seed: i * 1.7, wild: s.wild || 1 }; o.g = this.put(w.model ? S.things.make(w.model, w.size, { tint: w.tint, own: !!w.tint }) : w.make ? w.make(this) : new THREE.Group(), p, y); o.g.rotation.y = Math.random() * 6; if (w.orb) S.orbs.list.push(o.orb = [p[0], y, p[1], 0.05, ...w.orb]);
+    const down = w.rest ? G.rest(s.n, { plinth: w.rest === 'plinth', apart: 0.55, min: 0.8 }) : null, at = down ? down.map((k) => [k.p[0], k.p[2]]) : S.spots(s.n, { gap: w.move ? 0.45 : 0.4, furniture: false, apart: 0.7 }); this.stands = (down || []).map((k) => k.stand).filter(Boolean); at.forEach((p, i) => {
+      let y = rand(...w.y); const o = { p: [p[0], y, p[1]], to: null, seed: i * 1.7, wild: s.wild || 1 }; o.g = this.put(w.model ? S.things.make(w.model, w.size, { tint: w.tint, own: !!w.tint }) : w.make ? w.make(this) : new THREE.Group(), p, y); o.g.rotation.y = Math.random() * 6; if (down) { y = down[i].p[1] + (o.g.userData.half?.[1] || 0.14); o.p[1] = y; o.rest = true; o.g.rotation.y = Math.atan2(S.p[0] - p[0], S.p[1] - p[1]); S.shine(o.g.userData.materials || [], p, y); } if (w.orb) S.orbs.list.push(o.orb = [p[0], y, p[1], 0.05, ...w.orb]);
       o.aim = this.aim({ p: () => o.p, r: w.r || 0.14, title: w.title, line: `${SPELLS[w.spell].name}`, hold: w.hold / G.power, colour: SPELLS[w.spell].colour, spell: w.spell, run: () => this.got(o) }); this.list.push(o);
     });
   }
@@ -59,12 +62,12 @@ class AimAt extends Step {
       else if (w.move && !o.ok) { // wander from place to place, quicker while being caught
         if (!o.to || d3(o.p, o.to) < 0.12) { const [q] = S.spots(1, { room: this.room, from: [o.p[0], o.p[2]], min: 0.5, max: 2.6, furniture: false, seen: true }); o.to = [q[0], rand(...w.y), q[1]]; } const was = [...o.p], L = d3(o.p, o.to) || 1, v = w.move * o.wild * (o.aim.part > 0.02 ? 1.25 - o.aim.part * 0.9 : 0.8) * dt; o.p = o.p.map((k, i) => k + (o.to[i] - k) / L * Math.min(L, v)); const near = [o.p[0] - S.eye[0], o.p[2] - S.eye[2]], nd = Math.hypot(...near) || 1; if (nd < 0.95) { o.p[0] += near[0] / nd * dt * 1.2; o.p[2] += near[1] / nd * dt * 1.2; if (nd < 0.6) o.to = null; } o.p = S.inside(o.p, was, this.room); if (o.to) o.yaw = Math.atan2(o.to[0] - o.p[0], o.to[2] - o.p[2]); let a = (o.yaw - o.g.rotation.y) % 6.2832; if (a > 3.1416) a -= 6.2832; if (a < -3.1416) a += 6.2832; o.g.rotation.y += a * Math.min(1, dt * 3);
         if (w.sparks && Math.random() < dt * 14) S.sparks.emit(o.p, 1, { colour: w.sparks, speed: 0.12, size: 0.03, life: 0.7, fall: -0.4 }); }
-      const y = o.p[1] + Math.sin(t * 1.4 + o.seed) * 0.03; o.g.position.set(o.p[0], y, o.p[2]); if (o.lamp) { o.lamp[1] = y + (o.g.userData.half?.[1] || 0.1) * (w === WHAT.burner ? 0.35 : 1) + 0.022; } if (o.orb) { o.orb[0] = o.p[0]; o.orb[1] = y; o.orb[2] = o.p[2]; o.orb[3] = 0.05 * (1 - (o.fly || 0) * 0.6); } if (this.step.what === 'book') o.g.rotation.z = Math.sin(t * 9 + o.seed) * 0.16; if (w.flap) o.g.userData.wings.forEach((k) => { k.rotation.z = (o.ok ? 0.5 + 0.4 * Math.sin(t * 3) : 0.55 + 0.75 * Math.sin(t * 15 + o.seed)) * k.scale.x; });
+      const y = o.p[1] + (o.rest ? 0 : Math.sin(t * 1.4 + o.seed) * 0.03); o.g.position.set(o.p[0], y, o.p[2]); if (o.lamp) { o.lamp[1] = y + (o.g.userData.half?.[1] || 0.1) * (w === WHAT.burner ? 0.35 : 1) + 0.022; } if (o.orb) { o.orb[0] = o.p[0]; o.orb[1] = y; o.orb[2] = o.p[2]; o.orb[3] = 0.05 * (1 - (o.fly || 0) * 0.6); } if (this.step.what === 'book') o.g.rotation.z = Math.sin(t * 9 + o.seed) * 0.16; if (w.flap) o.g.userData.wings.forEach((k) => { k.rotation.z = (o.ok ? 0.5 + 0.4 * Math.sin(t * 3) : 0.55 + 0.75 * Math.sin(t * 15 + o.seed)) * k.scale.x; });
       if (o.ok && o.heal && Math.random() < dt * 3) S.sparks.emit(o.p, 1, { colour: [0.5, 1, 0.5], speed: 0.1, spread: 0.12, size: 0.025, fall: -0.1 });
     }
     if (this.end && t > this.end) this.done();
   }
-  dispose() { super.dispose(); for (const o of this.list || []) { if (o.orb) this.S.orbs.list = this.S.orbs.list.filter((k) => k !== o.orb); if (o.lamp) this.S.lamps = this.S.lamps.filter((k) => k !== o.lamp); } }
+  dispose() { super.dispose(); for (const k of this.stands || []) k.dispose(); for (const o of this.list || []) { if (o.orb) this.S.orbs.list = this.S.orbs.list.filter((k) => k !== o.orb); if (o.lamp) this.S.lamps = this.S.lamps.filter((k) => k !== o.lamp); } }
 }
 
 class Talk extends Step {
@@ -116,14 +119,15 @@ class Trace extends Step {
 /** Sweeping the wand for something hidden. It ticks like a Geiger counter that has been told a joke. */
 class Seek extends Step {
   constructor(G, s) { super(G, s); this.left = s.n; this.tick = 0; this.hide(); }
-  hide() { const { S } = this, pages = [...S.halls.places.pages, ...S.halls.places.keys].filter((p) => p.room === this.room && dist(p.p, S.p) > 0.9), k = pages.length ? pick(pages) : null, p = k ? [k.p[0] + (k.n?.[0] || 0) * 0.14, k.p[1] + (k.n?.[1] || 0) * 0.14] : S.spots(1, { room: this.room })[0]; this.at = [p[0], k ? Math.max(0.25, k.y) : 1.1, p[1]]; this.found = 0; this.g = null; this.warm = 0; }
-  make() { const { S, G } = this, w = this.step.what; const g = w === 'egg' ? G.props.egg() : w === 'letter' ? G.props.letter() : S.things.make('vintage_pocket_watch', 0.12); this.g = this.put(g, [this.at[0], this.at[2]], this.at[1]); if (G.props.all) S.shine(G.props.all, [this.at[0], this.at[2]], 1.2); S.sparks.emit(this.at, 40, { colour: [1, 0.85, 0.5], speed: 0.6 }); S.play('sparkle', this.at); this.aim({ p: () => this.at, r: 0.13, title: { egg: 'A warm egg', letter: 'A letter', watch: 'A pocket watch' }[w], line: 'Lift', hold: 1.1, colour: SPELLS.lift.colour, spell: 'lift', run: () => { this.gone = 0.01; S.play('harp', this.at, { rate: 1.5 }); G.app.input.pulse(0.7, 80); } }); }
-  update(dt, t) {
-    const { S, G } = this; if (this.gone) { this.gone += dt * 1.2; const h = S.ray ? S.ray.o : S.eye; this.g.position.set(...mix(this.at, h, Math.min(1, this.gone) ** 2)); this.g.scale.setScalar(Math.max(0.01, 1 - this.gone)); if (this.gone >= 1) { this.gone = 0; this.take(this.g); if (--this.left) this.hide(); else this.done(); } return; }
-    if (this.g) { this.g.position.y = this.at[1] + Math.sin(t * 2) * 0.02; this.g.rotation.y = t; return; }
-    if (!S.ray) return; const v = this.at.map((k, i) => k - S.ray.o[i]), L = Math.hypot(...v), a = Math.acos(Math.max(-1, Math.min(1, v.reduce((n, k, i) => n + k * S.ray.d[i], 0) / L))), heat = Math.max(0, 1 - a / 1.5) ** 1.6; this.warm = heat; this.tick -= dt; if (this.tick <= 0) { this.tick = 0.9 - 0.82 * heat; S.play('tick', null, { gain: 0.15 + 0.4 * heat, rate: 0.7 + heat * 0.9 }); G.app.input.pulse(0.08 + 0.5 * heat * heat, 18); }
-    this.found = a < 0.14 + 0.05 / Math.max(0.5, L) && S.open(S.p, mix([this.at[0], this.at[2]], S.p, 0.15)) ? this.found + dt : Math.max(0, this.found - dt); if (this.found > 0.55) this.make();
+  hide() { const { S, G } = this, far = G.rest(6, { min: 1 }).sort((a, b) => dist([b.p[0], b.p[2]], S.p) - dist([a.p[0], a.p[2]], S.p)), w = this.where = pick(far.slice(0, 3)); this.at = [w.p[0], w.p[1] + 0.05, w.p[2]]; this.found = 0; this.it = null; }
+  /** It was lying there all along, only nobody could see it. */
+  make() { const { S, G } = this, k = this.step.what; S.sparks.emit(this.at, 60, { colour: [1, 0.85, 0.5], speed: 0.6 }); S.play('sparkle', this.at); G.app.input.pulse(0.7, 120); this.it = G.lay(k, this.where, { line: 'Pick it up', shine: 6, room: this.room, take: () => { this.got = true; S.play('harp', this.at, { rate: 1.5 }); } }); }
+  update(dt) {
+    const { S, G } = this; if (this.it) { if (this.got) { this.got = false; if (--this.left) this.hide(); else this.done(); } else if (this.it.state === 'gone') this.hide(); return; }
+    if (!S.ray) return; const v = this.at.map((k, i) => k - S.ray.o[i]), L = Math.hypot(...v), a = Math.acos(Math.max(-1, Math.min(1, v.reduce((n, k, i) => n + k * S.ray.d[i], 0) / L))), heat = Math.max(0, 1 - a / 1.5) ** 1.6; this.tick -= dt; if (this.tick <= 0) { this.tick = 0.9 - 0.82 * heat; S.play('tick', null, { gain: 0.15 + 0.4 * heat, rate: 0.7 + heat * 0.9 }); G.app.input.pulse(0.08 + 0.5 * heat * heat, 18); }
+    this.found = a < 0.16 + 0.06 / Math.max(0.5, L) && S.open(S.p, mix([this.at[0], this.at[2]], S.p, 0.15)) ? this.found + dt : Math.max(0, this.found - dt); if (this.found > 0.55) this.make();
   }
+  dispose() { super.dispose(); if (this.it && this.it.state === 'rest' && !this.it.touched) this.G.hands.remove(this.it); }
 }
 /** The stone cat. It only moves when nobody looks. */
 class Cat extends Step {
@@ -161,26 +165,95 @@ class Melody extends Step {
   }
 }
 
+/** A dish at the alchemy stand, with its steps in order. */
 class Brew extends Step {
+  constructor(G, s) { super(G, s); this.table = 'alchemy'; const kinds = Object.keys(INGREDIENTS); this.recipe = s.recipe || Array.from({ length: s.random }, () => pick(kinds)); this.set(); }
+  set() { const { G, S, step: s } = this, st = this.st = G.table('alchemy'); st.dish({ recipe: this.recipe, name: s.name, done: () => { if (s.recipe) G.lay('cake', { p: st.to([-0.155, st.T, 0.16]) }, { line: 'Take the cake' }); this.end = S.t + 1.5; } }); }
+  update(dt, t) { if (this.st.gone) { if (this.G.stage.entry.look !== 'kitchen') return; this.set(); } if (this.end && t > this.end) this.done(); }
+  dispose() { super.dispose(); if (!this.over && !this.st.gone) this.st.order = null; }
+}
+/** Brewing one potion the story asks for. What is missing is put into the satchel first. */
+class Make extends Step {
+  constructor(G, s) { super(G, s); this.table = 'alchemy'; const { save } = G, k = s.what; if (!save.known.includes(k)) save.known.push(k); G.brewed = null; this.set(); }
+  set() { const st = this.st = this.G.table('alchemy'), known = Object.keys(POTIONS).filter((k) => this.G.save.known.includes(k)); this.fill(); st.page = known.indexOf(this.step.what); st.read(); }
+  /** Enough for one try, always. */
+  fill() { const { G, st } = this, { bag } = G.save; let gift = false; for (const k of POTIONS[this.step.what].of) { if ((bag[k] || 0) > 0 || st.mix.includes(k) || G.hands.items.some((i) => i.kind === k && i.touched)) continue; bag[k] = 1; gift = true; } if (gift) { G.keep(); st.stock(); } }
+  update(dt, t) { const { G } = this; if (this.st.gone) { if (G.stage.entry.look !== 'kitchen') return; this.set(); } if (G.brewed === this.step.what) { this.end = this.end || t + 1.6; if (t > this.end) this.done(); return; } if (t > (this.look || 0)) { this.look = t + 1.5; this.fill(); } }
+}
+/** Pouring a potion over something. */
+class Use extends Step {
   constructor(G, s) {
-    super(G, s); const { S } = this, kinds = Object.keys(INGREDIENTS); this.recipe = s.recipe || Array.from({ length: s.random }, () => pick(kinds)); this.i = 0; this.words = this.recipe.map((k) => INGREDIENTS[k][0]); const c = S.front(1.25, 0), p = [c[0], c[2]], y = this.y = S.solids.some((q) => q.length && S.gap(p) < 0.1) ? 1.25 : 0.82; this.pot = this.put(G.props.cauldron(), p, y); this.at = [p[0], y + 0.08, p[1]]; S.shine([...G.props.all, G.props.soup], p, 1); this.bottles = [];
-    const need = [...new Set([...this.recipe, ...shuffled(kinds)])].slice(0, 5); S.spots(need.length, { gap: 0.4, furniture: false, apart: 0.55, min: 0.8, max: 3, avoid: [p] }).forEach((q, i) => { const kind = need[i], h = rand(1.1, 1.65), home = [q[0], h, q[1]], b = { kind, home, p: [...home], g: this.put(G.props.bottle(kind), q, h) }; b.aim = this.aim({ p: () => b.p, r: 0.1, title: INGREDIENTS[kind][0], line: 'Lift', hold: 0.35, colour: INGREDIENTS[kind][1], spell: 'lift', keep: true, run: () => { if (!this.carry) { this.carry = b; b.aim.live = false; S.play('bubble', b.p, { gain: 0.4 }); } } }); this.bottles.push(b); });
-    this.look = this.aim({ p: this.at, r: 0.24, title: s.name, line: this.words.join(', '), tap: true, low: true, colour: [0.5, 1, 0.6] }); S.ask({ title: s.name, text: `${this.words.map((w, i) => `${i + 1}. ${w}`).join('\n')}\nIn that order, says the book. Then stir.`, options: ['Got it'], pick: () => {} });
+    super(G, s); const { S } = this; G.need(s.what); if (s.on === 'egg') { const n = this.nest = G.nestPlace(); this.at = [n.x, n.up + 0.16, n.z]; this.g = this.put(G.props.egg(), [n.x, n.z], n.up + 0.13); S.shine(G.props.all, [n.x, n.z], 1.1); } else { const c = S.front(1.3, -0.05); this.at = c; this.pic = new Framed(this, 'pitcher', c); this.pic.d.u.uDone.value = 1; }
+    this.slot = G.hands.place({ p: this.at, r: s.on === 'egg' ? 0.2 : 0.42, title: s.on === 'egg' ? 'The dragon egg' : 'The Queen in the picture', line: 'Let go to pour', takes: (it) => it.kind === s.what, put: (it) => { G.hands.remove(it); this.pour = S.t; this.slot.live = false; this.flask = this.put(G.props.flask(s.what, POTIONS[s.what].colour), [this.at[0], this.at[2]], this.at[1] + 0.24); S.play('splash', this.at); } });
   }
-  update(dt, t, { held }) {
-    const { S, G } = this, soup = G.props.soup.uniforms; this.pot.position.y = this.y + Math.sin(t * 1.1) * 0.01; if (Math.random() < dt * 5) S.sparks.emit([this.at[0] + rand(-0.1, 0.1), this.at[1], this.at[2] + rand(-0.1, 0.1)], 1, { colour: soup.uGlowCol.value.toArray().map((v) => v * 0.3), speed: 0.03, size: 0.05, life: 1.2, fall: -0.35 }); this.bub = (this.bub || 0) - dt; if (this.bub < 0) { this.bub = rand(1.4, 2.6); S.play('bubble', this.at, { gain: 0.3 }); }
-    for (const b of this.bottles) { if (b === this.carry) { if (S.ray) { const q = S.ray.o.map((v, i) => v + S.ray.d[i] * 0.85); b.p = mix(b.p, q, Math.min(1, dt * 10)); } } else if (b.drop) { b.drop += dt * 2.2; const k = Math.min(1, b.drop); b.p = mix(b.from, this.at, k); b.p[1] += Math.sin(Math.PI * k) * 0.22; if (k >= 1) this.into(b); } else b.p = mix(b.p, b.home, Math.min(1, dt * 3)); b.g.position.set(b.p[0], b.p[1] + Math.sin(t * 1.5 + b.home[0] * 9) * 0.02, b.p[2]); b.g.rotation.z = b.drop ? b.drop * 2.4 : 0.1 * Math.sin(t + b.home[2]); b.g.rotation.y = t * 0.4; }
-    if (this.carry && !held) { const b = this.carry; this.carry = null; b.aim.live = true; const r = S.ray, v = r && this.at.map((k, i) => k - r.o[i]), along = v && v.reduce((n, k, i) => n + k * r.d[i], 0), off = v && Math.hypot(...v.map((k, i) => k - r.d[i] * along)); if (d3(b.p, this.at) < 0.45 || (along > 0 && off < 0.32)) { b.drop = 0.01; b.from = [...b.p]; b.aim.live = false; } }
+  update(dt, t) {
+    const { S, G, step: s, at } = this, c = POTIONS[s.what].colour; if (!this.pour) { if (t > (this.look || 0)) { this.look = t + 6; G.need(s.what); if (this.asked && !G.hands.items.some((i) => i.kind === s.what)) G.tell('It is in the satchel at your hip. Reach in, or point at it.', 4); this.asked = true; } if (this.pic && Math.random() < dt * 8) S.sparks.emit([at[0] + rand(-0.3, 0.3), at[1] + rand(-0.3, 0.3), at[2]], 1, { colour: [1, 0.85, 0.6], speed: 0.05, size: 0.025 }); return; }
+    const k = t - this.pour; if (this.flask) { this.flask.position.set(at[0] + 0.07, at[1] + 0.24, at[2]); this.flask.rotation.z = Math.min(1, k * 2.2) * 2.1; if (k > 0.4) S.sparks.emit([at[0], at[1] + 0.2, at[2]], 3, { colour: c, speed: 0.08, v: [0, -0.7, 0], size: 0.035, life: 0.4, fall: 2 }); S.sound.keep('hum', 0.08, 1.5); if (k > 1.9) { this.take(this.flask); this.flask = null; S.sparks.emit(at, 150, { colour: c, speed: 1.1, size: 0.05, spread: 0.2 }); S.play('wake', at, { gain: 0.5 }); G.app.input.pulse(0.8, 200); } } if (k > 2.6) this.done();
   }
-  into(b) {
-    const { S, G } = this; b.drop = 0; b.p = [b.home[0], b.home[1] + 0.3, b.home[2]]; b.aim.live = true; const c = INGREDIENTS[b.kind][1]; S.play('splash', this.at); S.sparks.emit(this.at, 40, { colour: c, speed: 0.7, v: [0, 1.1, 0], fall: 2, size: 0.04 }); G.app.input.pulse(0.6, 70); const soup = G.props.soup.uniforms;
-    if (b.kind !== this.recipe[this.i]) { this.i = 0; S.play('wrong', this.at); S.sparks.emit(this.at, 60, { colour: [0.25, 0.25, 0.28], speed: 0.5, v: [0, 0.8, 0], size: 0.12, life: 1.6 }); soup.uGlowCol.value.set(0.4, 0.4, 0.4); G.tell(`Poof! Start again: ${this.words.join(', ')}.`, 5); return; }
-    this.i++; soup.uGlowCol.value.set(...c).multiplyScalar(2); if (this.i === this.recipe.length) { S.remove(this.look); this.bottles.forEach((k) => { S.remove(k.aim); }); G.tell('Now stir. Hold the trigger on the cauldron.', 5); this.aim({ p: this.at, r: 0.24, title: 'Stir', line: '', hold: 3.2, colour: [1, 0.85, 0.4], on: (dt) => { if (Math.random() < dt * 40) { const a = S.t * 6; S.sparks.emit([this.at[0] + Math.cos(a) * 0.12, this.at[1], this.at[2] + Math.sin(a) * 0.12], 1, { colour: [1, 0.85, 0.4], speed: 0.1, v: [0, 0.5, 0], size: 0.04 }); } }, run: () => { S.play('done', null, { gain: 0.7 }); S.sparks.emit(this.at, 110, { colour: [1, 0.8, 0.4], speed: 1.4, v: [0, 1.4, 0], fall: 1.6, size: 0.05 }); G.tell(`${this.step.name}. It smells of adventure.`, 4); this.done(); } }); } else G.tell(`Good. ${this.i} of ${this.recipe.length}`, 2);
+  dispose() { super.dispose(); this.G.hands.unplace(this.slot); this.pic?.dispose(); if (this.nest && !this.over) this.nest.dispose(); else if (this.nest) this.G.linger(this.nest); }
+}
+/** Picking what grows here until there is enough of it. */
+class Gather extends Step {
+  constructor(G, s) { super(G, s); this.from = s.new ? { ...G.save.bag } : {}; this.look = 0; }
+  got(k) { return Math.min(this.step.need[k], (this.G.save.bag[k] || 0) - (this.from[k] || 0)); }
+  update(dt, t) { const { G, S, step: s } = this, ks = Object.keys(s.need), left = ks.reduce((a, k) => a + s.need[k] - this.got(k), 0); if (left <= 0) return this.done(); if (this.was !== undefined && left < this.was) G.later = { at: t + 1.2, text: ks.filter((k) => this.got(k) < s.need[k]).map((k) => `${s.need[k] - this.got(k)} more ${nameOf(k)}`).join(', ') }; this.was = left; if (t < this.look) return; this.look = t + 2; for (const k of ks) { const here = G.hands.items.filter((i) => i.kind === k && i.room === S.room && i.state !== 'slot').length, want = s.need[k] - this.got(k) - here; if (want > 0) for (const w of G.rest(want, { min: 0.8 })) G.sprout(k, w); } }
+}
+/** Something that lies there and has to be picked up. */
+class Fetch extends Step {
+  constructor(G, s) { super(G, s); const { S } = this, st = s.where === 'desk' && G.left?.T && !G.left.lost && G.left.room === S.room ? G.left : null; this.it = G.lay(s.what, st ? { p: st.to([0, st.T, -0.16]) } : null, { shine: 5, line: 'Pick it up', take: () => { this.got = this.S.t; } }); this.room = S.room; }
+  update(dt, t) { if (this.got) { if (t > this.got + 0.5) this.done(); } else if (this.it.state === 'gone') { this.it = this.G.lay(this.step.what, null, { shine: 5, take: () => { this.got = this.S.t; } }); } }
+  dispose() { super.dispose(); if (this.it.stand) { this.it.stand.dispose(); this.it.stand = null; } if (!this.over && !this.it.touched) this.G.hands.remove(this.it); }
+}
+/** Handing something to somebody. */
+class Give extends Step {
+  constructor(G, s) { super(G, s); G.need(s.what); this.a = s.who === 'dragon' ? null : G.actor(s.who); this.a?.stand(null); G.gave = null; if (this.a) this.slot = G.hands.place({ p: () => this.palm(), r: 0.26, title: this.a.name || G.voice(s.who).name, line: `Give the ${nameOf(s.what).replace(/^(The|A|An) /, '')}`, takes: (it) => it.kind === s.what, put: (it) => { G.hands.remove(it); this.end = this.S.t + 1.1; this.slot.live = false; const c = this.palm(); this.S.sparks.emit(c, 80, { colour: [1, 0.8, 0.45], speed: 0.7 }); this.S.play('sparkle', c); this.S.play('done', null, { gain: 0.5 }); if (s.what === 'crown') { G.crowned = true; G.save.bag.crown = 0; } } }); }
+  palm() { const { a, S } = this, c = a.chest(); if (!a.person) return c; const v = [S.p[0] - c[0], S.p[1] - c[2]], L = Math.hypot(...v) || 1; return [c[0] + v[0] / L * 0.3, 1.12, c[2] + v[1] / L * 0.3]; }
+  update(dt, t) { const { G, step: s } = this; this.a?.stand(null); if (this.end) { if (t > this.end) this.done(); return; } if (!this.a && G.gave === s.what) { this.end = t + 1; return; } if (t > (this.look || 0)) { this.look = t + 6; G.need(s.what); if (this.asked && !G.hands.items.some((i) => i.kind === s.what)) G.tell('It is in the satchel at your hip. Reach in, or point at it.', 4); this.asked = true; } }
+  dispose() { super.dispose(); if (this.slot) this.G.hands.unplace(this.slot); }
+}
+/** The heart of the hall goes back where it belongs, and the hall comes to life. */
+class Heart extends Step {
+  constructor(G, s) { super(G, s); G.linger(null); this.lay(); this.stand = new HeartStand(G, s.hall, (it) => { this.stand.mine.push(it); this.end = this.S.t + 3.2; G.heart(s.hall); this.S.sparks.emit(it.p, 200, { colour: HEARTS[s.hall], speed: 1.6, size: 0.055, life: 1.8 }); }); }
+  lay() { const { G, S, step: s } = this, g = G.props.heartstone(s.hall, HEARTS[s.hall]); g.quaternion.identity(); this.it = G.lay('heart', null, { g, title: 'A heartstone', line: `The heart of the ${G.hallName(s.hall)}`, r: 0.09, shine: 9, stash: undefined }); S.sparks.emit(this.it.p, 70, { colour: HEARTS[s.hall], speed: 0.6 }); S.play('sparkle', this.it.p); }
+  update(dt, t) { this.stand.update(dt, t); if (this.end) { if (t > this.end) this.done(); return; } if (this.it.state === 'gone') this.lay(); if (this.it.state === 'held' && !this.told) { this.told = true; this.it.stand?.dispose(); this.it.stand = null; this.G.tell('It is warm, and it beats. Set it in the golden claw.', 4); } if (this.it.state === 'held') { this.beat = (this.beat || 0) - dt; if (this.beat < 0) { this.beat = 0.95; this.S.play('boom', this.it.p, { gain: 0.16, rate: 1.7 }); this.G.app.input.pulse(0.35, 60); } } }
+  dispose() { super.dispose(); this.it.stand?.dispose(); if (this.over) this.G.linger(this.stand); else { this.G.hands.remove(this.it); this.stand.dispose(); } }
+}
+const SETS = { books: { verse: 'Night, then day, then a wish', first: 'The desk says: "The one that lights your sleep. The one that wakes you. The one you wish on."', things: [{ kind: 'moon', c: [0.16, 0.25, 0.75], title: 'The Book of the Moon' }, { kind: 'sun', c: [0.85, 0.2, 0.1], title: 'The Book of the Sun' }, { kind: 'star', c: [0.12, 0.5, 0.3], title: 'The Book of the Star' }] } };
+/** Things that only make sense in one order. */
+class Order extends Step {
+  constructor(G, s) { super(G, s); G.linger(null); const O = SETS[s.set], { S } = this; this.O = O; this.desk = new Desk(G, { things: O.things, verse: O.verse, done: () => { this.end = S.t + 1.6; } }); this.books = O.things.map((k) => k); const at = G.rest(O.things.length, { plinth: false, apart: 0.4 }); shuffled(O.things).forEach((k, i) => this.book(k, at[i])); G.later = { at: S.t + 5, text: O.first }; this.say = S.t + 24; }
+  book(k, w) { const g = this.G.props.tome(k.kind, k.c); this.desk.item({ g, kind: k.kind, title: k.title, grip: 'pinch', half: 0.0235, lie: [-Math.PI / 2, 0, 0], turn: Math.random() * 6.28, p: [w.p[0], w.p[1] + 0.0235, w.p[2]], r: 0.11, wide: 0.1, sound: 'page', at: [-0.02, -0.06, -0.03] }); }
+  update(dt, t) { const { G, O } = this; if (this.end) { if (t > this.end) this.done(); return; } for (const k of O.things) if (!G.hands.items.some((i) => i.kind === k.kind)) this.book(k, G.rest(1)[0]); if (t > this.say) { this.say = t + 26; G.tell(O.first, 8); } }
+  dispose() { super.dispose(); if (this.over) this.G.linger(this.desk); else this.desk.dispose(); }
+}
+class Weigh extends Step {
+  constructor(G, s) { super(G, s); G.linger(null); this.st = new Scales(G, { left: s.left, weights: s.weights, done: () => { this.end = this.S.t + 2; G.tell(`Exactly ${s.left}!`, 3); } }); }
+  update(dt, t) { this.st.update(dt, t); if (this.end && t > this.end) this.done(); }
+  dispose() { super.dispose(); this.st.dispose(); }
+}
+/** Unlocking a chest and taking what is in it. */
+class Unlock extends Step {
+  constructor(G, s) {
+    super(G, s); G.linger(null); const { S } = this; G.need('key'); this.st = new Chest(G, { inside: (p, st) => { const lay = (k, dx, more) => { const o = G.thing(k), q = st.to([dx, 0.075, 0]), it = G.hands.add({ ...o, ...more, lay: false, turn: st.yaw, p: [q[0], q[1] + o.half, q[2]] }); st.mine.push(it); return it; }; if (s.loot === 'crown') this.it = lay('crown', 0, { title: 'A piece of the Crown', line: 'Take it', shine: 8, stash: () => {}, take: () => { G.save.crown = s.part; G.keep(); S.play('fanfare', null, { gain: 0.5 }); this.end = S.t + 1; } }); else { G.reward({ gold: 90 }); [-0.16, 0, 0.16].forEach((x, i) => lay(i === 1 && G.save.dragon ? 'plum' : pick(Object.keys(INGREDIENTS)), x)); this.end = S.t + 4; } void p; } });
   }
+  update(dt, t) { const { G } = this; this.st.update(dt, t); if (this.end) { if (t > this.end) this.done(); return; } if (!this.st.way && t > (this.look || 0)) { this.look = t + 6; G.need('key'); if (this.asked && !G.hands.items.some((i) => i.kind === 'key')) G.tell('The key is in the satchel at your hip. Reach in, or point at it.', 4); this.asked = true; } if (this.it?.state === 'gone') { G.save.crown = this.step.part; this.done(); } }
+  dispose() { super.dispose(); if (this.over) this.G.linger(this.st); else this.st.dispose(); if (this.over) this.G.save.bag.key = 0; }
+}
+/** A jewel for the wand. */
+class Fit extends Step {
+  constructor(G, s) { super(G, s); const { S } = this; this.slot = { p: () => G.tip(), slow: 2.4, put: (it) => { G.hands.remove(it); G.save.items[s.gem] = 1; G.keep(); const c = G.tip(); S.sparks.emit(c, 120, { colour: [1, 0.15, 0.2], speed: 0.9 }); S.play('wake', c, { gain: 0.6 }); G.app.input.pulse(0.9, 250); G.tell('Your wand is stronger now.', 4); this.end = S.t + 1.6; } }; this.lay(); }
+  lay() { this.it = this.G.lay(this.step.gem, null, { shine: 6, line: 'Pick it up', stash: undefined, let: (it) => { it.state = 'glide'; it.go = 0; it.from = [...it.p]; it.goalAt = this.slot; return true; } }); }
+  update(dt, t) { if (this.it.state === 'held') { this.S.hint = { p: this.it.p, up: 0.1, title: 'A ruby', line: 'Let go: it knows where it belongs' }; const c = this.G.tip(); if (this.G.hands.wandIn && d3(this.it.p, c) < 0.09) this.G.hands.release(this.it.to); } if (this.end) { if (t > this.end) this.done(); } else if (this.it.state === 'gone') this.lay(); }
+  dispose() { super.dispose(); this.it.stand?.dispose(); if (!this.over) this.G.hands.remove(this.it); }
+}
+class Plant extends Step {
+  constructor(G, s) { super(G, s); this.table = 'potting'; G.table('potting'); this.from = G.picked || 0; if (!Object.keys(INGREDIENTS).some((k) => G.save.bag[k] > 0)) G.bag('green'); }
+  update() { if ((this.G.picked || 0) > this.from) this.done(); }
 }
 
 class Hatch extends Step {
-  constructor(G, s) { super(G, s); const { S } = this, c = S.front(1.05, -0.22); this.at = c; this.g = this.put(G.props.egg(), [c[0], c[2]], c[1]); S.shine(G.props.all, [c[0], c[2]], c[1]); G.tell('Warm the egg with Fire. Hold the trigger. Keep going!', 7); this.said = 0; this.aim({ p: () => this.at, r: 0.17, title: 'The dragon egg', line: 'Fire', hold: 7, colour: SPELLS.fire.colour, spell: 'fire', keep: true, on: (dt, part) => { this.part = Math.max(this.part || 0, part); this.busy = S.t; }, run: () => this.out() }); }
+  constructor(G, s) { super(G, s); const { S } = this, n = this.nest = G.nestPlace(), c = this.at = [n.x, n.up + 0.13, n.z]; this.g = this.put(G.props.egg(), [c[0], c[2]], c[1]); S.shine(G.props.all, [c[0], c[2]], c[1]); G.tell('It is moving! Keep it warm with Fire. Hold the trigger.', 7); this.said = 0; this.aim({ p: () => this.at, r: 0.17, title: 'The dragon egg', line: 'Fire', hold: 7, colour: SPELLS.fire.colour, spell: 'fire', keep: true, on: (dt, part) => { this.part = Math.max(this.part || 0, part); this.busy = S.t; }, run: () => this.out() }); }
+  dispose() { super.dispose(); this.nest.dispose(); }
   update(dt, t) { const p = this.part || 0, u = this.g.userData.glow.uniforms; this.aims[0].part = Math.max(this.aims[0].part, p - 0.02); u.uGlowCol.value.set(1, 0.4, 0.1); u.uGlow.value = p * p * 2.2 * (0.8 + 0.2 * Math.sin(t * 7)); this.g.rotation.z = Math.sin(t * 24) * 0.09 * p * (Math.sin(t * 2.3) > 0 ? 1 : 0.1); if (Math.floor(p * 5) > this.said) { this.said = Math.floor(p * 5); this.S.play('crack', this.at); this.S.play(this.said > 2 ? 'chirp' : 'crack', this.at, { gain: 0.6, rate: 1.3 }); this.S.sparks.emit(this.at, 20, { colour: [1, 0.6, 0.2], speed: 0.6 }); this.G.app.input.pulse(0.7, 90); } }
   out() { const { S, G } = this; this.g.userData.glow.uniforms.uGlow.value = 0; S.play('crack', this.at, { gain: 1 }); S.play('chirp', this.at, { rate: 1.2, delay: 0.25 }); S.sparks.emit(this.at, 160, { colour: [1, 0.7, 0.3], speed: 1.8, size: 0.05, fall: 1 }); G.save.dragon = { colour: 'emerald', name: 'Little one', grow: 0 }; G.hatch(this.at); G.keep(); this.done(); }
 }
@@ -213,15 +286,23 @@ class Mirrors extends Step {
 }
 
 class CrownPiece extends Step {
-  constructor(G, s) { super(G, s); const { S } = this, c = S.front(1.1, -0.1), gold = crown(null, { lit: S.lit }); gold.scale.setScalar(1.15); this.at = c; this.g = this.put(gold, [c[0], c[2]], c[1]); const mats = []; gold.traverse((o) => { if (o.material) mats.push(o.material); }); S.shine(mats, [c[0], c[2]], c[1]); this.aim({ p: () => this.at, r: 0.15, title: ['First piece', 'Second piece', 'Last piece'][s.part - 1], line: 'The Crown of Hours', hold: 1.4, colour: SPELLS.lift.colour, spell: 'lift', run: () => { G.save.crown = s.part; G.keep(); S.play('fanfare', null, { gain: 0.5 }); S.sparks.emit(c, 90, { colour: [1, 0.8, 0.3], speed: 1.2 }); this.done(); } }); }
-  update(dt, t) { this.g.rotation.y = t * 0.8; this.g.position.y = this.at[1] + Math.sin(t * 1.6) * 0.03; if (Math.random() < dt * 14) this.S.sparks.emit(this.at, 1, { colour: [1, 0.8, 0.35], speed: 0.1, spread: 0.16, size: 0.025, fall: -0.1 }); }
+  constructor(G, s) { super(G, s); this.lay(); }
+  lay() { const { S, G, step: s } = this; this.it = G.lay('crown', G.rest(1, { plinth: true, floor: true })[0], { title: ['First piece', 'Second piece', 'Last piece'][s.part - 1], line: 'The Crown of Hours', shine: 9, stash: () => { if (s.part === 3) G.save.bag.crown = 1; }, take: () => { G.save.crown = s.part; G.keep(); S.play('fanfare', null, { gain: 0.5 }); S.sparks.emit(this.it.p, 90, { colour: [1, 0.8, 0.3], speed: 1.2 }); this.end = S.t + 0.8; } }); }
+  update(dt, t) { if (this.end) { if (t > this.end) this.done(); } else if (this.it.state === 'gone') this.lay(); }
+  dispose() { super.dispose(); this.it.stand?.dispose(); if (!this.over) this.G.hands.remove(this.it); }
 }
 
+/** A painting in a gold frame, in front of the player. */
+class Framed {
+  constructor(step, name, c) { const { S, G } = step; this.step = step; this.d = new Dusty(S.lit.white, ART[name].a); texture(S.app.renderer, `art/${name}.webp`).then((t) => { this.pic = t; this.d.u.map.value = t; }).catch(() => {}); const g = this.g = this.d.group; step.put(g, [c[0], c[2]], c[1]); face(g, [S.eye[0], c[1], S.eye[2]]); const f = goldFrame(G); f.scale.set(this.d.w + 0.03, this.d.h + 0.03, 1); g.add(f); S.adopt(f); S.shine(G.props.all, [c[0], c[2]], c[1]); }
+  dispose() { this.step.take(this.g); this.d.dispose(); this.pic?.dispose(); }
+}
+const goldFrame = (G) => G.props.shape('frame', (s) => { const p = 1; for (const [a, b] of [[[-p, -p], [p, -p]], [[p, -p], [p, p]], [[p, p], [-p, p]], [[-p, p], [-p, -p]]]) { s.tube('gold', [a[0] * 0.5, a[1] * 0.5, 0], [b[0] * 0.5, b[1] * 0.5, 0], 0.03, 0.03, { seg: 8 }); s.tube('gold', [a[0] * 0.53, a[1] * 0.53, 0.01], [b[0] * 0.53, b[1] * 0.53, 0.01], 0.014, 0.014, { seg: 6 }); } });
 class Paint extends Step {
   constructor(G, s) { super(G, s); this.queue = s.random ? shuffled(Object.keys(ART)).slice(0, s.random) : [...s.art]; this.next(); }
   next() {
     const { S, G } = this, name = this.queue.shift(); this.name = name; this.d?.dispose(); if (this.g) this.take(this.g); const pic = S.lit.white, d = this.d = new Dusty(pic, ART[name].a); texture(S.app.renderer, `art/${name}.webp`).then((t) => { this.pic = t; d.u.map.value = t; }).catch(() => {}); const c = S.front(1.3, -0.05); this.c = c; const g = d.group; this.put(g, [c[0], c[2]], c[1]); face(g, [S.eye[0], c[1], S.eye[2]]); this.g = g;
-    const frame = S.lib.models.get('fancy_picture_frame_01'); if (!this.frame) { this.frame = G.props.shape('frame', (s) => { const p = 1; for (const [a, b] of [[[-p, -p], [p, -p]], [[p, -p], [p, p]], [[p, p], [-p, p]], [[-p, p], [-p, -p]]]) { s.tube('gold', [a[0] * 0.5, a[1] * 0.5, 0], [b[0] * 0.5, b[1] * 0.5, 0], 0.03, 0.03, { seg: 8 }); s.tube('gold', [a[0] * 0.53, a[1] * 0.53, 0.01], [b[0] * 0.53, b[1] * 0.53, 0.01], 0.014, 0.014, { seg: 6 }); } }); void frame; } this.frame.scale.set(d.w + 0.03, d.h + 0.03, 1); g.add(this.frame); S.adopt(this.frame); S.shine(G.props.all, [c[0], c[2]], c[1]); this.q = g.quaternion.clone().invert(); this.n = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion); this.fin = 0;
+    this.frame = this.frame || goldFrame(G); this.frame.scale.set(d.w + 0.03, d.h + 0.03, 1); g.add(this.frame); S.adopt(this.frame); S.shine(G.props.all, [c[0], c[2]], c[1]); this.q = g.quaternion.clone().invert(); this.n = new THREE.Vector3(0, 0, 1).applyQuaternion(g.quaternion); this.fin = 0;
   }
   update(dt, t, { held }) {
     const { S, d } = this; if (this.fin) { d.u.uDone.value = Math.min(1, d.u.uDone.value + dt * 0.8); if (t > this.fin) { if (this.queue.length) this.next(); else { if (this.step.queen) this.S.sparks.emit(this.c, 120, { colour: [1, 0.8, 0.5], speed: 1.4 }); this.done(); } } return; }
@@ -230,7 +311,7 @@ class Paint extends Step {
   dispose() { super.dispose(); this.d?.dispose(); this.pic?.dispose(); }
 }
 
-class Wake extends Step { constructor(G, s) { super(G, s); G.wake(s.hall, s.grand); this.end = this.S.t + (s.grand ? 7 : 5); } update(dt, t) { if (t > this.end) this.done(); } get lost() { return false; } }
+class Wake extends Step { constructor(G, s) { super(G, s); G.wake(s.hall, s.grand, s.all); this.end = this.S.t + (s.grand ? 7 : 5); } update(dt, t) { if (t > this.end) this.done(); } get lost() { return false; } }
 class Grey extends Step { constructor(G, s) { super(G, s); G.sleep(s.hall); this.S.play('grey', null, { gain: 0.8 }); this.done(); } }
 
 // ---------- duels ----------
@@ -238,7 +319,7 @@ class Grey extends Step { constructor(G, s) { super(G, s); G.sleep(s.hall); this
 const EYES = { plain: [0.85, 0.92, 1], pale: [0.25, 0.55, 1], ember: [1, 0.25, 0.08] }, WEAK = { plain: null, pale: 'fire', ember: 'frost' };
 /** Shades that keep their distance, glow before they strike, and can always be stopped by standing still behind a shield. */
 class Duel extends Step {
-  constructor(G, s) { super(G, s); this.waves = s.random ? [[{ kind: 'plain' }, { kind: pick(['plain', 'pale']) }], [{ kind: 'pale' }, { kind: G.save.spells.includes('frost') ? 'ember' : 'plain' }]] : s.waves; this.w = -1; this.foes = []; this.bolts = []; G.hearts = G.maxHearts; G.fighting = this; this.pause = this.S.t + 1.4; this.calm = Math.max(0.55, 1 - 0.12 * (G.losses || 0)); G.showHearts(); }
+  constructor(G, s) { super(G, s); this.waves = s.random ? [[{ kind: 'plain' }, { kind: pick(['plain', 'pale']) }], [{ kind: 'pale' }, { kind: G.save.spells.includes('frost') ? 'ember' : 'plain' }]] : s.waves; this.w = -1; this.foes = []; this.bolts = []; G.hearts = G.maxHearts + (G.save.tonic || 0); if (G.save.tonic) { G.save.tonic = 0; G.keep(); } G.fighting = this; this.pause = this.S.t + 1.4; this.calm = Math.max(0.55, 1 - 0.12 * (G.losses || 0)); G.showHearts(); }
   spawn() {
     const { S, G } = this; this.w++; const list = this.waves[this.w]; S.play('grey', null, { gain: 0.7 }); S.spots(list.length, { gap: 0.5, furniture: false, apart: 1, min: 1.5, max: 3.6 }).forEach((p, i) => {
       const o = list[i], king = o.kind === 'king', sh = king ? G.actor('grey').shade : new Shade(), f = { ...o, king, sh, hp: (o.hp || 2.2) * this.calm, p: [p[0], king ? 0 : 0.62, p[1]], to: null, ready: S.t + rand(2.2, 4.5) + i * 1.1, look: king ? 'plain' : o.kind, on: true }; f.full = f.hp; if (king) f.p = [...G.actor('grey').p]; else S.set.add(sh.group); sh.show = king ? 1 : 0; f.aim = this.aim({ p: () => [f.p[0], f.p[1] + (king ? 1.25 : 0.72), f.p[2]], r: king ? 0.34 : 0.24, title: '', hold: 1e9, colour: [1, 0.8, 0.4], on: (dt) => this.strike(f, dt) }); this.foes.push(f);
@@ -273,4 +354,4 @@ class Clash extends Step {
   dispose() { super.dispose(); this.G.clash = null; this.G.king2.hide(); }
 }
 
-export const KINDS = { wand: TakeWand, aim: AimAt, talk: Talk, read: Read, go: Go, rune: Trace, stars: Trace, seek: Seek, cat: Cat, path: Path, melody: Melody, brew: Brew, hatch: Hatch, choose: Choose, riddle: Riddle, mirrors: Mirrors, crown: CrownPiece, paint: Paint, wake: Wake, grey: Grey, duel: Duel, block: Block, clash: Clash };
+export const KINDS = { wand: TakeWand, aim: AimAt, talk: Talk, read: Read, go: Go, rune: Trace, stars: Trace, seek: Seek, cat: Cat, path: Path, melody: Melody, brew: Brew, make: Make, use: Use, gather: Gather, fetch: Fetch, give: Give, heart: Heart, order: Order, weigh: Weigh, chest: Unlock, fit: Fit, plant: Plant, hatch: Hatch, choose: Choose, riddle: Riddle, mirrors: Mirrors, crown: CrownPiece, paint: Paint, wake: Wake, grey: Grey, duel: Duel, block: Block, clash: Clash };

@@ -24,6 +24,9 @@ const FRAG = /* glsl */`
   #ifdef BUMPS
     uniform sampler2D bumps; uniform float uBump;
   #endif
+  #ifdef FADE
+    uniform vec4 uFade;
+  #endif
   #ifdef PROBE
     uniform vec3 uUp, uDown, uSide, uSideDir;
   #endif
@@ -65,7 +68,7 @@ const FRAG = /* glsl */`
     #ifdef SPELL
       float wd = distance( vPos, uWake.xyz ) + sin( vPos.x * 9.0 + vPos.z * 7.0 ) * 0.05 + sin( vPos.y * 13.0 ) * 0.04, asleep = uGrey * smoothstep( uWake.w - 0.25, uWake.w, wd );
       col = mix( col, vec3( lum( col ) ) * vec3( 0.82, 0.9, 1.04 ) + 0.012, asleep * 0.96 );
-      col += vec3( 1.6, 0.95, 0.35 ) * uGrey * exp( - 60.0 * ( wd - uWake.w ) * ( wd - uWake.w ) ) * step( 0.01, uWake.w );
+      col += vec3( 1.6, 0.95, 0.35 ) * exp( - 60.0 * ( wd - uWake.w ) * ( wd - uWake.w ) ) * step( 0.01, uWake.w );
     #endif
     if ( uCapture < 0.5 ) {
       col = mix( uFog, col, exp( - uFogK * length( vEye - vPos ) ) ) * uExposure;
@@ -73,6 +76,9 @@ const FRAG = /* glsl */`
     }
     else col = min( max( col, vec3( 0.0 ) ), vec3( 12.0 ) );
     gl_FragColor = vec4( col, uAlpha );
+    #ifdef FADE
+      float fd = distance( vPos, uFade.xyz ) / uFade.w, grain = fract( sin( dot( floor( vUv * 420.0 ), vec2( 41.3, 289.1 ) ) ) * 43758.5 ); gl_FragColor.a *= 1.0 - smoothstep( 0.5, 1.0, fd ); gl_FragColor.rgb += vec3( 1.0, 0.78, 0.4 ) * step( 0.965, grain ) * smoothstep( 0.35, 0.8, fd );
+    #endif
     if ( uCapture < 0.5 ) {
       #include <colorspace_fragment>
       gl_FragColor.rgb += ( fract( sin( dot( gl_FragCoord.xy, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) / 255.0;
@@ -132,13 +138,13 @@ export class Lit {
     this.all.push(m); return m;
   }
   /**
-   * Options: map, bumps, gloss, tint, bump, probe (moving things: light comes from uniforms), cutout (leaves), double, spell (can be asleep), alpha.
+   * Options: map, bumps, gloss, tint, bump, probe (moving things: light comes from uniforms), cutout (leaves), double, spell (can be asleep), alpha, fade (dissolves with the distance from uFade).
    */
-  material({ map = this.white, bumps = null, gloss = 1, tint = [1, 1, 1], bump = 1, probe = false, cutout = false, double = false, spell = false, alpha = 1, ...more } = {}) {
+  material({ map = this.white, bumps = null, gloss = 1, tint = [1, 1, 1], bump = 1, probe = false, cutout = false, double = false, spell = false, alpha = 1, fade = false, ...more } = {}) {
     const defines = {}; if (bumps) defines.BUMPS = ''; if (probe) defines.PROBE = ''; if (cutout) defines.CUTOUT = ''; if (double || cutout) defines.DOUBLE = ''; if (spell) defines.SPELL = '';
     const uniforms = { ...this.u, map: { value: map }, bumps: { value: bumps }, uBump: { value: bump }, uGloss: { value: gloss }, uTint: { value: new THREE.Vector3(...tint) }, uGlow: { value: 0 }, uGlowCol: { value: new THREE.Vector3(1, 1, 1) }, uAlpha: { value: alpha } };
     if (probe) Object.assign(uniforms, { uUp: { value: new THREE.Vector3(1, 1, 1) }, uDown: { value: new THREE.Vector3(0.4, 0.4, 0.4) }, uSide: { value: new THREE.Vector3(0.5, 0.5, 0.5) }, uSideDir: { value: new THREE.Vector3(0, 1, 0) } });
-    const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms, defines, side: double || cutout ? THREE.DoubleSide : THREE.FrontSide, transparent: alpha < 1, ...more });
+    const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms, defines, side: double || cutout ? THREE.DoubleSide : THREE.FrontSide, transparent: alpha < 1 || fade, ...more }); if (fade) { m.defines.FADE = ''; m.uniforms.uFade = { value: new THREE.Vector4(0, 0, 0, 0.2) }; }
     this.all.push(m); return m;
   }
   /** The same material with its own colour and light, for a second guard or another dragon. */

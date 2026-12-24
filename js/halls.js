@@ -64,7 +64,7 @@ export class Halls extends RoomSet {
   // ---------- one hall ----------
 
   *make(room, look, turn) {
-    const st = this.styles[look], r = rng(`${room.id}:${look}:${turn}`), H = Math.max(room.height + 0.1, st.high || 3.6), C = room.corners, mid = roomCenter(room), house = this.house, items = house.furniture.filter((f) => f.room === room.id), group = new THREE.Group(), air = { env: null, target: null, lo: new THREE.Vector3(Math.min(...C.map((c) => c[0])), 0, Math.min(...C.map((c) => c[1]))), hi: new THREE.Vector3(Math.max(...C.map((c) => c[0])), H, Math.max(...C.map((c) => c[1]))), at: new THREE.Vector3(mid[0], 1.4, mid[1]), lamp: new THREE.Vector3(mid[0], H - 1.2, mid[1]), wake: new THREE.Vector4(mid[0], 1.2, mid[1], 0), grey: this.asleep(look) ? 1 : 0, power: 1 };
+    const st = this.styles[look], r = rng(`${room.id}:${look}:${turn}`), H = Math.max(room.height + 0.1, st.high || 3.6), C = room.corners, mid = roomCenter(room), house = this.house, items = house.furniture.filter((f) => f.room === room.id), group = new THREE.Group(), air = { env: null, target: null, lo: new THREE.Vector3(Math.min(...C.map((c) => c[0])), 0, Math.min(...C.map((c) => c[1]))), hi: new THREE.Vector3(Math.max(...C.map((c) => c[0])), H, Math.max(...C.map((c) => c[1]))), at: new THREE.Vector3(mid[0], 1.4, mid[1]), lamp: new THREE.Vector3(mid[0], H - 1.2, mid[1]), wake: new THREE.Vector4(mid[0], 1.2, mid[1], 0), grey: Number(this.asleep(look)), power: 1 };
     const lights = [], high = planHeights(st, C, H), X = { room, look, st, r, H, high, T: high.T, C, mid, items, group, air, lights, models: [], late: [], turn, walls: this.walls(house, room, items), spots: this.places.vents.concat(this.places.pages).filter((s) => s.room === room.id) };
     // Plan first, so that everything that gives light or throws a shadow is known before any light is worked out
     air.hi.y = high.top; this.lamps(X); this.bays(X); this.upperLights(X); const bake = X.bake = new Bake(room, high.top, lights, st.sky.map((v) => v * 0.55), st.ground.map((v) => v * 0.55));
@@ -84,7 +84,7 @@ export class Halls extends RoomSet {
     list.forEach((o) => { o.visible = !o.userData.noMirror; }); const grey = air.grey; air.grey = 0;
     for (const step of this.mirror.shoot(this.renderer, this.cap, air.at.toArray(), draw)) { if (step) { air.target = step; break; } yield; }
     air.grey = grey; air.env = air.target.texture; list.forEach((o) => { o.visible = true; }); this.cap.remove(group); group.userData.air = air;
-    return { group, lamp: air.lamp, look, turn, met: false, last: 0, air, bake, height: high.top, storey: H, style: st, probe: (p, y) => bake.probe(p, y) };
+    return { group, decor: X.models.filter((m) => m.at && !m.box && !m.hang && m.at[1] < 1.3).map((m) => [m.at[0], m.at[2], Math.min(0.36, 0.5 * Math.max(...(this.lib.models.get(m.name)?.size || [0.2, 0, 0.2]).filter((_, i) => i !== 1)) * (typeof m.scale === 'number' ? m.scale : 1))]), things: X.models.filter((m) => m.at).map((m) => [...m.at, 0.12 + 0.5 * Math.max(...(this.lib.models.get(m.name)?.size || [0.2, 0, 0.2]).filter((_, i) => i !== 1)) * (typeof m.scale === 'number' ? m.scale : 1)]), lamp: air.lamp, look, turn, met: false, last: 0, air, bake, height: high.top, storey: H, style: st, probe: (p, y) => bake.probe(p, y) };
   }
 
   /** Straight stretches of wall with their direction, their way in, and what stands in front of them. */

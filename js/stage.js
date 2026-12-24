@@ -58,7 +58,7 @@ export class Speech {
     }
     const n = this.now; if (!show && this.voice) this.quiet(); // paused: the line goes on from the same word afterwards
     if (show && n && this.long) { if (this.voice) this.said += dt; else if (this.said < this.long - 0.15) { this.voice = this.spoken.say(n.clip, n.who.at?.() || null, this.said, n.who.loud || 1); if (!this.voice) { if (!this.sound.live || t - this.start > 4) this.long = 0; } else if (!this.said) this.end = Math.max(this.end, t + this.long + 0.9); } }
-    else if (show && n && this.syll > 0 && t > this.nextMum && n.who.voice) { this.syll--; this.nextMum = t + 0.1 + Math.random() * 0.07; const at = n.who.at?.(); this.sound.play('mumble', at, { gain: 0.42, rate: n.who.voice * (0.88 + Math.random() * 0.3), d: 1 }); }
+    else if (show && n && this.syll > 0 && t > this.nextMum && n.who.voice) { this.syll--; this.nextMum = t + 0.1 + Math.random() * 0.07; const at = n.who.at?.(); this.sound.play('mumble', at, { gain: 0.42, rate: (this.squeak || 1) * n.who.voice * (0.88 + Math.random() * 0.3), d: 1 }); }
     this.card.want = show && n ? 1 : 0; this.card.follow(dt, head, look);
   }
   /** True while a voice is sounding, for moving mouths and hands. */
@@ -71,13 +71,13 @@ export class Stage {
     this.app = app; this.scenery = new Scenery(app.renderer, { surfaces: list.SURFACES, models: list.MODELS, skies: list.SKIES, painted: list.PAINTED, spell }); this.lit = this.scenery.lit; this.lib = this.scenery.lib;
     for (const n of list.EXTRA || []) this.lib.models.has(n) || this.lib.model(n, { probe: true, spell }); this.halls = new Halls({ scenery: this.scenery, styles: list.HALLS, ...plan }); this.things = new Things(this); this.sound = app.sound; app.sound.more();
     this.set = new THREE.Group(); this.halls.root.add(this.set); this.sparks = new Sparks(); this.flames = new Flames(); this.orbs = new Orbs(); this.beam = new Beam(); this.ring = new Ring(); this.label = new Label(); this.lines = new Lines(); this.board = new Board(style); this.spoken = voices ? new Spoken(app.sound) : null; this.spoken?.fetchAll(); this.speech = new Speech(app.sound, this.spoken); this.line = new Card(0.66, 0.14, 1024, 1.2, 0.3, 885); this.lineEnd = 0;
-    this.set.add(this.sparks.mesh, this.flames.mesh, this.orbs.mesh, this.beam.mesh, this.ring.mesh, this.label.mesh, this.lines.mesh, this.board.mesh); this.cards = [this.speech.card.mesh, this.line.mesh]; this.targets = []; this.lit3 = []; this.t = 0; this.eye = [0, 1.6, 0]; this.look = [0, 0, -1]; this.ray = null; this.fire = []; this.lamps = [];
+    this.set.add(this.sparks.mesh, this.flames.mesh, this.orbs.mesh, this.beam.mesh, this.ring.mesh, this.label.mesh, this.lines.mesh, this.board.mesh); this.cards = [this.speech.card.mesh, this.line.mesh]; this.targets = []; this.blocks = []; this.lit3 = []; this.t = 0; this.eye = [0, 1.6, 0]; this.look = [0, 0, -1]; this.ray = null; this.fire = []; this.lamps = [];
   }
   get loaded() { return this.scenery.loaded && this.halls.finished; }
   get part() { return this.scenery.loaded ? 0.75 + 0.25 * this.halls.part : 0.75 * this.scenery.part; }
 
   /** Called while the start screen is up: downloads finish, then the rooms are made a few milliseconds at a time. */
-  prepare(house) { if (!this.scenery.loaded) return; this.halls.build(house); if (!this.halls.finished) { this.halls.progress(12); } if (this.halls.finished && this.ready !== this.halls.key) { this.ready = this.halls.key; this.shape = safetyShape(house); this.solids = house.furniture.flatMap((f) => [...furnitureParts(f), ...tableChairs(house, f)].map((k) => k.points)); } }
+  prepare(house) { if (!this.scenery.loaded) return; this.halls.build(house); if (!this.halls.finished) { this.halls.progress(12); } if (this.halls.finished && this.ready !== this.halls.key) { this.ready = this.halls.key; this.shape = safetyShape(house); this.solids = house.furniture.flatMap((f) => [...furnitureParts(f), ...tableChairs(house, f)].map((k) => Object.assign([...k.points], { high: k.height ?? 0.45, type: f.type, room: f.room }))); } }
   get house() { return this.halls.house; }
   get nav() { return this.halls.places.nav; }
 
@@ -90,7 +90,7 @@ export class Stage {
     if (!world || !this.halls.finished) return; const here = app.here()?.id ?? this.room ?? this.house.rooms[0].id; this.room = this.halls.rooms.has(here) ? here : this.house.rooms[0].id; this.entry = this.halls.rooms.get(this.room); this.air = this.entry.air;
     app.world.updateMatrixWorld(); this.lit.u.uToHouse.value.copy(app.world.matrixWorld).invert(); this.halls.look(t, this.room, { p: this.p, dir: this.ahead, level: Math.abs(m[9]) < 0.7 });
     const r = app.renderer, px = r.xr.isPresenting ? r.xr.getCamera().cameras?.[0]?.viewport?.w || 1800 : r.domElement.height; this.px = px;
-    const F = this.fire; F.length = 0; for (const e of this.halls.rooms.values()) if (e.group.visible && !(e.air.grey && !e.air.wake.w)) F.push(...(e.air.flames || [])); F.push(...this.lamps); this.flames.set(F); this.flames.update(t, px); this.sparks.update(dt, px); this.orbs.update(t, px);
+    const F = this.fire; F.length = 0; for (const e of this.halls.rooms.values()) if (e.group.visible && !(e.air.grey > 0.8 && !e.air.wake.w)) F.push(...(e.air.flames || [])); F.push(...this.lamps); this.flames.set(F); this.flames.update(t, px); this.sparks.update(dt, px); this.orbs.update(t, px);
   }
   words(dt, t, show) { const { head, lookRef } = this; this.speech.update(dt, t, head, lookRef, show && !this.board.open); this.line.want = show && !this.board.open && !this.speech.now && t < this.lineEnd ? 1 : 0; this.line.follow(dt, head, lookRef); if (this.board.update(dt, this.ray, this.eye)) this.app.input.pulse(0.12, 12); }
   /** A line low in view: what to do now. */
@@ -114,13 +114,19 @@ export class Stage {
    * Returns [[x, z], ...].
    */
   spots(n, { room = this.room, gap = 0.45, apart = 0.8, from = this.p, min = 0.9, max = 9, seen = true, furniture = true, avoid = [] } = {}) {
-    const turn = (p) => Math.atan2(p[0] - this.p[0], p[1] - this.p[1]), near = (p, o) => Math.abs(Math.atan2(Math.sin(turn(p) - turn(o)), Math.cos(turn(p) - turn(o))));
+    const decor = this.halls.rooms.get(room)?.decor || [], turn = (p) => Math.atan2(p[0] - this.p[0], p[1] - this.p[1]), near = (p, o) => Math.abs(Math.atan2(Math.sin(turn(p) - turn(o)), Math.cos(turn(p) - turn(o))));
     const C = this.house.rooms.find((r) => r.id === room).corners, all = (this.nav.byRoom.get(room) || []).map((k) => this.nav.nodes[k].p), over = furniture ? all : [...all, ...this.over(room)], out = [];
     for (let loose = 0; loose < 7 && out.length < n; loose++) {
       const g = Math.max(0.14, gap * (1 - loose * 0.13)), a = apart * (1 - loose * 0.15), lo = min * (1 - loose * 0.15), hi = max + loose, list = over.map((p) => [Math.random(), p]).sort((x, y) => x[0] - y[0]);
-      for (const [, p] of list) { if (out.length >= n) break; const d = dist(p, from); if (d < lo || d > hi || distToOutline(p, C) < g || (furniture && this.gap(p) < g) || out.some((o) => dist(o, p) < a) || (loose < 5 && [...out, ...avoid].some((o) => near(p, o) < 0.34 - loose * 0.045)) || (seen && loose < 5 && !this.open(from, p))) continue; out.push(p); }
+      for (const [, p] of list) { if (out.length >= n) break; const d = dist(p, from); if (d < lo || d > hi || distToOutline(p, C) < g || (furniture && this.gap(p) < g) || (loose < 5 && furniture && decor.some((b) => Math.hypot(b[0] - p[0], b[1] - p[1]) < b[2] + 0.16)) || (loose < 6 && this.blocks.some((b) => dist(b, p) < (b.r || 0.5) + 0.1)) || out.some((o) => dist(o, p) < a) || (loose < 5 && [...out, ...avoid].some((o) => near(p, o) < 0.34 - loose * 0.045)) || (seen && loose < 5 && !this.open(from, p))) continue; out.push(p); }
     }
     while (out.length < n) { const p = over[Math.floor(Math.random() * over.length)] || [(C[0][0] + C[2][0]) / 2, (C[0][1] + C[2][1]) / 2]; out.push([p[0] + (Math.random() - 0.5) * 0.3, p[1] + (Math.random() - 0.5) * 0.3]); } return out;
+  }
+  /** Tops of real furniture where something small can lie: near the edge, away from what already stands there. [[x, y, z], ...] */
+  shelves(room = this.room, from = this.p, lo = 0.35, hi = 1.3) {
+    const out = [], stuff = this.halls.rooms.get(room)?.things || []; for (const s of this.solids || []) { if (s.room !== room || s.high < lo || s.high > hi || !['table', 'dresser', 'bench', 'piano', 'other', 'couch', 'bed'].includes(s.type)) continue; const xs = s.map((c) => c[0]), zs = s.map((c) => c[1]);
+      for (let x = Math.min(...xs) + 0.1; x < Math.max(...xs); x += 0.14) for (let z = Math.min(...zs) + 0.1; z < Math.max(...zs); z += 0.14) { const p = [x, z]; if (!pointInPoly(p, s) || distToOutline(p, s) < 0.09 || distToOutline(p, s) > 0.3 || this.solids.some((k) => k !== s && k.high > s.high + 0.03 && pointInPoly(p, k)) || stuff.some((m) => Math.abs(m[1] - s.high) < 0.1 && Math.hypot(m[0] - x, m[2] - z) < m[3])) continue; if (this.open(from, p)) out.push([x, s.high, z]); } }
+    return out.sort(() => Math.random() - 0.5);
   }
   /** Keeps something that drifts inside the room it is in. */
   inside(p, was, room = this.room) { const C = this.house.rooms.find((r) => r.id === room).corners, q = [p[0], p[2]]; if (pointInPoly(q, C) && distToOutline(q, C) > 0.13) return p; const m = this.spots(1, { room, min: 0, seen: false, furniture: false })[0], d = [m[0] - was[0], m[1] - was[2]], l = Math.hypot(...d) || 1; return [was[0] + d[0] / l * 0.01, p[1], was[2] + d[1] / l * 0.01]; }
@@ -141,7 +147,7 @@ export class Stage {
     let best = null, score = Infinity; const { ray } = this; if (ray && active && !this.board.open) for (const t of this.targets) { if (!t.live) continue; const c = this.where(t), v = c.map((k, i) => k - ray.o[i]), along = v[0] * ray.d[0] + v[1] * ray.d[1] + v[2] * ray.d[2]; if (along < 0.05 || along > t.reach) continue; const off = Math.hypot(...v.map((k, i) => k - ray.d[i] * along)), room = t.r + 0.05 + along * 0.05 + (this.best === t ? 0.06 : 0); if (off > room || (!t.through && !this.open(this.p, [c[0], c[2]]))) continue; const s = off / room + along * 0.05 + (this.best === t && held ? -1 : 0) + (t.low ? 0.7 : 0); if (s < score) { score = s; best = t; } }
     if (best !== this.best) { if (best) this.app.input.pulse(0.15, 14); this.best = best; }
     const casting = held && best && !best.tap; if (casting) { best.part += dt / best.hold; best.on?.(dt, best.part); if (best.part >= 1) { best.part = 0; const t = best; if (!t.keep) this.remove(t); t.run?.(t); } } for (const t of this.targets) if (!(casting && t === best)) t.part = Math.max(0, t.part - dt * 0.6);
-    const c = best && this.where(best); this.ring.update(dt, this.t, best && !best.plain ? c : null, best ? Math.max(0.09, best.r * 1.35) : 0.1, best?.part || 0, best?.colour || [1, 1, 1], this.eye); this.label.update(dt, best && best.title ? [c[0], c[1] + Math.max(0.12, best.r * 1.35) + 0.07, c[2]] : null, best?.title, best?.line, this.eye); return casting ? best : null;
+    const c = best && this.where(best); this.ring.update(dt, this.t, best && !best.plain ? c : null, best ? Math.max(0.09, best.r * 1.35) : 0.1, best?.part || 0, best?.colour || [1, 1, 1], this.eye); const H = this.hint; if (H) this.label.update(dt, [H.p[0], H.p[1] + (H.up ?? 0.06), H.p[2]], H.title, H.line, this.eye); else this.label.update(dt, best && best.title ? [c[0], c[1] + Math.max(0.12, best.r * 1.35) + 0.07, c[2]] : null, best?.title, best?.line, this.eye); return casting ? best : null;
   }
 
   // ---------- the way there ----------
