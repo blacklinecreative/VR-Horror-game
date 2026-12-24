@@ -13,6 +13,7 @@ export class DesktopInput {
     this.head = new THREE.Matrix4(); this.hasHead = true;
     this.point = { ok: true, solid: true, matrix: new THREE.Matrix4(), tip: new THREE.Vector3(), origin: new THREE.Vector3(), dir: new THREE.Vector3() };
     this.menu = { ok: false, pos: new THREE.Vector3() };
+    const hand = (side) => ({ ok: true, p: new THREE.Vector3(), q: new THREE.Quaternion(), trigger: false, grip: false, side }); this.hands = { main: hand('r'), off: hand('l') }; this.cut = { t: 9, n: 0 };
     const typing = (e) => e.target instanceof HTMLInputElement;
     addEventListener('keydown', (e) => {
       if (e.repeat || typing(e) || e.ctrlKey || e.metaKey) return;
@@ -24,7 +25,7 @@ export class DesktopInput {
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     dom.addEventListener('mousedown', (e) => {
-      if (document.pointerLockElement === dom) { if (e.button === 0) { this.queue.push('trigger'); this.mouse = true; } } else dom.requestPointerLock()?.catch?.(() => {});
+      if (document.pointerLockElement === dom) { if (e.button === 0) { this.queue.push('trigger'); this.mouse = true; if (this.cut.t > 0.55) this.cut = { t: 0, n: this.cut.n + 1 }; } } else dom.requestPointerLock()?.catch?.(() => {});
     });
     addEventListener('mouseup', () => { this.mouse = false; });
     addEventListener('mousemove', (e) => {
@@ -70,7 +71,15 @@ export class DesktopInput {
     this.point.tip.set(...applyRigid(M, this.target()));
     this.point.origin.setFromMatrixPosition(this.head); this.point.dir.set(0, 0, -1).transformDirection(this.head);
     this.point.matrix.copy(this.head).multiply(new THREE.Matrix4().makeTranslation(0.16, -0.18, -0.25)); // torch hand
-    return this.queue.splice(0);
+    this.fists(dt); return this.queue.splice(0);
+  }
+  /** Pretend hands: a click swings (each time another cut), F holds the weapon up to block, Q stabs. */
+  fists(dt) {
+    const { main, off } = this.hands; if (this.puppet) return this.puppet(this.hands, dt); const C = this.cut; C.t += dt; if (this.keys.has('KeyQ') && C.t > 0.6) this.cut = { t: 0, n: C.n, stab: true };
+    const s = Math.min(1, C.t / 0.5), live = s < 1, u = live ? (s < 0.35 ? -0.35 * Math.sin(s / 0.35 * Math.PI / 2) : -0.35 + 1.35 * Math.min(1, (s - 0.35) / 0.32) ** 1.4 * (s > 0.75 ? 1 - (s - 0.75) * 2.6 : 1)) : 0, side = C.n % 2 ? 1 : -1, E = new THREE.Euler(0, 0, 0, 'YXZ');
+    let p = [0.20, -0.42, -0.42], r = [0.75, 0.15, 0]; if (this.keys.has('KeyF')) { p = [0.24, -0.16, -0.50]; r = [0.25, 1.35, 0.2]; } else if (live && C.stab) { p = [0.12, -0.32, -0.36 - 0.34 * Math.max(0, u)]; r = [0.10, 0.05, 0]; } else if (live) { p = [0.20 + side * 0.10 - side * 0.34 * u, -0.30 - 0.12 * u, -0.42 - 0.16 * Math.max(0, u)]; r = [0.95 - 1.05 * u, side * (1.45 * u - 0.55), side * -0.9]; }
+    const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.yaw + this.refFromReal.yaw), at = new THREE.Vector3().setFromMatrixPosition(this.head); main.p.set(...p).applyQuaternion(turn).add(at); main.q.setFromEuler(E.set(...r)).premultiply(turn); main.trigger = this.held; main.grip = this.squeezed;
+    const down = new THREE.Vector3(0, 0, 1).applyQuaternion(main.q); off.p.copy(main.p).addScaledVector(down, 0.20); off.q.copy(main.q); if (this.apart) { off.p.set(-0.24, -0.34, -0.46).applyQuaternion(turn).add(at); off.q.setFromEuler(E.set(1.35, 0, 0)).premultiply(turn); }
   }
   pulse() {}
 }

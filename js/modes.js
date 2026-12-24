@@ -6,6 +6,8 @@ export const MODES = [
     line: 'Every doorway opens onto another great hall. Take quests, learn spells and hatch a dragon.', tag: 'Play now' },
   { id: 'heist', name: 'The Heist', ready: true, load: () => import('./heist-game.js'), font: '400 1em "Limelight"', size: 1.12, accent: '#ff5a48', dark: '#040914',
     line: 'Your home is a museum at night. Slip past the lasers and walk out with the diamond.', tag: 'Play now' },
+  { id: 'duel', name: 'The Duel', ready: true, load: () => import('./duel-game.js'), font: '700 1em "Cinzel Decorative"', size: 1, accent: '#7fc4ff', dark: '#080b16',
+    line: 'Shardblade against Shardblade. Crack his plate, watch the light pour out, and finish it.', tag: 'Play now' },
   { id: 'tiny', name: 'Tiny World', ready: false, font: '800 1em "Baloo 2"', size: 1.16, accent: '#ffd34d', dark: '#0f3a3b',
     line: 'A whole town lives on your furniture. Lean in, help them out and watch it grow.', tag: 'Not built yet' },
 ];

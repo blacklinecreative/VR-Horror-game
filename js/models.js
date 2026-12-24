@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const V = 1, url = (file) => new URL(`../assets/${file}?v=${V}`, import.meta.url).href;
-async function grab(file, kind) {
+export async function grab(file, kind) {
   for (let i = 0; ; i++) { try { const r = await fetch(url(file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return await r[kind](); } catch (e) { if (i) throw e; } }
 }
 

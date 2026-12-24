@@ -11,11 +11,12 @@ export class XRInput {
     this.head = new THREE.Matrix4(); this.hasHead = false;
     this.point = { ok: false, matrix: new THREE.Matrix4(), tip: new THREE.Vector3(), origin: new THREE.Vector3(), dir: new THREE.Vector3(), solid: false };
     this.menu = { ok: false, pos: new THREE.Vector3() };
+    const hand = () => ({ ok: false, p: new THREE.Vector3(), q: new THREE.Quaternion(), trigger: false, grip: false, side: 'r' }); this.hands = { main: hand(), off: hand() }; // where the fists really are, for holding things
   }
 
   update(frame) {
     const actions = [], session = this.renderer.xr.getSession(), ref = this.renderer.xr.getReferenceSpace();
-    this.point.ok = this.menu.ok = false; this.pads = {}; this.held = false; this.squeezed = false;
+    this.point.ok = this.menu.ok = this.hands.main.ok = this.hands.off.ok = false; this.pads = {}; this.held = false; this.squeezed = false;
     if (!frame || !session || !ref) return actions;
     const vp = frame.getViewerPose(ref);
     this.hasHead = !!vp;
@@ -24,7 +25,8 @@ export class XRInput {
       if (!src.gamepad || src.targetRayMode !== 'tracked-pointer' || src.hand) continue;
       const main = src.handedness === this.settings.hand || (session.inputSources.length === 1);
       this.pads[main ? 'main' : 'menu'] = src.gamepad;
-      const pose = frame.getPose(src.targetRaySpace, ref);
+      const pose = frame.getPose(src.targetRaySpace, ref), H = this.hands[main ? 'main' : 'off'], grip = src.gripSpace && frame.getPose(src.gripSpace, ref);
+      if (grip) { H.ok = true; H.p.copy(grip.transform.position); H.q.copy(grip.transform.orientation); H.trigger = !!src.gamepad.buttons[0]?.pressed; H.grip = !!src.gamepad.buttons[1]?.pressed; H.side = src.handedness === 'left' ? 'l' : 'r'; }
       if (pose) {
         if (main) {
           const m = this.point.matrix.fromArray(pose.transform.matrix);

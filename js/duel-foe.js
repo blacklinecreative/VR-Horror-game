@@ -1,15 +1,15 @@
 // The opponent's body: where he stands, how he holds and swings his weapon, how he takes a hit and how he goes down.
 import * as THREE from 'three';
 import { Fighter, WEAR } from './duel-body.js';
-import { Brain, GUARDS, parry, slerp, Strike, target, vec, WEAPONS } from './duel-moves.js';
+import { Brain, GUARDS, parry, Plate, slerp, Strike, target, vec, WEAPONS } from './duel-moves.js';
 
 const V3 = THREE.Vector3, E = new THREE.Euler(0, 0, 0, 'YXZ'), { mix, unit, clamp, smooth, add, sub, len } = vec, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), arr = (v) => [v.x, v.y, v.z];
 export const WALK = 1.05; // metres a second: nobody runs in this game
 
 export class Foe {
-  constructor(C, level, weapon, at, yaw) {
-    this.C = C; this.L = level; this.id = weapon; this.W = WEAPONS[weapon]; this.body = new Fighter(C.renderer, C.data, C.shared, { wear: WEAR[level.wear], size: level.size, ...level.look }); this.brain = new Brain(level, weapon); this.at = [...at]; this.v = [0, 0]; this.yaw = yaw; this.health = level.health; this.dead = false; this.t = Math.random() * 9; this.jolt = [0, 0]; this.joltV = [0, 0]; this.bob = 0; this.cape = 0.1; this.capeV = 0;
-    this.weapon = C.gear.weapon(weapon); this.shield = this.W.shield ? C.gear.shield(level.id === 'champion' ? [0.5, 0.28, 0.28] : [0.85, 0.85, 0.9]) : null; C.root.add(this.body.group, this.weapon, ...(this.shield ? [this.shield] : [])); const G = GUARDS[this.brain.guard]; this.m = { hand: [...G.hand], dir: unit(G.dir), edge: [0, 0, 1], twist: G.twist, lean: G.lean }; this.off = { p: [0.22, 1.2, 0.36], n: [0.2, 0, 1] };
+  constructor(C, level, weapon, at, yaw, shard = null) {
+    this.C = C; this.L = level; this.id = weapon; this.W = WEAPONS[weapon]; this.body = new Fighter(C.renderer, C.data, C.shared, { wear: WEAR[shard ? 'shards' : level.wear], size: level.size, ...(shard || level).look }); this.body.clean(); this.shard = shard; this.plate = shard ? new Plate(shard.plate) : null; this.wounds = {}; this.brain = new Brain(level, weapon); this.at = [...at]; this.v = [0, 0]; this.yaw = yaw; this.health = level.health; this.dead = false; this.t = Math.random() * 9; this.jolt = [0, 0]; this.joltV = [0, 0]; this.bob = 0; this.cape = 0.1; this.capeV = 0;
+    this.weapon = C.gear.weapon(weapon, shard?.blade || 0); this.shield = this.W.shield ? C.gear.shield(level.id === 'champion' ? [0.5, 0.28, 0.28] : [0.85, 0.85, 0.9]) : null; C.root.add(this.body.group, this.weapon, ...(this.shield ? [this.shield] : [])); const G = GUARDS[this.brain.guard]; this.m = { hand: [...G.hand], dir: unit(G.dir), edge: [0, 0, 1], twist: G.twist, lean: G.lean }; this.off = { p: [0.22, 1.2, 0.36], n: [0.2, 0, 1] };
     this.feet = { l: this.foot(1), r: this.foot(-1) }; this.grip = new V3(); this.tip = new V3(); this.was = { grip: new V3(), tip: new V3() }; this.arm = { r: true, l: true }; this.swing = 0; this.struck = true; this.scale = level.size; this.pose(0); this.was.grip.copy(this.grip); this.was.tip.copy(this.tip); this.head = new V3(0, 1.8, 0);
   }
   get forward() { return [Math.sin(this.yaw), Math.cos(this.yaw)]; }

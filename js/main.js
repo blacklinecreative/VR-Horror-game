@@ -17,7 +17,7 @@ const settings = { hand: 'right', wide: false };
 try { const s = JSON.parse(localStorage.getItem('asylum.settings')); if (s?.hand === 'left') settings.hand = 'left'; settings.wide = s?.wide === true; if ([0, 1, 2].includes(s?.detail)) settings.detail = s.detail; settings.nearFurniture = s?.nearFurniture === true; } catch { /* use defaults */ }
 const saveSettings = () => { try { localStorage.setItem('asylum.settings', JSON.stringify(settings)); } catch { /* not critical */ } };
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' });
 renderer.setClearColor(0x000000, 0);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;

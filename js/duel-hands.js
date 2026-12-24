@@ -1,0 +1,96 @@
+// The player in a duel: a body in armour that follows the headset and both hands, and a weapon with real weight.
+// The grip is always exactly where the controller is. The blade behind it has to be brought round, and it stops where it hits.
+import * as THREE from 'three';
+import { Fighter, WEAR } from './duel-body.js';
+import { ARROW, Plate, WEAPONS } from './duel-moves.js';
+
+const V3 = THREE.Vector3, Q4 = THREE.Quaternion, UP = new V3(0, 1, 0), M = new THREE.Matrix4(), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), frame = (e, d) => { const x = e.clone().addScaledVector(d, -e.dot(d)).normalize(); return new Q4().setFromRotationMatrix(M.makeBasis(x, d, x.clone().cross(d))); };
+const OPEN = ['bascinet', 'visor', 'cape', 'spikes', 'gorget', 'mail', 'greathelm', 'head', 'eyes', 'brows', 'hair']; // never in front of the player's own eyes
+/** What the player wears against each kind of opponent. */
+const MINE = { shard: { wear: 'shards', cloth: [0.05, 0.06, 0.10], steel: [0.42, 0.47, 0.56], trim: [0.85, 0.72, 0.42] }, steel: { wear: 'knight', cloth: [0.06, 0.09, 0.18], steel: [0.62, 0.64, 0.70], trim: [0.8, 0.62, 0.34] } };
+
+/** A thing that turns after the hand like something with weight: a spring on its direction. */
+export class Swing {
+  constructor() { this.q = new Q4(); this.w = new V3(); this.weak = 0; }
+  /** speed: how quickly it follows, in radians a second. */
+  step(dt, to, speed) {
+    this.weak = Math.max(0, this.weak - dt); const k = this.weak > 0 ? speed * 0.28 : speed, n = Math.max(1, Math.ceil(dt * 240)), h = dt / n, r = new Q4(), a = new V3();
+    for (let i = 0; i < n; i++) { r.copy(this.q).invert().premultiply(to); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); const s = Math.hypot(r.x, r.y, r.z), t = 2 * Math.atan2(s, r.w); a.set(r.x, r.y, r.z).multiplyScalar(s > 1e-6 ? t / s : 2); this.w.addScaledVector(a, k * k * h).multiplyScalar(Math.exp(-1.7 * k * h)); const l = this.w.length(); if (l > 60) this.w.multiplyScalar(60 / l); if (l > 1e-5) this.q.premultiply(r.setFromAxisAngle(a.copy(this.w).divideScalar(l), Math.min(l, 60) * h)).normalize(); }
+  }
+  /** It ran into steel: it springs back, and for a moment the hand has little say. */
+  bounce(k = 0.3, seconds = 0.15) { this.w.multiplyScalar(-k); this.weak = seconds; }
+  drag(k = 0.55) { this.w.multiplyScalar(k); this.weak = Math.max(this.weak, 0.05); }
+}
+
+export class Hero {
+  /** C: the same things a Foe gets. */
+  constructor(C) { this.C = C; this.swing = new Swing(); this.p = new V3(); this.v = new V3(); this.head = new V3(0, 1.6, 0); this.stand = 0; this.yaw = 0; this.arm = { l: true, r: true }; this.health = 100; this.wounds = {}; this.samples = []; this.arrows = []; this.feet = null; this.side = 'r'; this.fresh = true; this.speed = 0; this.cutId = 0; this.idle = 9; this.shake = 0; }
+
+  /** Puts armour on. shard: Shardplate that lights up in `glow`. */
+  arrive(shard, glow = [0.4, 0.7, 1]) { this.leave(); const L = shard ? { ...MINE.shard, glow } : MINE.steel; this.look = L; this.plate = shard ? new Plate(1.15) : null; this.body = new Fighter(this.C.renderer, this.C.data, this.C.shared, { ...L, wear: WEAR[L.wear].filter((k) => !OPEN.includes(k)) }); this.body.clean(); this.C.root.add(this.body.group); this.health = 100; this.wounds = {}; this.arm = { l: true, r: true }; this.feet = null; this.dead = false; }
+  leave() { if (!this.body) return; this.body.gone = true; this.C.root.remove(this.body.group); this.body.dispose(); this.body = null; }
+  take(id, blade = 0) {
+    this.lay(); this.id = id; this.blade = blade; const W = this.W = WEAPONS[id]; this.weapon = this.C.gear.weapon(id, blade); this.C.root.add(this.weapon); if (W.shield) { this.shield = this.C.gear.shield([0.55, 0.62, 0.85]); this.C.root.add(this.shield); }
+    this.form = id === 'shard' ? 0 : 1; this.samples = []; for (const part of W.parts) { const n = part.kind === 'point' ? 1 : Math.max(2, Math.round((part.to - part.from) / 0.17)); for (let i = 0; i < n; i++) this.samples.push({ part, l: part.kind === 'point' ? part.to : part.from + (part.to - part.from) * (i + 0.5) / n, was: new V3(), now: new V3() }); } this.samples.sort((a, b) => b.l - a.l); this.fresh = true; this.both = false; if (id === 'shard') { this.trail ||= new Trail(); this.C.root.add(this.trail.mesh); this.trail.clear(this.weapon.glow); }
+  }
+  lay() { for (const k of ['weapon', 'shield']) if (this[k]) { this.C.root.remove(this[k]); this[k] = null; } if (this.trail) this.C.root.remove(this.trail.mesh); if (this.hand) this.C.root.remove(this.hand); this.hand = null; for (const a of this.arrows) this.C.root.remove(a.o); this.arrows = []; this.W = null; this.id = null; }
+
+  /** hands: { main, off } in the house frame, each { ok, p, q, trigger, side } or not ok. */
+  update(dt, head, look, hands) {
+    this.head.copy(head); this.stand = this.stand ? Math.max(this.stand, Math.min(2.1, head.y)) : Math.max(1.35, head.y); let { main, off } = hands; if (main.ok && !this.arm[main.side]) [main, off] = [off, main]; if (off.ok && !this.arm[off.side]) off = { ok: false }; this.main = main; this.off = off;
+    if (this.W) { if (this.W.bow) this.archery(dt, main, off); else this.wield(dt, main, off); } if (this.body) this.wear(dt, look); this.idle += dt; this.shake = Math.max(0, this.shake - dt * 3);
+  }
+  wield(dt, main, off) {
+    const { W, swing } = this; if (!main.ok) return; const d = new V3(0, 0, -1).applyQuaternion(main.q), e = new V3(0, -1, 0).applyQuaternion(main.q); this.side = main.side;
+    // The second hand takes hold by itself when it is on the shaft, and then both hands steer
+    if (W.hands === 2 && off.ok) { const a = off.p.clone().sub(main.p), L = a.length(), way = W.lead ? 1 : -1, dir = a.clone().divideScalar(L || 1).multiplyScalar(way), near = dir.dot(d), span = W.lead ? [0.16, 0.95] : [0.06, W.tail + 0.16]; this.both = this.both ? near > 0.45 && L < span[1] + 0.14 && L > 0.045 : near > 0.86 && L > span[0] && L < span[1]; if (this.both) d.lerp(dir, clamp((L - 0.05) / 0.10, 0, 1)).normalize(); } else this.both = false;
+    const to = frame(e, d), speed = W.swing[this.both ? 1 : 0]; if (this.fresh) { swing.q.copy(to); swing.w.set(0, 0, 0); this.p.copy(main.p); } this.v.lerp(main.p.clone().sub(this.p).divideScalar(Math.max(dt, 0.004)), 0.65); this.p.copy(main.p); swing.step(dt, to, speed);
+    this.dir = new V3(0, 1, 0).applyQuaternion(swing.q); this.edge = new V3(1, 0, 0).applyQuaternion(swing.q); this.weapon.position.copy(this.p); this.weapon.quaternion.copy(swing.q); for (const s of this.samples) { s.was.copy(s.now); s.now.copy(this.p).addScaledVector(this.dir, s.l); if (this.fresh) s.was.copy(s.now); }
+    this.a = this.p.clone().addScaledVector(this.dir, W.parry[0]); this.b = this.p.clone().addScaledVector(this.dir, W.length); this.tipV = this.at(W.length); const was = this.speed; this.speed = this.tipV.length(); if (this.speed > 3 && was <= 3) { this.cutId++; this.landed = false; this.C.on('swish', this, this.speed); } if (was > 3 && this.speed <= 3) this.idle = this.landed ? 9 : 0; this.fresh = false;
+    if (this.form < 1) { this.form = Math.min(1, this.form + dt / 1.1); this.weapon.material.uniforms.uForm.value = this.form; } this.trail?.step(dt, this.p.clone().addScaledVector(this.dir, 0.35), this.b, this.id === 'shard' ? clamp((this.speed - 3.5) / 9, 0, 1) : 0);
+    if (this.shield) { this.shield.visible = off.ok; if (off.ok) { const n = new V3(0, -1, 0).applyQuaternion(off.q), u = new V3(0, 0, -1).applyQuaternion(off.q), k = 1 - Math.exp(-dt * 26); this.shieldN = (this.shieldN || n.clone()).lerp(n, k).normalize(); this.shieldU = (this.shieldU || u.clone()).lerp(u, k); this.shieldU.addScaledVector(this.shieldN, -this.shieldU.dot(this.shieldN)).normalize(); this.shield.position.copy(off.p).addScaledVector(this.shieldN, 0.075); this.shield.quaternion.setFromRotationMatrix(M.makeBasis(this.shieldU.clone().cross(this.shieldN), this.shieldU, this.shieldN)); this.shield.normal = this.shieldN; } }
+  }
+  /** How fast the weapon moves `l` metres from the grip. */
+  at(l) { return this.swing.w.clone().cross(this.dir.clone().multiplyScalar(l)).add(this.v); }
+
+  // ---------- the bow: an arrow from over the shoulder, onto the string, pull, let go ----------
+
+  archery(dt, main, off) {
+    if (!off.ok) { [main, off] = [off, main]; if (!off.ok) return; } const up = new V3(0, 0, -1).applyQuaternion(off.q), fwd = new V3(0, -1, 0).applyQuaternion(off.q), held = main.ok && main.trigger, pulling = this.nocked && held; this.side = main.side || 'r';
+    if (pulling) { const f = off.p.clone().sub(main.p), L = f.length(); if (L > 0.16) fwd.copy(f.divideScalar(L)); up.addScaledVector(fwd, -up.dot(fwd)).normalize(); } const x = up.clone().cross(fwd).normalize(), q = new Q4().setFromRotationMatrix(M.makeBasis(x, x.clone().cross(fwd).negate(), fwd)); if (this.fresh) this.swing.q.copy(q); this.swing.q.slerp(q, 1 - Math.exp(-dt * 34)); this.p.copy(off.p); this.weapon.position.copy(off.p); this.weapon.quaternion.copy(this.swing.q); this.dir = new V3(0, 1, 0).applyQuaternion(this.swing.q); const F = new V3(0, 0, 1).applyQuaternion(this.swing.q); this.a = off.p.clone().addScaledVector(this.dir, -0.6); this.b = off.p.clone().addScaledVector(this.dir, 0.6); this.speed = 0; this.tipV = new V3(); this.fresh = false;
+    if (main.ok) {
+      const rel = main.p.clone().sub(this.head), back = -(rel.x * Math.sin(this.yaw) + rel.z * Math.cos(this.yaw)), reach = back > -0.05 && rel.y > -0.34 && rel.length() < 0.6; if (reach && !this.hand && !this.over) this.C.on('quiver', this); this.over = reach;
+      if (held && !this.gripWas && reach && !this.hand) { this.hand = this.C.gear.weapon('arrow'); this.C.root.add(this.hand); this.C.on('draw', this); } this.gripWas = held;
+    }
+    if (this.hand) {
+      const string = off.p.clone().addScaledVector(F, -0.12); if (!this.nocked && main.ok && held && main.p.distanceTo(string) < 0.15) { this.nocked = true; this.pull = 0; this.C.on('nock', this); }
+      if (this.nocked && held) { const L = clamp(main.p.distanceTo(off.p), 0.12, 0.74), was = this.pull; this.pull = L - 0.12; if (Math.floor(this.pull * 22) !== Math.floor(was * 22)) this.C.on('pull', this, this.pull); this.lay2(off.p.clone().addScaledVector(F, -L), F); this.C.gear.pull(this.weapon, new V3(0, 0, -L)); }
+      else if (this.nocked) { this.C.gear.pull(this.weapon, null); this.nocked = false; if (this.pull > 0.13) { const k = Math.min(1, this.pull / 0.52), a = { o: this.hand, p: this.hand.position.clone(), v: F.clone().multiplyScalar(ARROW.speed * (0.35 + 0.65 * k)), t: 0, live: true }; this.arrows.push(a); if (this.arrows.length > 16) { const old = this.arrows.shift(); old.o.parent?.remove(old.o); } this.hand = null; this.C.on('loose', this, k); } }
+      else if (main.ok && held) { const d = new V3(0, 0, -1).applyQuaternion(main.q), f = new V3(0, -1, 0).applyQuaternion(main.q); this.lay2(main.p.clone().addScaledVector(d, -0.02), d.lerp(f, 0.35).normalize()); } else { this.C.root.remove(this.hand); this.hand = null; }
+    }
+  }
+  lay2(p, d) { this.hand.position.copy(p); this.hand.quaternion.setFromUnitVectors(UP, d); }
+  /** Moves the arrows that are in the air. hit(arrow, from, to) returns true when one has stuck in something. */
+  fly(dt, hit) { for (const a of this.arrows) { if (!a.live) continue; a.t += dt; a.v.y -= 9.8 * dt; const d = a.v.clone().normalize(), from = a.p.clone().addScaledVector(d, ARROW.length * 0.6), next = a.p.clone().addScaledVector(a.v, dt), to = next.clone().addScaledVector(d, ARROW.length); if (hit(a, from, to)) { a.live = false; continue; } a.p.copy(next); if (to.y < 0.01) { a.live = false; this.C.on('stuck', this, a); } if (a.t > 4) { a.live = false; a.o.visible = false; } a.o.position.copy(a.p); a.o.quaternion.setFromUnitVectors(UP, d); } }
+
+  // ---------- the body ----------
+
+  wear(dt, look) {
+    const { body, head } = this, size = clamp(this.stand / 1.93, 0.72, 1.08), D = this.C.data, to = Math.atan2(look.x, look.z), h = this.W && this.main?.ok ? this.main.p.clone().sub(head) : null, lean = h && Math.hypot(h.x, h.z) > 0.25 ? clamp(turn(Math.atan2(h.x, h.z) - to) + (this.side === 'r' ? 0.35 : -0.35), -0.5, 0.5) * 0.4 : 0; if (this.feet === null) this.yaw = to; this.yaw += turn(to + lean - this.yaw) * Math.min(1, dt * 7);
+    const f = [Math.sin(this.yaw), Math.cos(this.yaw)], o = body.o, down = clamp((this.stand - head.y) / size, 0, 0.62); body.size = size; body.yaw = this.yaw; body.at.set(head.x - f[0] * (0.115 + down * 0.22), 0, head.z - f[1] * (0.115 + down * 0.22)); o.hips.set(0, D.rest[D.index.pelvis].y - 0.03 - down * 0.86, -down * 0.18); o.hipsQ.setFromEuler(new THREE.Euler(down * 0.35, 0, 0)); o.chestQ.setFromEuler(new THREE.Euler(0.04 + down * 0.9, 0, 0)); o.headQ.copy(o.chestQ);
+    const spot = (s) => [body.at.x + f[1] * 0.13 * s * size + f[0] * 0.05 * s, body.at.z - f[0] * 0.13 * s * size + f[1] * 0.05 * s]; this.feet ||= { l: { s: 1, p: spot(1), t: 1, yaw: this.yaw }, r: { s: -1, p: spot(-1), t: 1, yaw: this.yaw } };
+    for (const [k, other] of [['l', 'r'], ['r', 'l']]) { const F = this.feet[k], w = spot(F.s), far = Math.hypot(w[0] - F.p[0], w[1] - F.p[1]) + Math.abs(turn(this.yaw - F.yaw)) * 0.15; if (F.t >= 1 && far > 0.14 && this.feet[other].t >= 0.6) { F.t = 0; F.from = [...F.p]; } if (F.t < 1) { F.t = Math.min(1, F.t + dt / 0.24); const q = F.t * F.t * (3 - 2 * F.t); F.p = [F.from[0] + (w[0] - F.from[0]) * q, F.from[1] + (w[1] - F.from[1]) * q]; F.yaw += turn(this.yaw - F.yaw) * Math.min(1, dt * 12); } const y = F.t < 1 ? Math.sin(Math.PI * F.t) * 0.06 : 0; o.feet[k] = { p: body.in(new V3(F.p[0], y, F.p[1])), yaw: turn(F.yaw - this.yaw) + F.s * 0.16, pitch: 0 }; }
+    const local = (v) => v.clone().applyAxisAngle(UP, -this.yaw), put = (H, d, e) => ({ p: body.in(H.p.clone()), d: local(d), e: local(e) }); o.hands.l = o.hands.r = null; const own = (H) => [new V3(0, 0, -1).applyQuaternion(H.q), new V3(0, -1, 0).applyQuaternion(H.q)];
+    const { main, off } = this; if (main?.ok) { const [d, e] = own(main); o.hands[main.side] = this.dir && this.W && !this.W.bow ? put(main, this.dir, this.edge) : put(main, d, e); } if (off?.ok) { const [d, e] = own(off); if (this.both) { const at = this.p.clone().addScaledVector(this.dir, off.p.clone().sub(this.p).dot(this.dir)); o.hands[off.side] = put({ p: at }, this.dir, this.edge); } else o.hands[off.side] = put(off, d, e); }
+    for (const s of ['l', 'r']) if (!this.arm[s]) o.hands[s] = null; body.solve(); this.chest = body.bone('spine_03', this.chest || new V3()); this.hip = body.bone('pelvis', this.hip || new V3());
+  }
+  dispose() { this.lay(); this.leave(); this.trail?.dispose(); }
+}
+
+/** The arc of light that a Shardblade leaves in the air. */
+export class Trail {
+  constructor(n = 16) { this.n = n; this.list = []; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('glow', new THREE.BufferAttribute(new Float32Array(n * 2), 1).setUsage(THREE.DynamicDrawUsage)); const idx = []; for (let i = 0; i < n - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(idx); this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uLight: { value: new V3(0.4, 0.7, 1) } }, vertexShader: 'attribute float glow; varying float vG; void main() { vG = glow; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying float vG; uniform vec3 uLight; void main() { gl_FragColor = vec4( uLight * vG * vG, 1.0 ); }' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 13; this.mesh.visible = false; }
+  clear(glow) { this.list.length = 0; if (glow) this.mesh.material.uniforms.uLight.value.set(...glow); this.mesh.visible = false; }
+  step(dt, a, b, k) { for (const s of this.list) s.k *= Math.exp(-dt * 13); this.list.unshift({ a: a.clone(), b: b.clone(), k }); if (this.list.length > this.n) this.list.pop(); const P = this.mesh.geometry.attributes.position, G = this.mesh.geometry.attributes.glow; let top = 0; for (let i = 0; i < this.n; i++) { const s = this.list[Math.min(i, this.list.length - 1)], f = 1 - i / (this.n - 1); P.setXYZ(i * 2, s.a.x, s.a.y, s.a.z); P.setXYZ(i * 2 + 1, s.b.x, s.b.y, s.b.z); G.setX(i * 2, s.k * f * 0.12); G.setX(i * 2 + 1, s.k * f * 0.62); top = Math.max(top, s.k); } P.needsUpdate = G.needsUpdate = true; this.mesh.visible = top > 0.02; }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}

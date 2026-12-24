@@ -13,7 +13,7 @@ export class Sound {
   more() { if (this.asked) return; this.asked = true; const idle = this.done; this.todo.push(...NAMES.filter((n) => !CORE.includes(n))); if (idle) this.work(); }
 
   /** Switches the recordings on (the asylum) or off. Until one has arrived, or if it never does, its generated sound is used. */
-  record(on) { if (on && !this.takes) { this.takes = new Takes(); this.takes.load(); } else if (!on && this.takes) { for (const k of Object.keys(this.layers || {})) this.cut(k); this.takes.stop(); this.takes = null; } }
+  record(on, set = 'asylum') { if (on && !this.takes) { this.takes = new Takes(set); this.takes.load(); } else if (!on && this.takes) { for (const k of Object.keys(this.layers || {})) this.cut(k); this.takes.stop(); this.takes = null; } }
 
   /** Browsers only allow sound after a tap or click, so call this from one. */
   unlock() {
@@ -120,4 +120,4 @@ export class Sound {
 }
 
 /** Which generated sound helps out while a recording is on its way. Empty: rather nothing. */
-const STAND_IN = { near: 'breath', words: 'whisper', cry: 'moan', giggle: 'whisper', hum: 'moan', slam: 'clang', pipes: 'scrape', flee: 'moan', flicker: 'dying', page: 'rustle', swell: '', rise: '' };
+const STAND_IN = { near: 'breath', words: 'whisper', cry: 'moan', giggle: 'whisper', hum: 'moan', slam: 'clang', pipes: 'scrape', flee: 'moan', flicker: 'dying', page: 'rustle', swell: '', rise: '', clash: 'clang', plate: 'clang', shield: 'slam', swing: 'rustle', sand: 'step', flesh: 'step', crack: 'click', shatter: 'burst', cheer: '', horn: '', boo: '', fall: 'slam', effort: 'breath', pain: 'hurt', death: 'hurt', summon: 'swell', chime: 'chime', loose: 'click', stick: 'click', bend: 'creak', quiver: 'rustle', draw: 'scrape' };
