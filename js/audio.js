@@ -28,11 +28,15 @@ export class Sound {
   wire() {
     const { ctx } = this, limit = ctx.createDynamicsCompressor(); // keeps the loudest scream at a level that cannot hurt
     limit.threshold.value = -12; limit.ratio.value = 14; limit.attack.value = 0.002; limit.release.value = 0.15; const out = ctx.createGain(); out.gain.value = 0.88; limit.connect(out).connect(ctx.destination);
-    this.master = ctx.createGain(); this.master.gain.value = 0; this.master.connect(limit);
+    this.master = ctx.createGain(); this.master.gain.value = 0; this.ear = ctx.createBiquadFilter(); this.ear.type = 'lowpass'; this.ear.frequency.value = 20000; this.ear.Q.value = 0.5; this.master.connect(this.ear).connect(limit); this.self = ctx.createGain(); this.self.gain.value = 0; this.self.connect(limit);
     const room = ctx.createConvolver(), parts = echo(ctx.sampleRate), b = ctx.createBuffer(2, parts[0].length, ctx.sampleRate); parts.forEach((p, i) => b.copyToChannel(p, i)); room.buffer = b;
     this.wet = ctx.createGain(); this.wet.gain.value = 0.55; this.wet.connect(room).connect(this.master);
     this.hum = ctx.createGain(); this.hum.gain.value = 0; this.hum.connect(this.master);
   }
+  /** What is over the player's ears: a helmet, or a blow to the head. hz: nothing above it gets through. */
+  muffle(hz = 20000, lag = 0.12) { if (this.live) this.ear.frequency.setTargetAtTime(hz, this.ctx.currentTime, lag); }
+  /** Ringing ears, softly. */
+  ringing(gain = 0.02, seconds = 2.6) { if (!this.live) return; const { ctx } = this, t = ctx.currentTime, g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0002, t + seconds); g.connect(this.self); for (const hz of [2960, 2977]) { const o = ctx.createOscillator(); o.frequency.value = hz; o.connect(g); o.start(t); o.stop(t + seconds); o.onended = () => g.disconnect(); } }
   /** `name`: a sound's name, or a recording that is already unpacked. */
   buffer(name) {
     if (typeof name !== 'string') return name;
@@ -44,7 +48,7 @@ export class Sound {
   get live() { return this.ctx?.state === 'running' && !!this.master; }
 
   /** Fades everything except the wall-warning heartbeat, for pausing. */
-  hush(quiet) { if (!this.live || quiet === this.quiet) return; this.quiet = quiet; this.master.gain.setTargetAtTime(quiet ? 0 : 1, this.ctx.currentTime, quiet ? 0.05 : 0.4); }
+  hush(quiet) { if (!this.live || quiet === this.quiet) return; this.quiet = quiet; for (const m of [this.master, this.self]) m.gain.setTargetAtTime(quiet ? 0 : 1, this.ctx.currentTime, quiet ? 0.05 : 0.4); }
 
   /** Low background rumble; grows with the tension. */
   ambience(amount) {
@@ -65,15 +69,16 @@ export class Sound {
 
   /**
    * `at` = [x, y, z] or null for "in your head". `d` metres and `doors` in between make it fainter and duller. `from`: seconds to skip.
+   * `own`: made by the player's own body, so nothing muffles it.
    * `must`: plays even when a lot is going on. Returns { stop(seconds), seconds } or false.
    */
-  play(name, at = null, { gain = 1, d = 0, doors = 0, rate = 1, delay = 0, from = 0, must = false } = {}) {
+  play(name, at = null, { gain = 1, d = 0, doors = 0, rate = 1, delay = 0, from = 0, must = false, own = false } = {}) {
     if (!this.live || (!must && this.voices > (this.takes ? 13 : 9))) return false; const b = this.buffer(name); if (!b) return false;
     const { ctx } = this, s = ctx.createBufferSource(), g = ctx.createGain(), near = at ? Math.min(1, 1.3 / Math.max(0.6, d)) : 1, loud = gain * near * 0.72 ** doors;
     s.buffer = b; s.playbackRate.value = rate; g.gain.value = loud; let out = s;
     if (doors || d > 3) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(320, 9000 * 0.42 ** doors * Math.min(1, 4 / Math.max(1, d))); out = out.connect(f); }
-    out.connect(g); if (at) g.connect(this.spot(at)).connect(this.master); else g.connect(this.master);
-    const w = ctx.createGain(); w.gain.value = 0.25 + Math.min(0.6, d * 0.06 + doors * 0.15); g.connect(w).connect(this.wet);
+    out.connect(g); if (at) g.connect(this.spot(at)).connect(this.master); else g.connect(own ? this.self : this.master); // own: heard from inside, like breath
+    const w = ctx.createGain(); w.gain.value = own ? 0.05 : 0.25 + Math.min(0.6, d * 0.06 + doors * 0.15); g.connect(w).connect(this.wet);
     this.voices++; s.onended = () => { this.voices--; g.disconnect(); w.disconnect(); }; s.start(ctx.currentTime + delay, Math.min(from, b.duration - 0.05)); this.lastPlayed = name;
     return { seconds: (b.duration - from) / rate, stop: (t = 0.2) => { try { g.gain.setTargetAtTime(0, ctx.currentTime, t / 3); s.stop(ctx.currentTime + t * 1.6); } catch { /* it had ended */ } } };
   }
