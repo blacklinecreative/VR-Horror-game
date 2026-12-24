@@ -10,6 +10,7 @@ import { clearLine, field, nearest } from './paths.js';
 import { lightUp } from './people.js';
 import { clearance, safetyShape } from './safety.js';
 import { Scenery } from './scenery.js';
+import { clipOf, Spoken } from './spoken.js';
 
 const FONT = 'Figtree, system-ui, sans-serif';
 
@@ -39,29 +40,37 @@ export class Board {
 
 /** Someone talking: their name, their words and a mumbling voice. */
 export class Speech {
-  constructor(sound) { this.sound = sound; this.card = new Card(0.74, 0.27, 1200, 1.2, 0.36, 886); this.queue = []; this.now = null; this.end = 0; }
+  /** spoken: the recordings of the lines, if there are any (js/spoken.js). */
+  constructor(sound, spoken = null) { this.sound = sound; this.spoken = spoken; this.card = new Card(0.74, 0.27, 1200, 1.2, 0.36, 886); this.queue = []; this.now = null; this.end = 0; }
   /** lines: [[who, text], ...]. `wait`: each line stays until the trigger is pulled. who: { name, voice, colour, at() }. */
-  say(lines, wait = false, done = null) { const all = lines.map(([who, text], i) => ({ who, text, wait, done: i === lines.length - 1 ? done : null })); this.queue.push(...all); }
+  say(lines, wait = false, done = null) { const all = lines.map(([who, text], i) => ({ who, text, wait, clip: this.spoken && who.id ? clipOf(who.id, text) : null, done: i === lines.length - 1 ? done : null })); this.queue.push(...all); for (const n of all.slice(0, 8)) if (n.clip) this.spoken.warm(n.clip); }
   get busy() { return !!this.now || !!this.queue.length; }
   get waiting() { return !!this.now?.wait; }
-  clear() { this.queue = []; this.now = null; }
+  clear() { this.quiet(); this.queue = []; this.now = null; }
+  /** Cuts off whoever is speaking, softly. */
+  quiet() { this.voice?.stop?.(0.12); this.voice = null; }
   next(t) { if (!this.now || t < this.start + 0.35) return false; this.end = 0; return true; }
   draw({ who, text, wait }) { const { g, cv } = this.card, W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); g.font = `600 47px ${FONT}`; const lines = wrap(g, text, W - 150), h = lines.length * 60 + (who.name ? 118 : 62), y = Math.max(4, H - h - 6); g.fillStyle = 'rgba(12,8,20,.84)'; g.beginPath(); g.roundRect(20, y, W - 40, h, 34); g.fill(); g.strokeStyle = who.colour || '#e8c06a'; g.lineWidth = 4; g.stroke(); g.textAlign = 'left'; g.textBaseline = 'middle'; let ty = y + 46; if (who.name) { g.fillStyle = who.colour || '#ffd98a'; g.font = `700 36px ${FONT}`; g.fillText(who.name.toUpperCase(), 74, ty); ty += 56; } g.fillStyle = '#fff8ea'; g.font = `600 47px ${FONT}`; lines.forEach((l, i) => g.fillText(l, 74, ty + i * 60 + 4)); if (wait) { g.textAlign = 'right'; g.fillStyle = 'rgba(255,255,255,.6)'; g.font = `600 28px ${FONT}`; g.fillText('trigger: next', W - 66, y + 42); } this.card.tex.needsUpdate = true; }
   update(dt, t, head, look, show) {
-    if (show) { if (this.now && t > this.end && (!this.now.wait || this.end === 0)) { const d = this.now.done; this.now = null; d?.(); } if (!this.now && this.queue.length) { const n = this.now = this.queue.shift(); this.draw(n); this.start = t; this.end = t + 1.8 + n.text.length * 0.055; this.syll = Math.min(16, Math.ceil(n.text.length / 6)); this.nextMum = t + 0.05; } }
-    const n = this.now; if (show && n && this.syll > 0 && t > this.nextMum && n.who.voice) { this.syll--; this.nextMum = t + 0.1 + Math.random() * 0.07; const at = n.who.at?.(); this.sound.play('mumble', at, { gain: 0.42, rate: n.who.voice * (0.88 + Math.random() * 0.3), d: 1 }); }
+    if (show) {
+      if (this.now && t > this.end && (!this.now.wait || this.end === 0)) { const d = this.now.done; this.quiet(); this.now = null; d?.(); }
+      if (!this.now && this.queue.length) { const n = this.now = this.queue.shift(); this.draw(n); this.start = t; this.said = 0; this.long = n.clip ? this.spoken.seconds(n.clip) : 0; this.end = t + Math.max(1.8 + n.text.length * 0.055, this.long ? this.long + 0.9 : 0); this.syll = Math.min(16, Math.ceil(n.text.length / 6)); this.nextMum = t + 0.05; for (const q of [n, ...this.queue.slice(0, 4)]) if (q.clip) this.spoken.warm(q.clip); }
+    }
+    const n = this.now; if (!show && this.voice) this.quiet(); // paused: the line goes on from the same word afterwards
+    if (show && n && this.long) { if (this.voice) this.said += dt; else if (this.said < this.long - 0.15) { this.voice = this.spoken.say(n.clip, n.who.at?.() || null, this.said, n.who.loud || 1); if (!this.voice) { if (!this.sound.live || t - this.start > 4) this.long = 0; } else if (!this.said) this.end = Math.max(this.end, t + this.long + 0.9); } }
+    else if (show && n && this.syll > 0 && t > this.nextMum && n.who.voice) { this.syll--; this.nextMum = t + 0.1 + Math.random() * 0.07; const at = n.who.at?.(); this.sound.play('mumble', at, { gain: 0.42, rate: n.who.voice * (0.88 + Math.random() * 0.3), d: 1 }); }
     this.card.want = show && n ? 1 : 0; this.card.follow(dt, head, look);
   }
   /** True while a voice is sounding, for moving mouths and hands. */
-  talking(who, t) { return this.now?.who === who && t < this.start + Math.min(6, this.now.text.length * 0.045); }
+  talking(who, t) { return this.now?.who === who && (this.long ? !!this.voice && this.said < this.long - 0.1 : t < this.start + Math.min(6, this.now.text.length * 0.045)); }
 }
 
 export class Stage {
   /** list: { HALLS, SURFACES, MODELS, SKIES, EXTRA }, plan: { first, choose, asleep } for the rooms. */
-  constructor(app, list, plan, { spell = false, style } = {}) {
+  constructor(app, list, plan, { spell = false, style, voices = false } = {}) {
     this.app = app; this.scenery = new Scenery(app.renderer, { surfaces: list.SURFACES, models: list.MODELS, skies: list.SKIES, painted: list.PAINTED, spell }); this.lit = this.scenery.lit; this.lib = this.scenery.lib;
     for (const n of list.EXTRA || []) this.lib.models.has(n) || this.lib.model(n, { probe: true, spell }); this.halls = new Halls({ scenery: this.scenery, styles: list.HALLS, ...plan }); this.things = new Things(this); this.sound = app.sound; app.sound.more();
-    this.set = new THREE.Group(); this.halls.root.add(this.set); this.sparks = new Sparks(); this.flames = new Flames(); this.orbs = new Orbs(); this.beam = new Beam(); this.ring = new Ring(); this.label = new Label(); this.lines = new Lines(); this.board = new Board(style); this.speech = new Speech(app.sound); this.line = new Card(0.66, 0.14, 1024, 1.2, 0.3, 885); this.lineEnd = 0;
+    this.set = new THREE.Group(); this.halls.root.add(this.set); this.sparks = new Sparks(); this.flames = new Flames(); this.orbs = new Orbs(); this.beam = new Beam(); this.ring = new Ring(); this.label = new Label(); this.lines = new Lines(); this.board = new Board(style); this.spoken = voices ? new Spoken(app.sound) : null; this.spoken?.fetchAll(); this.speech = new Speech(app.sound, this.spoken); this.line = new Card(0.66, 0.14, 1024, 1.2, 0.3, 885); this.lineEnd = 0;
     this.set.add(this.sparks.mesh, this.flames.mesh, this.orbs.mesh, this.beam.mesh, this.ring.mesh, this.label.mesh, this.lines.mesh, this.board.mesh); this.cards = [this.speech.card.mesh, this.line.mesh]; this.targets = []; this.lit3 = []; this.t = 0; this.eye = [0, 1.6, 0]; this.look = [0, 0, -1]; this.ray = null; this.fire = []; this.lamps = [];
   }
   get loaded() { return this.scenery.loaded && this.halls.finished; }
@@ -140,5 +149,10 @@ export class Stage {
   /** Next points to walk through to get to a room, or null when there is no way. */
   route(goal) { const from = nearest(this.nav, this.p, this.room), to = goal.room ? nearest(this.nav, goal.p || [goal.entry?.air.at.x ?? 0, goal.entry?.air.at.z ?? 0], goal.room) : -1; if (from < 0 || to < 0) return null; const key = `${to}:${this.ready}`; if (this.fieldKey !== key) { this.fieldKey = key; this.field = field(this.nav, to); } if (!Number.isFinite(this.field.d[from])) return null; const out = [this.p]; for (let k = from, i = 0; k >= 0 && i < 40; k = this.field.next[k], i++) out.push(this.nav.nodes[k].p); let skip = 1; for (let i = 2; i < Math.min(6, out.length); i++) if (this.open(this.p, out[i])) skip = i; out.splice(1, skip - 1); /* never leads backwards */ return { points: out, d: this.field.d[from] }; }
   trail(dt, goal, colour = [1, 0.75, 0.3]) { const r = this.route(goal); if (!r) return null; this.trailAt = (this.trailAt || 0) + dt * 1.15; if (this.trailAt > 3.2) this.trailAt = 0; let left = 0.5 + this.trailAt; for (let i = 1; i < r.points.length; i++) { const a = r.points[i - 1], b = r.points[i], L = dist(a, b); if (left > L) { left -= L; continue; } const k = left / (L || 1); this.sparks.emit([a[0] + (b[0] - a[0]) * k, 0.55 + 0.14 * Math.sin(this.t * 3), a[1] + (b[1] - a[1]) * k], 1, { colour, speed: 0.05, spread: 0.05, size: 0.035, life: 1.4 }); break; } return r; }
-  dispose() { this.halls.dispose(); this.scenery.dispose(); this.set.traverse((o) => { if (!o.userData.keep) o.geometry?.dispose(); if (!o.material?.uniforms?.uEnv) { o.material?.map?.dispose?.(); o.material?.dispose?.(); } }); for (const c of [this.speech.card, this.line]) { c.tex.dispose(); c.mesh.geometry.dispose(); c.mesh.material.dispose(); } }
+  /** A letter or a riddle is read out while it is being read. Without words: stop. */
+  recite(who = null, text = '') {
+    this.reading?.(); this.reading = null; if (!who || !this.spoken) return; const id = clipOf(who, text); if (!this.spoken.has(id)) return; let stopped = false, clip = null, tries = 0;
+    const start = () => { if (stopped || this.spoken.dead) return; clip = this.spoken.say(id, null, 0, 0.9); if (!clip && tries++ < 25) { this.spoken.warm(id); setTimeout(start, 160); } }; this.reading = () => { stopped = true; clip?.stop?.(0.2); }; setTimeout(start, 350);
+  }
+  dispose() { this.recite(); this.speech.quiet(); this.spoken?.dispose(); this.halls.dispose(); this.scenery.dispose(); this.set.traverse((o) => { if (!o.userData.keep) o.geometry?.dispose(); if (!o.material?.uniforms?.uEnv) { o.material?.map?.dispose?.(); o.material?.dispose?.(); } }); for (const c of [this.speech.card, this.line]) { c.tex.dispose(); c.mesh.geometry.dispose(); c.mesh.material.dispose(); } }
 }

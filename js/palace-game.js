@@ -5,7 +5,7 @@ import { Beam, Label, SPELLS, Wand } from './magic.js';
 import { Dragon, STAGES } from './dragon.js';
 import * as LOOK from './palace-look.js';
 import { CAST } from './palace-cast.js';
-import { ERRANDS, FEATHERS, SHOP, SIDE, STORY, WHO } from './palace-data.js';
+import { ERRANDS, FEATHERS, SHOP, SIDE, STORY, WHO, WRITERS } from './palace-data.js';
 import { Props, Shield } from './palace-props.js';
 import { KINDS } from './palace-steps.js';
 import { crown } from './people.js';
@@ -20,7 +20,7 @@ export const stageOf = (grow) => { const at = [0, 5, 11, 18]; let k = 0; while (
 export class Game {
   constructor(app) {
     this.id = 'palace'; this.name = 'the palace'; this.title = 'Endless Palace'; this.app = app; this.fog = null; this.needsModels = true; this.save = load(); this.halls = LOOK.HALLS; this.clock = 0; this.step = null; this.queue = []; this.spell = 'light'; this.energy = 1; this.hearts = 5; this.waking = []; this.fade = 0; this.fadeTo = 0; this.cast = {}; this.voices = {}; this.found = []; this.scatterAt = 6; this.idle = 0;
-    const S = this.stage = new Stage(app, { ...LOOK, EXTRA }, { first: (room) => this.firstLook(room), choose: (id, e) => this.nextLook(id, e), asleep: (look) => !this.save.awake.includes(look) }, { spell: true }); this.world = S.halls;
+    const S = this.stage = new Stage(app, { ...LOOK, EXTRA }, { first: (room) => this.firstLook(room), choose: (id, e) => this.nextLook(id, e), asleep: (look) => !this.save.awake.includes(look) }, { spell: true, voices: true }); this.world = S.halls;
     this.wandLight = new Beam(); this.king2 = new Beam(); this.hud = new Label(); this.shield = new Shield(); this.veil = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0, depthTest: false, side: THREE.BackSide, fog: false })); this.veil.renderOrder = 860; this.veil.visible = false; S.set.add(this.king2.mesh, this.hud.mesh, this.shield.mesh, this.veil);
     this.wand = null; this.holder = new THREE.Group(); this.extras = [this.holder, ...S.cards]; app.sound.ambience(0);
   }
@@ -95,8 +95,8 @@ export class Game {
   // ---------- people, dragon ----------
 
   actor(who) { return this.cast[who] = this.cast[who] || CAST[who](this); }
-  voice(who) { return this.voices[who] = this.voices[who] || { ...WHO[who], at: () => { const a = this.cast[who === 'grey' && this.isFree ? 'aldric' : who]; return a?.on ? this.stage.ref(a.mouth()) : null; } }; }
-  freed() { this.isFree = true; const k = this.actor('grey'), a = this.actor('aldric'), S = this.stage; k.hide(); this.voices.grey = { ...this.voice('grey'), name: 'Aldric', voice: 0.9 }; a.stand('arrive'); }
+  voice(who) { return this.voices[who] = this.voices[who] || { id: who, ...WHO[who], at: () => { const a = this.cast[who === 'grey' && this.isFree ? 'aldric' : who]; return a?.on ? this.stage.ref(a.mouth()) : null; } }; }
+  freed() { this.isFree = true; const k = this.actor('grey'), a = this.actor('aldric'), S = this.stage; k.hide(); this.voices.grey = { ...this.voice('grey'), id: 'aldric', name: 'Aldric', voice: 0.9 }; a.stand('arrive'); }
   hatch(at) { this.makeDragon(); this.dragon.p.set(...at); this.dragon.size = 0.05; this.dragon.joy = 3; }
   makeDragon() { if (this.dragon) return; const S = this.stage, d = this.dragon = new Dragon({ lit: S.lit, lib: S.lib }); S.set.add(d.group); d.dye(this.save.dragon.colour); d.p.set(S.p[0] + S.ahead[0] * 1.6, 1.8, S.p[1] + S.ahead[1] * 1.6); d.loading.then(() => { S.adopt(d.group); this.wear(); }); this.pet = S.add({ p: () => [d.p.x, d.p.y + 0.22 * d.size, d.p.z], r: 0.12, title: '', line: 'Pet', hold: 0.7, low: true, keep: true, plain: true, colour: [1, 0.6, 0.75], run: () => { d.joy = 2.4; S.play('purr', [d.p.x, d.p.y, d.p.z], { rate: 1.5 - 0.4 * d.size }); S.sparks.emit([d.p.x, d.p.y + 0.3, d.p.z], 24, { colour: [1, 0.4, 0.6], speed: 0.4, size: 0.05, fall: -0.5 }); this.app.input.pulse(0.3, 200); } }); }
   wear() { if (!this.save.items.crownhat || !this.dragon?.ready || this.hat) return; const h = this.hat = crown(null, { lit: this.stage.lit }); h.scale.setScalar(0.62); h.position.set(0, 0.105, 0.01); this.dragon.b.head.add(h); this.stage.adopt(h); }
@@ -121,7 +121,7 @@ export class Game {
     if (t < this.scatterAt || !save.awake.length || this.step instanceof KINDS.mirrors || this.step instanceof KINDS.stars) return; this.scatterAt = t + (save.items.feather ? 26 : 48) + Math.random() * 30; if (this.found.filter((f) => f.kind !== 'letter').length > 1) return;
     if (save.dragon && Math.random() < 0.45) this.leave('plum', this.props.plum(), { title: 'Candied plum', line: `for ${save.dragon.name}`, run: () => { this.feed(); this.keep(); } }); else if (save.feathers < FEATHERS) this.leave('feather', this.props.feather(), { title: 'Golden feather', line: `${save.feathers + 1} of ${FEATHERS}`, run: () => { save.feathers++; save.gold += 8; S.play('coin'); S.play('harp', null, { rate: 1.5, gain: 0.5 }); this.keep(); if (save.feathers === FEATHERS) { this.reward({ gold: 300 }); S.tell('All twenty golden feathers! The palace gives you 300 gold.', 6); } } });
   }
-  mail(s) { const S = this.stage, e = s || this.newErrand(); if (!s) { this.step?.dispose(); this.step = null; this.save.side = e; S.tell(`Errand: ${e.errand.name}`, 4); this.hold = this.clock + 1.5; return this.keep(); } this.asking = true; S.ask({ title: s.name, text: `${s.text}\n${s.from}`, options: [`Accept  (${s.gold} gold)`, 'Not now'], big: 42, pick: (i) => { this.asking = false; if (i === 0) { this.pursue(s.id); S.play('done', null, { gain: 0.5 }); } else { this.declined = s.id; this.mailAt = this.clock + 60; } } }); }
+  mail(s) { const S = this.stage, e = s || this.newErrand(); if (!s) { this.step?.dispose(); this.step = null; this.save.side = e; S.tell(`Errand: ${e.errand.name}`, 4); this.hold = this.clock + 1.5; return this.keep(); } this.asking = true; S.recite(WRITERS[s.from], s.text); S.ask({ title: s.name, text: `${s.text}\n${s.from}`, options: [`Accept  (${s.gold} gold)`, 'Not now'], big: 42, pick: (i) => { this.asking = false; S.recite(); if (i === 0) { this.pursue(s.id); S.play('done', null, { gain: 0.5 }); } else { this.declined = s.id; this.mailAt = this.clock + 60; } } }); }
 
   // ---------- fighting ----------
 

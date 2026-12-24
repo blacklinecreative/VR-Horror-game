@@ -72,7 +72,7 @@ class Talk extends Step {
   press(a) { return a === 'trigger' && this.S.speech.next(this.S.t); }
   dispose() { super.dispose(); if (!this.over) this.S.speech.clear(); }
 }
-class Read extends Step { constructor(G, s) { super(G, s); this.S.ask({ title: s.title, text: s.text, options: ['Fold it up'], size: 0.86, pick: () => { this.done(); } }); } dispose() { super.dispose(); this.S.board.close(); } }
+class Read extends Step { constructor(G, s) { super(G, s); this.S.ask({ title: s.title, text: s.text, options: ['Fold it up'], size: 0.86, pick: () => { this.done(); } }); this.S.recite('aldric', s.text); } dispose() { super.dispose(); this.S.board.close(); this.S.recite(); } }
 
 /** Getting to the right hall: through the house when there is somewhere to walk, otherwise with the Wayfinder. */
 class Go extends Step {
@@ -191,9 +191,9 @@ class Choose extends Step {
 }
 class Riddle extends Step {
   constructor(G, s) { super(G, s); this.list = s.which ? [RIDDLES[s.which]] : shuffled(RIDDLES.list).slice(0, s.n); this.i = 0; this.ask(); }
-  ask() { const r = this.list[this.i]; this.S.ask({ title: 'A riddle', text: r.ask, options: r.options, pick: (i) => { if (i !== r.right) { this.S.play('wrong'); this.S.board.set(`${r.ask}\nNo. Try again.`); return true; } this.S.play('done', null, { gain: 0.6 }); this.next = this.S.t + 0.9; this.G.tell('Correct!', 2); } }); }
+  ask() { const r = this.list[this.i]; this.S.recite(this.step.which ? 'lock' : 'portrait', r.ask); this.S.ask({ title: 'A riddle', text: r.ask, options: r.options, pick: (i) => { if (i !== r.right) { this.S.play('wrong'); this.S.board.set(`${r.ask}\nNo. Try again.`); return true; } this.S.play('done', null, { gain: 0.6 }); this.next = this.S.t + 0.9; this.G.tell('Correct!', 2); } }); }
   update(dt, t) { if (this.next && t > this.next) { this.next = 0; if (++this.i < this.list.length) this.ask(); else this.done(); } }
-  dispose() { super.dispose(); this.S.board.close(); }
+  dispose() { super.dispose(); this.S.board.close(); this.S.recite(); }
 }
 
 /** Turning mirrors until the light reaches the heart stone. */

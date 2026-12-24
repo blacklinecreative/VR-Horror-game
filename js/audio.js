@@ -33,8 +33,10 @@ export class Sound {
     this.wet = ctx.createGain(); this.wet.gain.value = 0.55; this.wet.connect(room).connect(this.master);
     this.hum = ctx.createGain(); this.hum.gain.value = 0; this.hum.connect(this.master);
   }
+  /** `name`: a sound's name, or a recording that is already unpacked. */
   buffer(name) {
-    if (this.takes) { const t = this.takes.pick(name); if (t) return t; name = STAND_IN[name] ?? name; }
+    if (typeof name !== 'string') return name;
+    if (this.takes) { const t = this.takes.pick(name); if (t) return t; if (this.takes.set !== 'palace') name = STAND_IN[name] ?? name; }
     if (this.buffers[name]) return this.buffers[name];
     const a = this.data[name]; if (!a) return null; // still being made: skip rather than stall the picture
     const b = this.ctx.createBuffer(1, a.length, RATE); b.copyToChannel(a, 0); return (this.buffers[name] = b);

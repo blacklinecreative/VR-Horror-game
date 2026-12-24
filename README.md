@@ -49,6 +49,8 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/palace-data.js`, `js/palace-steps.js` | The story and quests as plain lists, and every kind of thing a quest can ask |
 | `js/palace-look.js`, `js/halls.js`, `js/shell.js`, `js/scenery.js` | The nine halls, built to fit the real rooms |
 | `js/heights.js`, `js/overhead.js` | Everything above the first storey: vaults, balconies and painted ceilings of the halls; what waits above the lamps in the asylum |
+| `tools/views/` | Builds the kingdom around the palace and the night streets around the museum in Blender, and bakes them with their distances for the windows |
+| `js/spoken.js`, `js/voice-list.js`, `tools/bake_voices.py` | The voices: every line has a recording, found by who says it and the words |
 | `tools/clouds.html`, `tools/bake_heights.py` | Make the sea of clouds below the palace, and prepare the ceiling paintings |
 | `js/security.js` | Guards, cameras, spotlights and lasers as pure maths, tested on their own |
 | `js/heist-data.js`, `js/heist-steps.js` | The jobs as plain lists, and every kind of thing a job can ask |
@@ -79,6 +81,7 @@ Run locally with `python3 -m http.server`, then open `http://localhost:8000/?des
 - Scanned surfaces, objects and skies: [Poly Haven](https://polyhaven.com), CC0.
 - People: made with [MakeHuman](http://www.makehumancommunity.org) base mesh, hair and suits, CC0. Wizard robe by **maciekg** and medieval dress by **punkduck**, both CC-BY, from the [MakeHuman community asset packs](http://static.makehumancommunity.org/assets/assetpacks.html), changed to fit.
 - Paintings: public domain images from the Art Institute of Chicago and The Metropolitan Museum of Art open access collections. Ceiling paintings by Giovanni Battista Tiepolo, from The Met.
+- The windows of the palace and the museum look out on whole places, not flat pictures. Every picture in `assets/views/` comes with the distance of everything in it, and `Lit.view()` in `js/lit.js` follows each line of sight until it meets something, so near things slide past far ones as you walk. To make them again, download the Poly Haven models and textures named in `tools/views/*.py`, run `kingdom.py` and `street.py` with Blender's Python, then `bake.py`.
 - The clouds below the palace are computed by `tools/clouds.html`; the skies above them are Poly Haven photographs.
 - [Three.js](https://threejs.org), MIT. Fonts carry their own licences in `assets/fonts/`.
 

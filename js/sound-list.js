@@ -3,3 +3,5 @@ export const TAKES = { breath: 6, near: 3, step: 6, steps: 4, scream: 4, moan: 6
 export const LOOPS = { bed: 44, dread: 44, close: 36, hunt: 29, boiler: 24, fridge: 20, buzz: 18, wind: 26, static: 4.5, musicbox: 24.2, musicbox2: 43 };
 export const DUEL = { clash: 14, swing: 9, plate: 7, shield: 4, crack: 5, shatter: 3, flesh: 9, cheer: 5, boo: 4, horn: 3, drum: 1, sand: 7, fall: 4, effort: 9, pain: 8, hurt: 5, death: 4, scream: 3, summon: 2, draw: 3, loose: 5, stick: 4, quiver: 2, bend: 2, chime: 2 };
 export const DUEL_LOOPS = { crowd: 29, windhigh: 26 };
+export const PALACE = {  };
+export const PALACE_LOOPS = {  };

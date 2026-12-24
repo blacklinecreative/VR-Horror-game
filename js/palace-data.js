@@ -129,3 +129,14 @@ export const SHOP = [
   { id: 'feather', name: 'Feather compass', cost: 80, line: 'Golden feathers turn up more often.', max: 1 }, { id: 'crownhat', name: 'Tiny dragon crown', cost: 150, line: 'For your dragon. Purely cosmetic. Essential.', max: 1 }, { id: 'rainbow', name: 'Rainbow core', cost: 200, line: 'Your wand sparkles in every colour.', max: 1 },
 ];
 export const FEATHERS = 20;
+
+/** Who reads a letter out. Everybody writes their own, except those nobody ever meets. */
+export const WRITERS = { Orsin: 'orsin', 'The Head Librarian': 'librarian', 'A Portrait': 'portrait', 'The Head Gardener': 'gardener', 'The Kettle': 'kettle', 'The Clockmaker': 'clockmaker', 'The Astronomer': 'astronomer', 'Sir Bramble': 'bramble', 'The Music Box': 'box', 'The Lock': 'lock', 'Queen Isolde': 'isolde', Anonymous: 'anonymous' };
+
+/** Everything that is said out loud, as [voice, words]. tools/bake_voices.py makes a recording of each. */
+export function script() {
+  const out = []; let free = false;
+  for (const { steps } of STORY) for (const s of steps) { if (s.freed) free = true; for (const [w, t] of s.lines || []) out.push([w === 'grey' && free ? 'aldric' : w, t]); if (s.do === 'read') out.push(['aldric', s.text]); if (s.which && RIDDLES[s.which]) out.push(['lock', RIDDLES[s.which].ask]); }
+  for (const s of SIDE) out.push([WRITERS[s.from], s.text]); for (const r of RIDDLES.list) out.push(['portrait', r.ask]);
+  return out;
+}

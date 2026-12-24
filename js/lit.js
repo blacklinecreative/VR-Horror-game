@@ -109,7 +109,10 @@ export class Lit {
         vec3 meet( sampler2D far, float tall, vec3 o, vec3 d, float s, float end, int n ) {
           float a = - 1.0, b = 0.0, before = s, by = ( s - end ) / float( n );
           for ( int i = 0; i <= n; i ++ ) { b = gap( far, tall, o * s + d, s ); if ( b > 0.0 || i == n ) break; a = b; before = s; s -= by; }
-          if ( b > 0.0 && before > s ) for ( int i = 0; i < 3; i ++ ) { float k = mix( before, s, clamp( a / ( a - b ), 0.08, 0.92 ) ), g = gap( far, tall, o * k + d, k ); if ( g > 0.0 ) { s = k; b = g; } else { before = k; a = g; } }
+          if ( b > 0.0 && before > s ) {
+            for ( int i = 0; i < 6; i ++ ) { if ( b < 0.15 ) break; float k = mix( before, s, i < 2 ? clamp( a / ( a - b ), 0.1, 0.9 ) : 0.5 ), g = gap( far, tall, o * k + d, k ); if ( g > 0.0 ) { s = k; b = g; } else { before = k; a = g; } }
+            if ( b > 1.5 ) s = before; // the line slips past an edge: what lies beside it, not a copy of the edge itself
+          }
           return o * s + d;
         }
         vec3 outside( vec3 d ) {
