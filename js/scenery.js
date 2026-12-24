@@ -1,6 +1,6 @@
 // Loads what a world needs to draw its halls: surfaces, scanned models, skies and paintings.
 import * as THREE from 'three';
-import { Library, texture } from './models.js';
+import { Library, distances, texture } from './models.js';
 import { Lit, Mirror } from './lit.js';
 
 /** Sixteen pictures from security cameras, drawn once. */
@@ -22,7 +22,9 @@ export class Scenery {
     this.renderer = renderer; this.lit = new Lit(); this.lib = new Library(renderer, this.lit); this.mirror = new Mirror(128); this.spell = spell; const { lit, lib } = this, m = this.materials = {};
     for (const [k, [file, o]] of Object.entries(surfaces)) m[k] = lib.surface(k, file, { spell, ...o });
     m.tube = lit.material({ gloss: 0.4, tint: [0.9, 0.96, 1] }); m.tube.uniforms.uGlow.value = 2.4; m.siren = lit.material({ gloss: 1, tint: [0.7, 0.02, 0.02] }); m.siren.uniforms.uGlowCol.value.set(1, 0.05, 0.03); m.screen = lit.material({ map: monitors(), gloss: 0.85 }); m.screen.uniforms.uGlow.value = 1.3; m.wax = lit.material({ gloss: 0.4, spell }); m.glass = lit.material({ map: lit.metal, tint: [0.93, 0.95, 0.95], gloss: 1, spell }); m.leaves = lib.surface('leaves', 'leaves', { cutout: true, spell, gloss: 0.5 });
-    for (const [k, o] of Object.entries(skies)) { const v = m[`view:${k}`] = lit.view(lit.white, { ...o, spell }); lib.task(async () => { const t = lib.keep(await texture(renderer, `sky/${k}.webp`, { repeat: true, sharp: 1 })); t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; v.uniforms.map.value = t; }, k); }
+    for (const [k, o] of Object.entries(skies)) { const v = m[`view:${k}`] = lit.view(lit.white, { ...o, spell }); lib.task(async () => { const t = lib.keep(await texture(renderer, `${o.far ? 'views' : 'sky'}/${k}.webp`, { repeat: true, sharp: o.far ? 2 : 1 })); t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; v.uniforms.map.value = t; }, k); }
+    for (const [k, o] of Object.entries(skies)) if (o.near) { m[`view:${k}`].uniforms.uNear.value = lit.clear; lib.task(async () => { const t = lib.keep(await texture(renderer, `views/${k}_near.webp`, { repeat: true, sharp: 2 })); t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; m[`view:${k}`].uniforms.uNear.value = t; }, `${k}_near`); }
+    for (const [key, u] of [['far', 'uFar'], ['near', 'uFarNear']]) for (const f of new Set(Object.values(skies).map((o) => o[key]).filter(Boolean))) lib.task(async () => { const t = lib.keep(await distances(`views/${f}_far.webp`)); for (const [k, o] of Object.entries(skies)) if (o[key] === f) m[`view:${k}`].uniforms[u].value = t; }, f);
     for (const n of models) lib.model(n, { spell });
     for (const n of painted) { const t = m[`art:${n}`] = lit.material({ gloss: 0.3, spell }); lib.task(async () => { t.uniforms.map.value = lib.keep(await texture(renderer, `art/${n}.webp`)); }, n); }
     this.picture = (name) => { const t = lit.material({ gloss: 0.55, spell, tint: [0.1, 0.08, 0.06] }); texture(renderer, `art/${name}.webp`).then((p) => { lib.keep(p); t.uniforms.map.value = p; t.uniforms.uTint.value.set(1, 1, 1); }).catch(() => {}); return t; };

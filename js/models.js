@@ -12,6 +12,13 @@ export async function texture(renderer, file, { color = true, repeat = false, sh
   t.image = await createImageBitmap(await grab(file, 'blob'), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); t.needsUpdate = true; renderer.initTexture(t); return t;
 }
 
+/** How far everything in a view is, from a picture that holds 1000 / metres: a whole number in red, the fraction in green. */
+export async function distances(file) {
+  const b = await createImageBitmap(await grab(file, 'blob'), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), { width: w, height: h } = b, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); b.close();
+  const p = g.getImageData(0, 0, w, h).data, out = new Uint16Array(w * h); for (let i = 0; i < out.length; i++) out[i] = THREE.DataUtils.toHalfFloat((p[i * 4] * 256 + p[i * 4 + 1]) / 256); c.width = c.height = 1;
+  const t = new THREE.DataTexture(out, w, h, THREE.RedFormat, THREE.HalfFloatType); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
+
 /** Reads a .bin file: { lo, size, parts: [{ geometry, ...header }] }. Positions are stored as 0 to 1 across the box. */
 export function parse(buffer) {
   const n = new DataView(buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))), at = 4 + n;

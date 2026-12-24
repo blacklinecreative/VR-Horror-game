@@ -64,13 +64,13 @@ def picture(name, a):
     a = np.asarray(a, np.float32); i = bpy.data.images.new(name, a.shape[1], a.shape[0], float_buffer=False); i.pixels.foreach_set(np.dstack([a[::-1], np.ones(a.shape[:2], np.float32)]).ravel()); i.pack(); return i
 
 
-def material(name, rough=.85, image=None, glow=None, bump=0, scale=1., noisy=.12, noisy_size=.35, spec=.3, metal=0.):
+def material(name, rough=.85, image=None, glow=None, bump=0, scale=1., noisy=.12, noisy_size=.35, spec=.3, metal=0., gain=1.):
     """Colour attribute x picture x a little noise. glow: a picture of what shines at night."""
     m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; N, L = t.nodes, t.links; p = N['Principled BSDF']; p.inputs['Roughness'].default_value = rough; p.inputs['Metallic'].default_value = metal; p.inputs['Specular IOR Level'].default_value = spec
     col = N.new('ShaderNodeAttribute'); col.attribute_name = 'col'; out = col.outputs['Color']
     def mul(a, b): k = N.new('ShaderNodeMix'); k.data_type = 'RGBA'; k.blend_type = 'MULTIPLY'; k.inputs['Factor'].default_value = 1; L.new(a, k.inputs['A']); L.new(b, k.inputs['B']); return k.outputs['Result']
     if image is not None: uv = N.new('ShaderNodeUVMap'); uv.uv_map = 'uv'; i = N.new('ShaderNodeTexImage'); i.image = image; mp = N.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (scale, scale, 1); L.new(uv.outputs[0], mp.inputs[0]); L.new(mp.outputs[0], i.inputs[0]); out = mul(out, i.outputs[0])
-    if noisy: g = N.new('ShaderNodeNewGeometry'); n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = noisy_size; n.inputs['Detail'].default_value = 5; L.new(g.outputs['Position'], n.inputs['Vector']); r = N.new('ShaderNodeMapRange'); r.inputs[1].default_value = .3; r.inputs[2].default_value = .7; r.inputs[3].default_value = 1 - noisy; r.inputs[4].default_value = 1 + noisy; L.new(n.outputs[0], r.inputs[0]); out = mul(out, r.outputs[0])
+    if noisy: g = N.new('ShaderNodeNewGeometry'); n = N.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = noisy_size; n.inputs['Detail'].default_value = 5; L.new(g.outputs['Position'], n.inputs['Vector']); r = N.new('ShaderNodeMapRange'); r.inputs[1].default_value = .3; r.inputs[2].default_value = .7; r.inputs[3].default_value = (1 - noisy) * gain; r.inputs[4].default_value = (1 + noisy) * gain; L.new(n.outputs[0], r.inputs[0]); out = mul(out, r.outputs[0])
     L.new(out, p.inputs['Base Color'])
     if bump and image is not None: b = N.new('ShaderNodeBump'); b.inputs['Strength'].default_value = bump; b.inputs['Distance'].default_value = .15; L.new(i.outputs[0], b.inputs['Height']); L.new(b.outputs[0], p.inputs['Normal'])
     if glow is not None: j = N.new('ShaderNodeTexImage'); j.image = glow[0]; mp2 = N.new('ShaderNodeMapping'); mp2.inputs['Scale'].default_value = (scale / glow[1], scale / glow[2], 1); L.new(uv.outputs[0], mp2.inputs[0]); L.new(mp2.outputs[0], j.inputs[0]); L.new(j.outputs[0], p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value = 0; m['glows'] = 1
@@ -99,3 +99,35 @@ def world(sky, power=1.):
 def sun(direction, colour, power, size=.6):
     from mathutils import Vector
     l = bpy.data.lights.new('sun', 'SUN'); l.energy = power; l.color = colour; l.angle = math.radians(size); o = bpy.data.objects.new('sun', l); bpy.context.scene.collection.objects.link(o); o.rotation_euler = Vector(direction).to_track_quat('Z', 'Y').to_euler(); return o
+
+
+# ---------- scanned things from Poly Haven (CC0), fetched beforehand into PH ----------
+
+PH = os.environ.get('PH', 'ph')
+
+
+def photo(name, keep=.35, size=1024):
+    """A scanned surface as a picture that multiplies: its own average becomes 0.8, with only some of its colour."""
+    from PIL import Image
+    a = np.asarray(Image.open(f'{PH}/t/{name}_Diffuse.jpg').convert('RGB').resize((size, size))).astype(np.float32) / 255; a = np.where(a < .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4); g = a.mean(2, keepdims=True); a = g * (1 - keep) + a / a.mean((0, 1)) * g.mean() * keep; return np.clip(a / a.mean() * .62, 0, 1.6)
+
+
+def linear_picture(name, a): i = picture(name, np.clip(a / 1.6, 0, 1)); i.colorspace_settings.name = 'Non-Color'; return i
+
+
+def scanned(model, *names):
+    """Objects out of a downloaded .blend, not yet in the scene."""
+    with bpy.data.libraries.load(f'{PH}/m/{model}/{model}.blend', link=False) as (a, b): b.objects = [n for n in a.objects if n in names or not names]
+    return {o.name.split('.')[0]: o for o in b.objects if o}
+
+
+def strew(name, kinds, P, scale, turn, pick, **more):
+    """Puts copies of objects on points. They share their geometry, so forests are cheap."""
+    c = bpy.data.collections.new(name + '_kinds')
+    for i, o in enumerate(kinds): o.name = f'{name}_{i:02d}'; o.location = (0, 0, 0); c.objects.link(o)
+    m = bpy.data.meshes.new(name); m.vertices.add(len(P)); m.vertices.foreach_set('co', np.asarray(P, np.float32).ravel())
+    for k, t, v in [('size', 'FLOAT', scale), ('turn', 'FLOAT', turn), ('pick', 'INT', pick)] + [(k, 'FLOAT', v) for k, v in more.items()]: m.attributes.new(k, t, 'POINT').data.foreach_set('value', np.broadcast_to(v, len(P)).astype(np.int32 if t == 'INT' else np.float32))
+    o = bpy.data.objects.new(name, m); bpy.context.scene.collection.objects.link(o); g = bpy.data.node_groups.new(name, 'GeometryNodeTree'); g.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); g.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry'); N, L = g.nodes, g.links
+    i, u, q, col = N.new('NodeGroupInput'), N.new('NodeGroupOutput'), N.new('GeometryNodeInstanceOnPoints'), N.new('GeometryNodeCollectionInfo'); col.inputs['Collection'].default_value = c; col.inputs['Separate Children'].default_value = True; col.inputs['Reset Children'].default_value = True; q.inputs['Pick Instance'].default_value = True
+    def attr(k, t): n = N.new('GeometryNodeInputNamedAttribute'); n.data_type = t; n.inputs['Name'].default_value = k; return next(s for s in n.outputs if s.enabled and s.name == 'Attribute')
+    pts = N.new('GeometryNodeMeshToPoints'); L.new(i.outputs[0], pts.inputs[0]); L.new(pts.outputs[0], q.inputs['Points']); L.new(col.outputs[0], q.inputs['Instance']); L.new(attr('pick', 'INT'), q.inputs['Instance Index']); r = N.new('ShaderNodeCombineXYZ'); L.new(attr('turn', 'FLOAT'), r.inputs['Z']); L.new(r.outputs[0], q.inputs['Rotation']); L.new(attr('size', 'FLOAT'), q.inputs['Scale']); L.new(q.outputs[0], u.inputs[0]); o.modifiers.new('strew', 'NODES').node_group = g; return o

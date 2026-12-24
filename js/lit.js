@@ -88,19 +88,42 @@ export class Lit {
     this.white = plain(); this.metal = plain(255, 255, 255, 128); this.flat = plain(128, 128, 200, 255, false);
     /** Shared by every material, so one change reaches everything. */
     this.u = { uEnv: n(null), uBoxLo: v(-3, 0, -3), uBoxHi: v(3, 2.5, 3), uEnvAt: v(0, 1.3, 0), uLamp: v(0, 2.2, 0), uFog: v(0, 0, 0), uFogK: n(0), uExposure: n(0.56), uCapture: n(0), uPower: n(1), uToHouse: n(new THREE.Matrix4()),
-      uHandAt: v(0, 0, 0), uHandDir: v(0, 0, -1), uHand: v(0, 0, 0), uHandCone: n(-1), uWake: n(new THREE.Vector4(0, 0, 0, 0)), uGrey: n(0) };
+      uHandAt: v(0, 0, 0), uHandDir: v(0, 0, -1), uHand: v(0, 0, 0), uHandCone: n(-1), uWake: n(new THREE.Vector4(0, 0, 0, 0)), uGrey: n(0), uMid: v(0, 1.6, 0) }; this.none = new THREE.DataTexture(new Uint16Array(1), 1, 1, THREE.RedFormat, THREE.HalfFloatType); this.none.needsUpdate = true; this.clear = plain(0, 0, 0, 0);
     this.all = [];
   }
   /** Before anything in a room is drawn, the shared numbers are switched to that room: its reflections, size, lamp and mood. */
   bind(from) { const u = this.u; return (r, s, c, g, m) => { const air = typeof from === 'function' ? from() : from; if (!air) return; u.uEnv.value = air.env; u.uBoxLo.value = air.lo; u.uBoxHi.value = air.hi; u.uEnvAt.value = air.at; u.uLamp.value = air.lamp; u.uWake.value = air.wake; u.uGrey.value = air.grey; u.uPower.value = air.power; m.uniformsNeedUpdate = true; }; }
-  /** A window on the world outside: a panorama looked up by direction, so it seems endlessly far away. */
-  view(map, { dim = 1, turn = 0, spell = true } = {}) {
-    const m = new THREE.ShaderMaterial({ uniforms: { ...this.u, map: { value: map }, uDim: { value: dim }, uTurn: { value: turn } }, side: THREE.DoubleSide,
+  /**
+   * A window on the world outside. Without `far` it is a picture of the sky, endlessly far away. With `far` the picture knows how far off
+   * everything in it is (see tools/views): each line of sight is followed out from the eye until it meets something, so towers, trees and
+   * streets slide past each other as you walk, exactly as they would behind real glass. `near`: the closest things have a layer of their own, so what is behind them shows when you step aside. `uMid` is where in the house the picture was taken.
+   */
+  view(map, { dim = 1, turn = 0, spell = true, far = null, near = null } = {}) {
+    const m = new THREE.ShaderMaterial({ uniforms: { ...this.u, map: { value: map }, uFar: { value: this.none }, uNear: { value: null }, uFarNear: { value: this.none }, uDim: { value: dim }, uTurn: { value: turn } }, side: THREE.DoubleSide,
       vertexShader: 'varying vec3 vPos, vEye; uniform mat4 uToHouse; void main() { vec4 w = modelMatrix * vec4( position, 1.0 ); vPos = ( uToHouse * w ).xyz; vEye = ( uToHouse * vec4( cameraPosition, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-      fragmentShader: `varying vec3 vPos, vEye; uniform sampler2D map; uniform float uDim, uTurn, uCapture, uGrey, uPower; uniform vec4 uWake;
-        void main() { vec3 d = normalize( vPos - vEye ); vec2 uv = vec2( atan( d.z, d.x ) / 6.2831853 + uTurn, asin( clamp( d.y, -1.0, 1.0 ) ) / 3.14159265 + 0.5 ); vec3 c = textureLod( map, uv, 0.0 ).rgb * uDim;
+      fragmentShader: `varying vec3 vPos, vEye; uniform sampler2D map, uFar, uNear, uFarNear; uniform samplerCube uEnv; uniform vec3 uBoxLo, uBoxHi, uEnvAt, uMid; uniform float uDim, uTurn, uCapture, uGrey, uPower, uExposure; uniform vec4 uWake;
+        ${far ? `float turned( vec3 p ) { return atan( p.x, - p.z ) / 6.2831853 + 0.5; }
+        float high( vec3 p ) { return asin( clamp( p.y / length( p ), - 1.0, 1.0 ) ) * 57.29578; }
+        float gap( sampler2D far, float tall, vec3 p, float s ) { return textureLod( far, vec2( turned( p ), ( high( p ) + 70.0 ) / tall ), 0.0 ).r - s / length( p ); } // above 0: behind something. s is 1000 / metres
+        /** Where a line of sight ends: steps outwards from s to end, then closes in on the spot. */
+        vec3 meet( sampler2D far, float tall, vec3 o, vec3 d, float s, float end, int n ) {
+          float a = - 1.0, b = 0.0, before = s, by = ( s - end ) / float( n );
+          for ( int i = 0; i <= n; i ++ ) { b = gap( far, tall, o * s + d, s ); if ( b > 0.0 || i == n ) break; a = b; before = s; s -= by; }
+          if ( b > 0.0 && before > s ) for ( int i = 0; i < 3; i ++ ) { float k = mix( before, s, clamp( a / ( a - b ), 0.08, 0.92 ) ), g = gap( far, tall, o * k + d, k ); if ( g > 0.0 ) { s = k; b = g; } else { before = k; a = g; } }
+          return o * s + d;
+        }
+        vec3 outside( vec3 d ) {
+          vec3 o = vEye - uMid; o *= 0.001 * min( 1.0, 11.0 / max( length( o ), 0.01 ) ); vec2 q = vec2( turned( d ), high( d ) ), dx = dFdx( q ), dy = dFdy( q ); dx.x = min( abs( dx.x ), 0.004 ); dy.x = min( abs( dy.x ), 0.004 ); vec4 front = vec4( 0.0 );
+          ${near ? `if ( q.y < 14.0 ) { vec3 n = meet( uFarNear, 80.0, o, d, 60.0, 28.0, 5 ); float e = ( high( n ) + 70.0 ) / 80.0; if ( e < 1.0 ) front = textureGrad( uNear, vec2( turned( n ), e ), dx * vec2( 1.0, 0.0125 ), dy * vec2( 1.0, 0.0125 ) ); } if ( front.a > 0.99 ) return front.rgb;` : ''}
+          vec3 p = meet( uFar, 100.0, o, d, ${near ? '28.0, 0.0, 6' : '152.0, 0.0, 9'} ); float e = high( p ); vec2 uv = vec2( turned( p ), e < - 70.0 ? ( e + 90.0 ) * 0.0025 : e < 30.0 ? 0.05 + ( e + 70.0 ) * 0.008 : 0.85 + ( e - 30.0 ) * 0.0025 );
+          return mix( textureGrad( map, uv, dx * vec2( 1.0, 0.008 ), dy * vec2( 1.0, 0.008 ) ).rgb, front.rgb, front.a );
+        }` : 'vec3 outside( vec3 d ) { return textureLod( map, vec2( atan( d.z, d.x ) / 6.2831853 + uTurn, asin( clamp( d.y, - 1.0, 1.0 ) ) / 3.14159265 + 0.5 ), 0.0 ).rgb; }'}
+        void main() { vec3 d = normalize( vPos - vEye ), c = outside( d ) * uDim;
           ${spell ? 'float wd = distance( vPos, uWake.xyz ), k = uGrey * smoothstep( uWake.w - 0.25, uWake.w, wd ); c = mix( c, vec3( dot( c, vec3( 0.21, 0.72, 0.07 ) ) ) * vec3( 0.3, 0.34, 0.42 ), k * 0.94 );' : ''}
-          if ( uCapture > 0.5 ) c *= 1.6; gl_FragColor = vec4( c, 1.0 ); if ( uCapture < 0.5 ) {
+          if ( uCapture > 0.5 ) c *= 1.6; else { // the pane mirrors a little of the lit room
+            vec3 n = normalize( cross( dFdx( vPos ), dFdy( vPos ) ) ); if ( dot( n, d ) > 0.0 ) n = - n; vec3 r = reflect( d, n ), most = max( ( uBoxHi - vPos ) / r, ( uBoxLo - vPos ) / r ); float hit = max( 0.0, min( min( most.x, most.y ), most.z ) ), f = 0.05 + 0.95 * pow( 1.0 + dot( n, d ), 5.0 );
+            c = c * ( 1.0 - f ) + min( textureLod( uEnv, vPos + r * hit - uEnvAt, 0.6 ).rgb * uPower * uExposure, vec3( 1.5 ) ) * f; }
+          gl_FragColor = vec4( c, 1.0 ); if ( uCapture < 0.5 ) {
           #include <colorspace_fragment>
           } }` });
     this.all.push(m); return m;

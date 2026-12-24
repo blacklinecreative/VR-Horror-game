@@ -182,3 +182,6 @@ export function rng(seed) {
   for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
   return () => { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 }
+
+/** Is somebody at p in the way of a sign that is drawn in the air? The way runs from the player to a good step behind the sign. */
+export function inTheWay(sign, from, p, room = 0.62) { if (!sign || !p) return false; const d = [sign[0] - from[0], sign[1] - from[1]], L = Math.hypot(...d) || 1, u = [d[0] / L, d[1] / L], v = [p[0] - from[0], p[1] - from[1]], k = Math.max(0, Math.min(L + 1.6, v[0] * u[0] + v[1] * u[1])); return Math.hypot(v[0] - u[0] * k, v[1] - u[1] * k) < room; }

@@ -96,7 +96,7 @@ class Go extends Step {
 /** Drawing in the air: runes and constellations. */
 class Trace extends Step {
   constructor(G, s) {
-    super(G, s); const { S } = this, rune = s.do === 'rune', F = rune ? { at: RUNES[s.spell], path: RUNES[s.spell].map((_, i) => i), name: SPELLS[s.spell].name } : FIGURES[s.which]; this.rune = rune; this.F = F; const far = rune ? 1.15 : 1.75, c = this.c = S.front(far, rune ? -0.02 : 0.12), D = dist([c[0], c[2]], S.p), w = rune ? 0.62 : 1.35 * Math.min(1, D / 1.6), h = rune ? 0.62 : w * 0.78, holder = new THREE.Object3D(); holder.position.set(...c); face(holder, [S.eye[0], c[1], S.eye[2]]); this.q = holder.quaternion.clone(); this.n = new THREE.Vector3(0, 0, 1).applyQuaternion(this.q);
+    super(G, s); const { S } = this, rune = s.do === 'rune', F = rune ? { at: RUNES[s.spell], path: RUNES[s.spell].map((_, i) => i), name: SPELLS[s.spell].name } : FIGURES[s.which]; this.rune = rune; this.F = F; const far = rune ? 1.15 : 1.75, c = this.c = S.front(far, rune ? -0.02 : 0.12), D = dist([c[0], c[2]], S.p), w = rune ? 0.62 : 1.35 * Math.min(1, D / 1.6), h = rune ? 0.62 : w * 0.78, holder = new THREE.Object3D(); holder.position.set(...c); face(holder, [S.eye[0], c[1], S.eye[2]]); this.q = holder.quaternion.clone(); this.n = new THREE.Vector3(0, 0, 1).applyQuaternion(this.q); S.sign = [c[0], c[2]]; // everyone steps out of the way of it
     this.at = F.at.map(([x, y]) => V([(x - 0.5) * w, (y - 0.5) * h, 0]).applyQuaternion(this.q).add(V(c)).toArray()); this.colour = rune ? SPELLS[s.spell].colour : [0.7, 0.85, 1]; this.i = 0; this.demo = rune ? 1.6 : 0.6 * F.path.length + 1; this.full = this.demo; this.idle = 0; this.orbs = this.at.map((p) => { const o = [...p, 0.028, ...this.colour]; S.orbs.list.push(o); return o; });
     if (rune) G.tell(`The sign for ${F.name}. Hold the trigger and draw through the lights in order.`, 8, '#e6d4ff'); this.tip = null;
   }
@@ -110,7 +110,7 @@ class Trace extends Step {
     for (let i = 1; i < P.length; i++) if (i <= this.i) lines.push([this.at[P[i - 1]], this.at[P[i]], 0.0055, C]); else if (this.rune) lines.push([this.at[P[i - 1]], this.at[P[i]], 0.0014, C.map((v) => v * 0.3)]); if (this.drag) lines.push([this.at[P[this.i]], p, 0.004, C]); else if (p) lines.push([p, [p[0], p[1] + 0.012, p[2]], 0.006, [1, 1, 1]]);
     S.lines.set(lines); const next = P[Math.min(P.length - 1, this.drag ? this.i + 1 : this.i)]; this.orbs.forEach((o, i) => { const hint = i === next && (this.rune || !this.drag || this.idle > 4); o[3] = 0.028 * (hint ? 1.6 + 0.5 * Math.sin(t * 6) : 1); });
   }
-  dispose() { super.dispose(); this.S.lines.set([]); this.S.orbs.list = this.S.orbs.list.filter((o) => !this.orbs.includes(o)); }
+  dispose() { super.dispose(); this.S.sign = null; this.S.lines.set([]); this.S.orbs.list = this.S.orbs.list.filter((o) => !this.orbs.includes(o)); }
 }
 
 /** Sweeping the wand for something hidden. It ticks like a Geiger counter that has been told a joke. */

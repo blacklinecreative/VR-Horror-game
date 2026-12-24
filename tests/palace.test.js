@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { inTheWay } from '../js/geom.js';
 import { ERRANDS, SIDE, STORY, SHOP, RUNES, FIGURES, RIDDLES } from '../js/palace-data.js';
 
 const read = (f) => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
@@ -27,4 +28,10 @@ test('riddles have one right answer and the shop sells for whole gold', () => {
   for (const r of Object.values(RIDDLES).flat()) if (r.options) assert.ok(r.options[r.right ?? 0]);
   for (const i of SHOP) assert.ok(Number.isInteger(i.cost) && i.cost > 0);
   assert.equal(new Set(SIDE.map((s) => s.id)).size, SIDE.length);
+});
+test('nobody stands in front of or right behind a sign that is being drawn', () => {
+  const me = [0, 0], sign = [0, -1.15];
+  for (const p of [[0, -0.8], [0.1, -1.3], [-0.3, -2], [0.4, -1.15]]) assert.ok(inTheWay(sign, me, p), `${p} blocks it`);
+  for (const p of [[1.1, -1.2], [-0.9, -1.8], [0, 1.2], [0.2, -4]]) assert.ok(!inTheWay(sign, me, p), `${p} is fine`);
+  assert.ok(!inTheWay(null, me, [0, -1]));
 });

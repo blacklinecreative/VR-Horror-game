@@ -38,6 +38,7 @@ export class Halls extends RoomSet {
   build(house) {
     const key = JSON.stringify([house.rooms.map(({ anchor, ref, name, ...r }) => r), house.doorways, house.furniture, house.hazards]); if (key === this.key) return;
     this.clear(); this.house = house; this.portals = portalsOf(house); this.places = placesOf(house); this.nextSight = 0; this.sight = new Map(); this.waiting = house.rooms.map((r) => ({ room: r, work: null })); this.done = 0; this.all = house.rooms.length; this.key = key;
+    const P = house.rooms.flatMap((r) => r.corners), mid = (k) => { const v = P.map((q) => q[k]); return (Math.min(...v) + Math.max(...v)) / 2; }; this.lit.u.uMid.value.set(mid(0), 1.6, mid(1)); // the world outside is centred on the house
   }
   get finished() { return !!this.key && !this.waiting.length; }
   get part() { return this.all ? this.done / this.all : 0; }
@@ -289,7 +290,7 @@ export const DECOR = {
     light: (X, b, L) => { const w = Math.min(1.15, b.W - 0.3), t = X.st.daylight || [1.5, 1.8, 2.4]; L.push({ p: [b.c[0] + b.w.n[0] * 0.12, 1.75, b.c[1] + b.w.n[1] * 0.12], dir: [b.w.n[0], -0.1, b.w.n[1]], c: t.map((v) => v * w), size: 0.55 }); },
     build: (H, X, b) => {
       const { s, st } = X, { w, c } = b, R = wrapDir(w.n), N = [w.n[0], 0, w.n[1]], W = Math.min(1.15, b.W - 0.3), y0 = Math.max(0.42, b.top + 0.1), y1 = X.H - 0.5, m = (y0 + y1) / 2, h = y1 - y0, A = Math.atan2(R[2], R[0]), at = (x, y, o) => [c[0] + R[0] * x + N[0] * o, y, c[1] + R[2] * x + N[2] * o], key = st.windowKey || 'marble_white';
-      s.sheet(`view:${st.view || 'garden'}`, at(-W / 2, y0, 0.006), R.map((v) => v * W), [0, h, 0], N, { step: 9 }); for (let i = 1; i < 3; i++) s.box(key, at(W * (i / 3 - 0.5), m, 0.018), [0.022, h, 0.03], A, { step: 1 }); const n = Math.round(h / 0.46); for (let i = 1; i < n; i++) s.box(key, at(0, y0 + h * i / n, 0.016), [W, i === Math.round(n * 0.68) ? 0.05 : 0.02, 0.026], A, { step: 1 });
+      s.sheet(`view:${st.view || 'day'}`, at(-W / 2, y0, 0.006), R.map((v) => v * W), [0, h, 0], N, { step: 9 }); for (let i = 1; i < 3; i++) s.box(key, at(W * (i / 3 - 0.5), m, 0.018), [0.022, h, 0.03], A, { step: 1 }); const n = Math.round(h / 0.46); for (let i = 1; i < n; i++) s.box(key, at(0, y0 + h * i / n, 0.016), [W, i === Math.round(n * 0.68) ? 0.05 : 0.02, 0.026], A, { step: 1 });
       s.frame(key, [c[0], m, c[1]], R, [0, 1, 0], W + 0.2, h + 0.2, N, PROFILE.door); s.box(key, at(0, y0 - 0.12, 0.05), [W + 0.26, 0.04, 0.12], A);
       if (st.curtains) { const u = [R[0], R[2]], k = 0.42; for (const e of [-1, 1]) { const p = at(e * (W / 2 + 0.14), 0, 0); s.cloth(st.curtains, [p[0], p[2]], [-u[0] * e, -u[1] * e], w.n, k, 0.04, y1 + 0.16, { gather: 0.55, tie: 0.38, off: 0.15, folds: 5, depth: 0.036, scale: 1 }); } const p = at(-W / 2 - 0.2, 0, 0); s.cloth(st.curtains, [p[0], p[2]], u, w.n, W + 0.4, y1 - 0.12, y1 + 0.2, { folds: 7, off: 0.19, depth: 0.03, sag: 0.05 }); s.box(st.trim || 'gold', at(0, y1 + 0.21, 0.12), [W + 0.5, 0.06, 0.24], A); }
     } },
