@@ -122,18 +122,20 @@ export class Brain {
   pick(a) { return a[Math.floor(this.r() * a.length) % a.length]; }
   /** How far away he likes to stand. Never so far that the player would have to lunge. */
   distance(reach) { const own = 0.42 + WEAPONS[this.w].reach, his = 0.46 + reach; if (this.w === 'bow') return 4.5; return clamp(Math.min(own + 0.12, his + 0.1), 1.15, 2.1); }
-  hurt(stagger) { if (stagger > 0.28) { this.stun = Math.max(this.stun, 0.22 + stagger * 0.42); this.state = 'stunned'; this.t = 0; } }
+  /** How hard a blow has to be to make him forget what he was doing. The good ones grit their teeth and swing anyway. */
+  get grit() { return 0.2 + this.L.block * 0.42; }
+  hurt(stagger) { if (stagger > this.grit) { this.stun = Math.max(this.stun, 0.22 + stagger * 0.42); this.state = 'stunned'; this.t = 0; } }
   /** His blow was stopped: he is open for a moment. */
   stopped(hard = 0.5) { this.state = 'stunned'; this.stun = (0.34 + 0.34 * hard) * (1.35 - this.L.block * 0.6); this.t = 0; }
-  blocked() { this.tired = Math.min(this.L.tire + 1, this.tired + 1); if (this.tired > this.L.tire) { this.tired = 0; this.stun = 0.75; this.state = 'stunned'; this.t = 0; return true; } this.state = 'riposte'; this.t = 0; return false; }
+  blocked() { this.tired = Math.min(this.L.tire + 1, this.tired + 1); if (this.tired > this.L.tire) { this.tired = 0; this.stun = 0.75; this.state = 'stunned'; this.t = 0; return true; } this.state = 'riposte'; this.answer = this.r() < 0.12 + this.L.block * 0.72; this.t = 0; return false; }
   step(dt, sense) {
     const { L } = this, out = {}; this.t += dt; this.tired = Math.max(0, this.tired - dt * 0.35); this.hold -= dt; if (this.hold <= 0) { this.hold = 1.6 + this.r() * 2.6; this.guard = this.pick(this.style.guards); if (this.r() < 0.4) this.orbit *= -1; }
     const best = this.distance(sense.reach); this.far = sense.gap > 0.5 + sense.reach ? this.far + dt : 0; let want = best + (this.state === 'guard' && !sense.turn ? 0.35 : 0); if (this.far > 2.5) want = Math.min(want, 0.38 + sense.reach); // comes closer, so nobody has to run after him
     if (this.state === 'stunned') { this.stun -= dt; out.act = 'stunned'; out.back = 0.25; if (this.stun <= 0) { this.state = 'guard'; this.wait = 0.15 + this.r() * 0.5; this.t = 0; } return { ...out, want: want + 0.1, orbit: 0 }; }
     // Somebody swings at him: seen after a while, and then perhaps parried
     const T = sense.threat; if (T && this.state !== 'attack') { if (this.seen?.id !== T.id) { const tired = this.tired / (L.tire + 1); this.seen = { id: T.id, t: 0, will: this.r() < L.block * (1 - tired * 0.45) * (this.state === 'recover' ? 0.25 + L.block * 0.6 : 1), late: L.see * (0.7 + this.r() * 0.6) }; } this.seen.t += dt; if (this.seen.will && this.seen.t > this.seen.late * 0.55) { this.state = 'parry'; this.t = 0; } } else if (!T) this.seen = null;
-    if (this.state === 'parry') { out.act = 'parry'; if (!T && this.t > 0.28) { this.state = 'guard'; this.t = 0; this.wait = 0.25 + this.r() * 0.6; } return { ...out, want, orbit: 0 }; }
-    if (this.state === 'riposte') { if (this.t > 0.16 && sense.turn && this.r() < 0.35 + L.combo) return this.strike(sense, 0.72, want); if (this.t > 0.16) { this.state = 'guard'; this.wait = 0.4 + this.r() * 0.7; this.t = 0; } return { act: 'parry', want, orbit: 0 }; }
+    if (this.state === 'parry') { out.act = 'parry'; if (!T && this.t > 0.28) { this.state = 'guard'; this.t = 0; this.wait = (0.15 + this.r() * 0.7) * (1.5 - L.block); } return { ...out, want, orbit: 0 }; }
+    if (this.state === 'riposte') { if (this.t > 0.16 && sense.turn && this.answer) { this.answer = false; return this.strike(sense, 0.72, want); } if (this.t > 0.16) { this.state = 'guard'; this.wait = 0.4 + this.r() * 0.7; this.t = 0; } return { act: 'parry', want, orbit: 0 }; }
     if (this.state === 'attack') return { act: 'attack', want: Math.max(0.95, best - 0.12), orbit: 0 };
     if (this.state === 'recover') { if (this.t > this.rest) { if (sense.turn && this.r() < L.combo && this.chain < 3) return this.strike(sense, 0.78, want, true); this.chain = 0; this.state = 'guard'; this.t = 0; this.wait = L.wait[0] + this.r() * (L.wait[1] - L.wait[0]); } return { act: 'recover', want: best + 0.18, orbit: 0 }; }
     this.wait -= dt * (sense.open ? 2.2 : 1); if (this.wait <= 0 && sense.turn && sense.gap < best + 0.35 && this.style.strikes.length) return this.strike(sense, 1, want);

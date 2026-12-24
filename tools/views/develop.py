@@ -2,7 +2,7 @@
 import os, sys
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, zoom
+from scipy.ndimage import gaussian_filter, map_coordinates, zoom
 
 LOW, HIGH = -70., 30.
 HERE = os.path.dirname(os.path.abspath(__file__)); SKY = os.path.join(HERE, '..', '..', 'assets', 'sky')
@@ -27,6 +27,15 @@ def sky(name, h, w, dim=1., el=None):
     i0, j0 = np.floor(u).astype(int), np.floor(v).astype(int); f, g = (u - i0)[None, :, None], (v - j0)[:, None, None]; P = lambda j, i: im[j][:, i % W]; return ((P(j0, i0) * (1 - f) + P(j0, i0 + 1) * f) * (1 - g) + (P(j0 + 1, i0) * (1 - f) + P(j0 + 1, i0 + 1) * f) * g) * dim
 
 
+def city(S, el):
+    """Above a lit city: low cloud that carries the glow of the street lamps, and next to no stars."""
+    h, w = S.shape[:2]; base = np.random.default_rng(5).standard_normal((400, 720)); f = 0 # one cloud cover for the whole sky, two dots to a degree
+    for t, g in ((16, 1.), (7, .55), (3, .28)): b = gaussian_filter(base, (t * .9, t * 3), mode=('nearest', 'wrap')); f = f + g * b / b.std()
+    y, x = np.meshgrid((el + 90) * 2, (np.arange(w) + .5) / w * 720, indexing='ij'); n = map_coordinates(f, [y, x], order=1, mode='grid-wrap')
+    n = np.clip(.5 + .26 * n, 0, 1)[..., None]; up = np.clip(el / 90, 0, 1)[:, None, None]; near = np.exp(-np.clip(el, 0, None) / 17.)[:, None, None]; dark = np.array([.0045, .0062, .011]); lamp = np.array([.060, .036, .018])
+    return dark * (1.25 - .5 * up) + lamp * near * (.35 + .9 * n) + np.array([.0105, .0085, .0075]) * n * (1 - .5 * up) + S.mean(-1, keepdims=True) * .03 * (1 - n) * (1 - near)
+
+
 def tone(c, k): c = c * k; return np.clip(c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14), 0, 1) # a film curve
 
 
@@ -46,7 +55,7 @@ def close(folder, name, scene='kingdom', top=10):
 def develop(folder, name, scene='kingdom', up=0):
     """The render with its air and sky, the distances, and with `up` that many rows of sky from straight up down to the top of the render."""
     c, a, z = read(f'{folder}/{scene}_{name}.exr'); street = scene == 'street'; L = LOOK_STREET if street else LOOK[name]; h, w = a.shape; el, az = angles(h, w); bright = {'day': 1.05, 'dawn': 1, 'night': 1.15}[name]; dusk = (lambda S, el: S * .5 + np.array([.075, .052, .042]) * np.exp(-np.maximum(el, 0) / 13)[:, None, None] + np.array([.010, .013, .024])) if street else (lambda S, el: S)
-    S = dusk(sky(f'high_{name}', h, w, bright), el); a3 = np.clip(a, 0, 1)[..., None]
+    S = dusk(sky(f'high_{name}', h, w, bright), el); S = city(S, el) if street else S; a3 = np.clip(a, 0, 1)[..., None]
     c = tone(c, L['k']); z = np.where(a > .01, np.minimum(z, 6e4), 6e4)
     # Air: thicker low down over the plain, lit from the side of the sun
     y = z * np.sin(np.radians(el))[:, None]; thick = 1 - np.exp(-z / L['far'] - .55 * np.exp(-np.maximum(0, y + 150) / 120) * z / L['low'] / 6); q = 2 * np.pi * L['u']; toward = np.clip(np.sin(az) * np.cos(q) + -np.cos(az) * np.sin(q), 0, 1) ** 3
@@ -55,7 +64,7 @@ def develop(folder, name, scene='kingdom', up=0):
     if L['bloom']: b = np.maximum(c - (.55 if name != 'night' else .5 if street else .22), 0); c = c + L['bloom'] * sum(gaussian_filter(b, (s * w / 6144, s * w / 6144, 0), mode=('nearest', 'wrap', 'nearest')) * g for s, g in ((3, 1.6), (10, 1.), (34, .6)))
     out = lambda c: np.clip(to_screen(np.clip(c, 0, 1)), 0, 1)
     if not up: return out(c), z
-    e = 90 - (np.arange(up) + .5) / up * (90 - HIGH); return out(c), z, out(dusk(sky(f'high_{name}', up, w, bright, e), e))
+    e = 90 - (np.arange(up) + .5) / up * (90 - HIGH); return out(c), z, out((city if street else lambda S, _: S)(dusk(sky(f'high_{name}', up, w, bright, e), e), e))
 
 
 if __name__ == '__main__': im, z = develop(sys.argv[1], sys.argv[2], *sys.argv[4:5]); Image.fromarray((im * 255).astype('uint8')).save(sys.argv[3])

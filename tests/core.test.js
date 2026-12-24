@@ -318,6 +318,14 @@ test('fast blades cannot pass through each other', async () => {
   const { between } = await import('../js/duel-moves.js'); const q = between([0, 0, 0], [0, 1, 0], [-0.5, 0.5, 0.05], [0.5, 0.5, 0.05]); assert.ok(Math.abs(q.d - 0.05) < 1e-9 && Math.abs(q.s - 0.5) < 1e-9 && Math.abs(q.t - 0.5) < 1e-9);
   assert.match(fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'), /cross\(a0, b0, a1, b1/);
 });
+test('every cut and thrust of an opponent goes through somebody who just stands there', async () => {
+  const { STRIKES, Strike, target, WEAPONS, between } = await import('../js/duel-moves.js'), gap = 1.48, body = { head: [0, 1.6, gap], chest: [0, 1.25, gap], hip: [0, 0.95, gap] };
+  for (const [id, S] of Object.entries(STRIKES)) for (const k of ['longsword', 'shard']) {
+    const w = WEAPONS[k], n = new Strike(id, w, { hand: [...S.start.hand], dir: [...S.start.dir], twist: 0, lean: 0 }, target(S.aim, body, S.travel), [0.5, 0.2, 0.3]); let best = 9;
+    for (let s = 0.5; s < 0.5 + 0.2 + 0.3 * (S.thrust ? 0.12 : 0.5); s += 0.002) { const q = n.at(s), l = Math.hypot(...q.dir), tip = q.hand.map((v, i) => v + q.dir[i] / l * w.length); best = Math.min(best, between(q.hand, tip, [0, 0.4, gap], [0, 1.68, gap]).d); }
+    assert.ok(best < 0.2, `${id} with the ${k} misses by ${best.toFixed(2)} m`);
+  }
+});
 test('opponents never run', async () => { const src = fs.readFileSync(new URL('../js/duel-foe.js', import.meta.url), 'utf8'); assert.ok(+src.match(/WALK = ([\d.]+)/)[1] <= 1.1); });
 
 test('after a corner check no other room pulls the map away again', async () => {

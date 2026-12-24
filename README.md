@@ -50,10 +50,13 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/palace-look.js`, `js/halls.js`, `js/shell.js`, `js/scenery.js` | The nine halls, built to fit the real rooms |
 | `js/heights.js`, `js/overhead.js` | Everything above the first storey: vaults, balconies and painted ceilings of the halls; what waits above the lamps in the asylum |
 | `tools/views/` | Builds the kingdom around the palace and the night streets around the museum in Blender, and bakes them with their distances for the windows |
-| `js/spoken.js`, `js/voice-list.js`, `tools/bake_voices.py` | The voices: every line has a recording, found by who says it and the words |
+| `js/palace-hands.js`, `tools/bake_hands.py` | Gloved hands with fingers that close around things: reach, grab, carry, let go, put in place |
+| `js/palace-craft.js`, `js/palace-props.js` | What you work at and with: alchemy stand, potting bench, scales, desk, chest, plinths, satchel, and everything that goes on them |
+| `js/spoken.js`, `js/voice-list.js` | Finds the recording for a spoken line by who says it and the words. None are baked yet, so lines are shown as text |
 | `tools/clouds.html`, `tools/bake_heights.py` | Make the sea of clouds below the palace, and prepare the ceiling paintings |
 | `js/security.js` | Guards, cameras, spotlights and lasers as pure maths, tested on their own |
 | `js/heist-data.js`, `js/heist-steps.js` | The jobs as plain lists, and every kind of thing a job can ask |
+| `js/duel-touch.js` | Blades that bind and press, footprints and drag marks in the sand, and breath |
 | `js/duel-hands.js`, `js/duel-foe.js`, `js/duel-moves.js` | The player's body and the weight of a weapon, the opponent's body, and the sword forms, blows, plate and decisions |
 | `js/duel-body.js`, `js/duel-gear.js`, `js/duel-gore.js`, `js/duel-place.js`, `js/duel-view.js` | What the duel draws: armoured fighters, blades, blood and light, the arenas, and what you see when hurt |
 | `js/heist-gear.js`, `js/heist-places.js`, `js/museum-look.js` | What the heist draws, where it may stand, and the eleven museum rooms |
