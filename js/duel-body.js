@@ -1,0 +1,239 @@
+// The body of a fighter in the duel: a skeleton posed by arithmetic, armour made of separate plates, and what blades do to both.
+// "Rest" is the pose the model was made in. Every hit is worked out there, on the real triangles, so a gap in the armour is a real gap.
+import * as THREE from 'three';
+
+const V3 = THREE.Vector3, Q4 = THREE.Quaternion, IDENTITY = new THREE.Matrix4();
+export const SKIN = 0, CLOTH = 1, LEATHER = 2, MAIL = 3, PLATE = 4, HAIR = 5;
+const LIMBS = ['arm_l', 'arm_r', 'leg_l', 'leg_r', 'head'], LIMB_OF = { upperarm_l: 0, lowerarm_l: 0, hand_l: 0, upperarm_r: 1, lowerarm_r: 1, hand_r: 1, thigh_l: 2, calf_l: 2, foot_l: 2, thigh_r: 3, calf_r: 3, foot_r: 3, head: 4, neck_01: 4 };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+
+/** What each fighter can wear. The names are the parts of the model; `_` stands for both sides. */
+const pair = (...n) => n.flatMap((k) => [`${k}_l`, `${k}_r`]);
+const CORE = ['coat', 'belt', 'shoes', 'mail', 'tabard', ...pair('glove', 'hose')], TORSO = ['cuirass', 'fauld', 'gorget', 'mailskirt'];
+export const WEAR = {
+  soldier: [...CORE, 'hauberk', 'surcoat', 'greathelm', 'cape', ...pair('mailsleeve', 'boot', 'poleyn', 'greave')],
+  sergeant: [...CORE, ...TORSO, 'greathelm', ...pair('mailsleeve', 'pauldron', 'boot', 'poleyn')],
+  knight: [...CORE, ...TORSO, 'bascinet', 'visor', 'cape', ...pair('sleeve', 'pauldron', 'vambrace', 'gauntlet', 'cuisse', 'poleyn', 'greave', 'sabaton')],
+  champion: [...CORE, ...TORSO, 'bascinet', 'visor', 'cape', 'spikes', ...pair('mailsleeve', 'pauldron', 'rerebrace', 'couter', 'vambrace', 'gauntlet', 'cuisse', 'poleyn', 'greave', 'sabaton', 'tasset')],
+  shards: [...CORE, ...TORSO, 'bascinet', 'visor', 'cape', 'head', 'eyes', 'brows', 'hair', ...pair('sleeve', 'pauldron', 'rerebrace', 'couter', 'vambrace', 'gauntlet', 'cuisse', 'poleyn', 'greave', 'sabaton', 'tasset')],
+};
+/** Which parts fall away when a section of Shardplate bursts. */
+export const PIECES = { helm: ['bascinet', 'visor', 'gorget', 'mail'], chest: ['cuirass'], skirt: ['fauld', 'mailskirt', 'tasset_l', 'tasset_r'], ...Object.fromEntries(['l', 'r'].flatMap((s) => [[`shoulder_${s}`, [`pauldron_${s}`, `rerebrace_${s}`]], [`arm_${s}`, [`couter_${s}`, `vambrace_${s}`, `gauntlet_${s}`]], [`thigh_${s}`, [`cuisse_${s}`]], [`shin_${s}`, [`poleyn_${s}`, `greave_${s}`, `sabaton_${s}`]]])) };
+
+const VERT = /* glsl */`
+  attribute float kind; attribute vec4 limb; attribute float neck; attribute float shade;
+  varying vec3 vPos, vNor, vEye, vRest; varying vec2 vUv; varying vec4 vLimb; varying float vNeck, vShade, vKind; uniform mat4 uToHouse; uniform sampler2D uHurt;
+  #include <common>
+  #include <skinning_pars_vertex>
+  void main() {
+    #include <beginnormal_vertex>
+    #include <skinbase_vertex>
+    #include <skinnormal_vertex>
+    #include <begin_vertex>
+    vRest = position; transformed -= normal * textureLod( uHurt, uv, 0.0 ).r * 0.03;
+    #include <skinning_vertex>
+    vec4 w = modelMatrix * vec4( transformed, 1.0 );
+    vUv = uv; vLimb = limb; vNeck = neck; vShade = shade; vKind = kind; vPos = ( uToHouse * w ).xyz; vNor = mat3( uToHouse ) * mat3( modelMatrix ) * objectNormal; vEye = ( uToHouse * vec4( cameraPosition, 1.0 ) ).xyz;
+    gl_Position = projectionMatrix * viewMatrix * w;
+  }`;
+
+/** The sun of the arena, and the shadow the high rim throws across it. Shared with the arena itself. */
+export const SUN = /* glsl */`
+  uniform vec3 uSunDir, uSun, uSkyUp, uSkyDown, uFog, uFire[3], uFireAt[3]; uniform vec2 uRim; uniform float uFogK, uExposure; uniform vec3 uMid;
+  float sunlit( vec3 p ) { vec2 q = p.xz - uMid.xz + uSunDir.xz * max( 0.0, uRim.y - p.y ) / max( 0.05, uSunDir.y ); return 1.0 - smoothstep( uRim.x - 0.5, uRim.x + 0.5, length( q ) ); }
+  vec3 fires( vec3 p, vec3 n ) { vec3 s = vec3( 0.0 ); for ( int i = 0; i < 3; i ++ ) { vec3 d = uFireAt[i] - p; float r = length( d ); s += uFire[i] * ( 0.25 + 0.75 * max( 0.0, dot( n, d / r ) ) ) / ( 1.0 + r * r * 0.35 ); } return s; }
+  float lum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
+  vec3 film( vec3 c, float away ) { c = mix( uFog, c, exp( - uFogK * away ) ) * uExposure; c = mix( vec3( lum( c ) ), c, 0.9 ); return clamp( ( c * ( 2.51 * c + 0.03 ) ) / ( c * ( 2.43 * c + 0.59 ) + 0.14 ), 0.0, 1.0 ); }`;
+
+const FRAG = /* glsl */`
+  varying vec3 vPos, vNor, vEye, vRest; varying vec2 vUv; varying vec4 vLimb; varying float vNeck, vShade, vKind;
+  uniform sampler2D map, bumps, uHurt; uniform samplerCube uEnv; uniform vec3 uCloth, uSteel, uTrim, uCutAt[3], uCutN[3]; uniform vec4 uCut[3]; uniform vec3 uCutL; uniform float uKeep, uFlash, uSkin, uShard, uTime; uniform vec3 uGlow;
+  ${SUN}
+  float part( float id ) { return id < 0.5 ? vLimb.x : id < 1.5 ? vLimb.y : id < 2.5 ? vLimb.z : id < 3.5 ? vLimb.w : vNeck; }
+  float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+  float soft( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash( i ), hash( i + vec2( 1, 0 ) ), f.x ), mix( hash( i + vec2( 0, 1 ) ), hash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+  // Broken plate: how near this spot is to the edge between two shards
+  float shards( vec2 p ) { vec2 n = floor( p ), f = fract( p ), mr = vec2( 0.0 ), mg = vec2( 0.0 ); float md = 8.0; for ( int j = - 1; j <= 1; j ++ ) for ( int i = - 1; i <= 1; i ++ ) { vec2 g = vec2( float( i ), float( j ) ), q = g + vec2( hash( n + g ), hash( n + g + 17.3 ) ) - f; float d = dot( q, q ); if ( d < md ) { md = d; mr = q; mg = g; } } md = 8.0; for ( int j = - 1; j <= 1; j ++ ) for ( int i = - 1; i <= 1; i ++ ) { vec2 g = mg + vec2( float( i ), float( j ) ), q = g + vec2( hash( n + g ), hash( n + g + 17.3 ) ) - f; if ( dot( mr - q, mr - q ) > 1e-4 ) md = min( md, dot( 0.5 * ( mr + q ), normalize( q - mr ) ) ); } return md; }
+  void main() {
+    int at = - 1; bool mine = false;
+    for ( int i = 0; i < 3; i ++ ) { float id = i == 0 ? uCutL.x : i == 1 ? uCutL.y : uCutL.z; if ( id < - 0.5 ) continue; bool off = part( id ) > 0.34 && dot( vRest, uCut[i].xyz ) > uCut[i].w; if ( uKeep < - 0.5 ) { if ( off ) discard; if ( part( id ) > 0.2 ) at = i; } else if ( abs( uKeep - float( i ) ) < 0.5 ) { if ( ! off ) discard; mine = true; at = i; } else if ( off ) discard; }
+    if ( uKeep > - 0.5 && ! mine ) discard;
+    vec4 tex = texture2D( map, vUv ); if ( vKind > 4.5 && tex.a < 0.42 ) discard;
+    vec3 base = tex.rgb, G = normalize( vNor + 1e-5 ), V = normalize( vEye - vPos ); float away = length( vEye - vPos ), metal = vKind > 2.5 && vKind < 4.5 ? clamp( ( 1.0 - tex.a ) * 2.0, 0.0, 1.0 ) : 0.0, shade = vShade;
+    if ( vKind > 0.5 && vKind < 1.5 ) base *= uCloth; if ( metal > 0.4 ) { if ( base.r > base.b * 1.5 ) base = lum( base ) * uTrim * 1.7; else base *= mix( uSteel, vec3( 1.0 ), smoothstep( 0.60, 0.95, lum( base ) ) * 0.6 ); }
+    if ( vKind < 0.5 ) base *= uSkin;
+    if ( ! gl_FrontFacing ) {
+      if ( at >= 0 ) { // looking into the stump: flesh, fat and bone on the plane of the cut
+        vec3 n = uCutN[at] * ( uKeep < - 0.5 ? 1.0 : - 1.0 ); float d = dot( uCutAt[at] - vEye, n ) / min( - 1e-3, dot( - V, n ) ); vec3 p = vEye - V * d; vec3 q = p - uCutAt[at]; float r = length( q );
+        if ( r < 0.13 ) {
+          vec2 k = vec2( dot( q, vec3( 0.83, 0.2, 0.52 ) ), dot( q, vec3( - 0.3, 0.9, 0.3 ) ) ); float g = soft( k * 260.0 ), h = soft( k * 90.0 + 7.0 ); float bone = smoothstep( 0.0135, 0.012, r + h * 0.002 ), core = smoothstep( 0.0065, 0.005, r );
+          base = mix( vec3( 0.34, 0.012, 0.012 ), vec3( 0.55, 0.05, 0.04 ), g ) * ( 0.55 + 0.6 * h ); base = mix( base, vec3( 0.62, 0.42, 0.22 ), smoothstep( 0.040, 0.046, r + g * 0.006 ) * 0.7 ); base = mix( base, vec3( 0.8, 0.7, 0.55 ), bone ); base = mix( base, vec3( 0.4, 0.05, 0.04 ), core ); if ( r > 0.056 + h * 0.01 ) base = vec3( 0.03, 0.012, 0.01 );
+          G = normalize( n + ( vec3( g, h, soft( k * 200.0 + 3.0 ) ) - 0.5 ) * 0.7 ); metal = 0.0; vec3 L = vec3( sunlit( vPos ) ) * uSun; vec3 H = normalize( uSunDir + V ); vec3 c = base * ( L * max( 0.0, dot( G, uSunDir ) ) + mix( uSkyDown, uSkyUp, G.y * 0.5 + 0.5 ) + fires( vPos, G ) ) + pow( max( 0.0, dot( G, H ) ), 60.0 ) * L * 0.5 + textureLod( uEnv, reflect( - V, G ), 3.0 ).rgb * 0.07;
+          gl_FragColor = vec4( film( c, away ), 1.0 );
+          #include <colorspace_fragment>
+          return;
+        }
+      }
+      G = - G; shade *= 0.35;
+    }
+    vec4 hurt = texture2D( uHurt, vUv ); vec3 b = texture2D( bumps, vUv ).xyz, q0 = dFdx( vPos ), q1 = dFdy( vPos ), a0 = cross( q1, G ), a1 = cross( G, q0 ); vec2 s0 = dFdx( vUv ), s1 = dFdy( vUv );
+    vec3 T = a0 * s0.x + a1 * s1.x, B = a0 * s0.y + a1 * s1.y; float m = inversesqrt( max( max( dot( T, T ), dot( B, B ) ), 1e-14 ) ), gloss = b.z; vec2 k = b.xy * 2.0 - 1.0;
+    float open = clamp( hurt.a, 0.0, 1.0 ), wet = clamp( hurt.b, 0.0, 1.0 ), rise = - hurt.r * 0.030 - open * ( vKind > 3.5 && vKind < 4.5 ? 0.0 : 0.004 ) + wet * 0.0006; float det = dot( q0, a0 ); vec3 slope = sign( det ) * ( dFdx( rise ) * a0 + dFdy( rise ) * a1 ) / max( abs( det ), 1e-12 );
+    vec3 N = normalize( T * m * k.x + B * m * k.y + G * sqrt( max( 0.05, 1.0 - dot( k, k ) ) ) - clamp( slope, - 2.5, 2.5 ) );
+    // Scraped steel is bright, cut cloth and skin open up dark red, blood lies wet on top
+    float scrape = clamp( hurt.g, 0.0, 1.0 ) * ( 0.6 + 0.5 * hash( floor( vRest.xy * 900.0 ) ) ); base = mix( base, metal > 0.4 ? vec3( 0.78, 0.77, 0.76 ) : base * 0.5, scrape * 0.8 ); gloss = mix( gloss, 0.72, scrape * metal );
+    if ( metal < 0.5 ) { base = mix( base, mix( vec3( 0.10, 0.003, 0.004 ), vec3( 0.42, 0.03, 0.025 ), soft( vRest.xy * 420.0 ) ), smoothstep( 0.25, 0.7, open ) ); }
+    vec3 light0 = vec3( 0.0 ); if ( uShard > 0.5 && vKind > 2.5 && vKind < 4.5 ) { float dark = lum( tex.rgb ), pulse = 0.8 + 0.2 * sin( uTime * 3.1 + vRest.y * 6.0 ); base = mix( base, vec3( lum( base ) ) * uSteel * 2.2, 0.25 ); gloss = min( 0.95, gloss * 1.15 + 0.05 ); if ( vKind > 3.5 ) { light0 = uGlow * ( smoothstep( 0.030, 0.008, dark ) * 1.6 + smoothstep( 0.42, 0.10, vShade ) * 0.22 ) * pulse; if ( open > 0.02 ) { float d = shards( vUv * 62.0 ), w = 0.015 + 0.085 * open, line = smoothstep( w, w * 0.25, d ) * smoothstep( 0.02, 0.35, open ); base *= 1.0 - 0.6 * smoothstep( w * 3.0, w, d ) * open; light0 += uGlow * line * ( 1.3 + 2.2 * open ) * pulse + uGlow * smoothstep( 0.35, 1.0, open ) * smoothstep( 0.35, 0.0, d ) * 0.5; } } else base *= 0.55; }
+    float film0 = smoothstep( 0.12, 0.5, wet ); vec3 soaked = mix( vec3( 0.20, 0.004, 0.006 ), vec3( 0.075, 0.001, 0.002 ), smoothstep( 0.45, 1.0, wet ) ); base = mix( base, vKind > 0.5 && vKind < 1.5 ? soaked * ( 0.6 + 0.6 * lum( tex.rgb ) ) : soaked, film0 * 0.94 ); metal *= 1.0 - film0; gloss = mix( gloss, vKind > 0.5 && vKind < 1.5 ? 0.55 : 0.88, film0 );
+    float nv = clamp( dot( N, V ), 0.0, 1.0 ), sun = sunlit( vPos ), nl = dot( N, uSunDir ), wrap = vKind < 0.5 ? max( 0.0, ( nl + 0.25 ) / 1.25 ) : max( 0.0, nl ); vec3 warm = vKind < 0.5 ? mix( vec3( 1.0, 0.55, 0.42 ), vec3( 1.0 ), smoothstep( 0.0, 0.5, nl ) ) : vec3( 1.0 );
+    vec3 light = uSun * sun * wrap * warm * mix( 0.55, 1.0, shade ) + ( mix( uSkyDown, uSkyUp, N.y * 0.5 + 0.5 ) + fires( vPos, N ) ) * shade;
+    vec3 H = normalize( uSunDir + V ); float power = exp2( 2.0 + gloss * 9.0 ), shine = pow( max( 0.0, dot( N, H ) ), power ) * ( power + 8.0 ) * 0.035 * step( 0.0, nl ); vec3 f0 = mix( vec3( 0.04 ), base, metal ), F = f0 + ( max( vec3( gloss * gloss ), f0 ) - f0 ) * pow( 1.0 - nv, 5.0 );
+    vec3 env = textureLod( uEnv, reflect( - V, N ), ( 1.0 - gloss ) * 6.0 ).rgb;
+    vec3 c = base * light * ( 1.0 - metal ) + ( env * shade * mix( 0.45, 1.0, metal ) + uSun * sun * shine ) * F + base * metal * light * 0.16 + vec3( 0.5, 0.02, 0.02 ) * uFlash * pow( 1.0 - nv, 2.0 ) + light0;
+    gl_FragColor = vec4( film( c, away ), 1.0 );
+    #include <colorspace_fragment>
+  }`;
+
+// Paints one mark onto the "hurt" picture: r = dent, g = scrape, b = blood, a = open wound.
+const PAINT_V = /* glsl */`attribute float kind; varying vec3 vRest, vN; varying float vKind; void main() { vRest = position; vN = normal; vKind = kind; gl_Position = vec4( uv * 2.0 - 1.0, 0.0, 1.0 ); }`;
+const PAINT_F = /* glsl */`
+  varying vec3 vRest, vN; varying float vKind; uniform vec3 uAt, uAlong, uIn, uDown; uniform vec4 uSize; uniform float uWhat, uSeed, uPart, uRun;
+  float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) + uSeed ) * 43758.5453 ); }
+  float soft( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash( i ), hash( i + vec2( 1, 0 ) ), f.x ), mix( hash( i + vec2( 0, 1 ) ), hash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+  void main() {
+    vec3 q = vRest - uAt; vec3 S = normalize( cross( uAlong, uIn ) ); float u = dot( q, uAlong ), v = dot( q, S ), w = dot( q, uIn ); vec4 o = vec4( 0.0 ); bool plate = vKind > 3.5 && vKind < 4.5;
+    if ( uWhat < 0.5 ) { // dent: a crease along the blade, and a wide shallow bowl around it, with torn metal in the middle
+      if ( ! plate || dot( vN, uIn ) > 0.35 ) discard; float l = max( 0.0, abs( u ) - uSize.x ), n = soft( vec2( u, v ) * 55.0 ) - 0.5; float r = length( vec2( l, v * ( 1.0 + n * 0.5 ) ) ), sharp = exp( - pow( r / uSize.y, 2.0 ) ), bowl = exp( - ( l * l + v * v ) / ( uSize.z * uSize.z ) ), lift = exp( - pow( ( r - uSize.y * 2.4 ) / uSize.y, 2.0 ) );
+      if ( abs( w ) > 0.05 ) discard; o.r = uSize.w * ( sharp * 0.55 + bowl * ( 0.5 + 0.3 * n ) - lift * 0.10 ); o.g = exp( - pow( length( vec2( l * 0.6, v ) ) / ( uSize.y * 0.55 ), 2.0 ) ) * ( 0.7 + n ) + step( 0.93, soft( vec2( u * 30.0, v * 700.0 ) ) ) * bowl * 0.5;
+    } else if ( uWhat < 1.5 ) { // cut
+      if ( plate || dot( vN, uIn ) > 0.5 || abs( w ) > 0.06 ) discard; float n = soft( vec2( u * 120.0, 1.0 ) ) - 0.5, e = sqrt( max( 0.0, 1.0 - pow( u / uSize.x, 2.0 ) ) ); o.a = smoothstep( uSize.y * e + 0.0008, uSize.y * e * 0.35, abs( v + n * 0.004 ) ) * step( abs( u ), uSize.x ); o.b = smoothstep( uSize.y * 5.0, uSize.y, length( vec2( max( 0.0, abs( u ) - uSize.x * 0.8 ), v ) ) * ( 0.7 + soft( vec2( u, v ) * 90.0 ) * 0.7 ) );
+    } else if ( uWhat > 3.5 ) { // cracks in Shardplate
+      if ( ! plate || dot( vN, uIn ) > 0.6 ) discard; float r = length( q ) * ( 0.8 + 0.5 * soft( vec2( atan( v, u ) * 2.5, 2.0 ) ) ); o.a = uSize.y * smoothstep( uSize.x, uSize.x * 0.15, r );
+    } else { // blood: running down in streaks, or a splash
+      if ( abs( w ) > 0.16 || dot( vN, uIn ) > 0.75 ) discard; vec3 D = normalize( uDown - uIn * dot( uDown, uIn ) * 0.6 ), E = normalize( cross( D, uIn ) ); float d = dot( q, D ), x = dot( q, E );
+      if ( uWhat < 2.5 ) { float lane = floor( x * 85.0 + soft( vec2( d * 16.0, 3.0 ) ) * 1.3 ), len = uRun * ( 0.25 + 1.1 * hash( vec2( lane, 2.0 ) ) ) * exp( - pow( x / max( 0.012, uSize.x ), 2.0 ) ), c = abs( fract( x * 85.0 + soft( vec2( d * 16.0, 3.0 ) ) * 1.3 ) - 0.5 ); o.b = step( - 0.012, d ) * smoothstep( len, len - 0.02, d ) * smoothstep( 0.46, 0.24, c + 0.12 * soft( vec2( d * 60.0, lane ) ) ) * ( 0.75 + 0.25 * smoothstep( len - 0.03, len - 0.008, d ) ); }
+      else { float r = length( q ); float n = soft( q.xy * 140.0 + q.z * 90.0 ), f = soft( q.yz * 420.0 + q.x * 300.0 ); o.b = smoothstep( 0.55, 0.85, n * 0.55 + f * 0.65 + 0.32 - r / uSize.x * 0.75 ); }
+    }
+    gl_FragColor = o;
+  }`;
+
+/** Reads the model once; every fighter shares its triangles and pictures. */
+export async function loadBody(grab, picture) {
+  const buf = await grab(), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), at = 4 + n, read = (k, T) => new T(buf, at + h[k][0], h[k][1]), N = h.n, raw = read('pos', Uint16Array), pos = new Float32Array(N * 3); for (let i = 0; i < N * 3; i++) pos[i] = h.lo[i % 3] + raw[i] / 65535 * h.size[i % 3];
+  const data = { ...h, pos, uv: read('uv', Uint16Array), nor: read('nor', Int8Array), idx: read('idx', Uint16Array), skin: read('skin', Uint8Array), wei: read('wei', Uint8Array), kinds: read('kind', Uint8Array), shade: read('col', Uint8Array) }; const limb = new Uint8Array(N * 4), neck = new Uint8Array(N); data.main = new Uint8Array(N);
+  for (let i = 0; i < N; i++) { data.main[i] = data.skin[i * 4]; for (let j = 0; j < 4; j++) { const l = LIMB_OF[h.bones[data.skin[i * 4 + j]].name], w = data.wei[i * 4 + j]; if (l === undefined) continue; if (l < 4) limb[i * 4 + l] = Math.min(255, limb[i * 4 + l] + w); else neck[i] = Math.min(255, neck[i] + w); } }
+  const A = (a, k, norm = false) => new THREE.BufferAttribute(a, k, norm); data.attributes = { position: A(pos, 3), uv: A(data.uv, 2, true), normal: A(data.nor, 3, true), skinIndex: A(data.skin, 4), skinWeight: A(data.wei, 4, true), kind: A(new Float32Array(data.kinds), 1), shade: A(data.shade, 1, true), limb: A(limb, 4, true), neck: A(neck, 1, true) };
+  data.index = Object.fromEntries(h.bones.map((b, i) => [b.name, i])); data.rest = h.bones.map((b) => new V3(...b.at)); [data.map, data.bumps] = await picture(); return data;
+}
+
+// ---------- posing ----------
+
+const X = new V3(), Y = new V3(), Z = new V3(), Ma = new THREE.Matrix4(), Mb = new THREE.Matrix4();
+/** The turn that brings the pair of directions (a, b) onto (c, d): a exactly, b as far as possible. */
+export function aim(a, b, c, d, out = new Q4()) {
+  const frame = (u, v, M) => { X.copy(u).normalize(); Y.copy(v).addScaledVector(X, -v.dot(X)); if (Y.lengthSq() < 1e-8) { Y.set(X.y, X.z, X.x); Y.addScaledVector(X, -Y.dot(X)); } Y.normalize(); Z.crossVectors(X, Y); return M.makeBasis(X, Y, Z); };
+  frame(a, b, Ma); frame(c, d, Mb); return out.setFromRotationMatrix(Mb.multiply(Ma.transpose()));
+}
+const tmp = Array.from({ length: 14 }, () => new V3()), tq = Array.from({ length: 6 }, () => new Q4());
+
+export class Pose {
+  constructor(data) { this.data = data; this.p = data.rest.map((v) => v.clone()); this.q = data.rest.map(() => new Q4()); this.i = data.index; const R = data.rest, i = this.i, d = (a, b) => R[i[b]].clone().sub(R[i[a]]); this.len = {}; this.dir = {}; this.bend = {};
+    for (const s of ['l', 'r']) { for (const [a, b, c, k] of [['upperarm', 'lowerarm', 'hand', 'arm'], ['thigh', 'calf', 'foot', 'leg']]) { const u = d(`${a}_${s}`, `${b}_${s}`), v = d(`${b}_${s}`, `${c}_${s}`); this.len[k + s] = [u.length(), v.length()]; this.dir[a + s] = u.clone().normalize(); this.dir[b + s] = v.clone().normalize(); const w = d(`${a}_${s}`, `${c}_${s}`).normalize(), m = u.clone().addScaledVector(w, -u.dot(w)); if (k === 'leg') m.set(0, 0, 1).addScaledVector(w, -w.z); this.bend[k + s] = m.normalize(); } const G = data.grips[s], axis = new V3(...G.axis).normalize(), along = new V3(...G.along); along.addScaledVector(axis, -along.dot(axis)).normalize(); this[`grip_${s}`] = { off: new V3(...G.grip).sub(R[i[`hand_${s}`]]), axis, along }; } }
+  fk(name, parent) { const i = this.i[name], j = this.i[parent]; return this.p[i].copy(this.data.rest[i]).sub(this.data.rest[j]).applyQuaternion(this.q[j]).add(this.p[j]); }
+  /** Two bones reaching for a point. pole: the way the elbow or knee points. */
+  reach(k, s, upper, lower, end, goal, pole) {
+    const { i } = this, A = this.p[i[`${upper}_${s}`]], [a, b] = this.len[k + s], D = tmp[0].copy(goal).sub(A); let L = D.length(); const most = (a + b) * 0.998; if (L > most) { D.multiplyScalar(most / L); L = most; } if (L < Math.abs(a - b) + 0.03) { L = Math.abs(a - b) + 0.03; D.setLength(L); } const dn = tmp[1].copy(D).divideScalar(L), P = tmp[2].copy(pole).addScaledVector(dn, -pole.dot(dn)); if (P.lengthSq() < 1e-6) P.set(0, -1, 0.1).addScaledVector(dn, -P.dot(dn)); P.normalize();
+    const x = (a * a - b * b + L * L) / (2 * L), h = Math.sqrt(Math.max(0, a * a - x * x)), E = this.p[i[`${lower}_${s}`]].copy(A).addScaledVector(dn, x).addScaledVector(P, h), H = this.p[i[`${end}_${s}`]].copy(A).add(D), u = tmp[3].copy(E).sub(A), v = tmp[4].copy(H).sub(E); aim(this.dir[upper + s], this.bend[k + s], u, P, this.q[i[`${upper}_${s}`]]); aim(this.dir[lower + s], this.bend[k + s], v, P, this.q[i[`${lower}_${s}`]]);
+  }
+  /** o: { hips: V3, hipsQ, chestQ, headQ, hands: { l, r }, feet: { l, r } }, all in the fighter's own space. Hands: { p, d, e } = grip, blade and edge. Feet: { p, yaw, pitch }. */
+  set(o) {
+    const { p, q, i, data } = this, R = data.rest; p[i.pelvis].copy(o.hips); q[i.pelvis].copy(o.hipsQ); q[i.spine_01].copy(o.hipsQ).slerp(o.chestQ, 0.3); q[i.spine_02].copy(o.hipsQ).slerp(o.chestQ, 0.68); q[i.spine_03].copy(o.chestQ); this.fk('spine_01', 'pelvis'); this.fk('spine_02', 'spine_01'); this.fk('spine_03', 'spine_02'); q[i.neck_01].copy(o.chestQ).slerp(o.headQ, 0.45); q[i.head].copy(o.headQ); this.fk('neck_01', 'spine_03'); this.fk('head', 'neck_01'); if (i.cape_1) { q[i.cape_1].copy(o.capeQ?.[0] || o.chestQ); q[i.cape_2].copy(o.capeQ?.[1] || o.chestQ); this.fk('cape_1', 'spine_03'); this.fk('cape_2', 'cape_1'); }
+    for (const s of ['l', 'r']) {
+      const m = s === 'l' ? 1 : -1, cl = i[`clavicle_${s}`], up = i[`upperarm_${s}`], lo = i[`lowerarm_${s}`], ha = i[`hand_${s}`], h = o.hands[s], g = this[`grip_${s}`]; this.fk(`clavicle_${s}`, 'spine_03'); q[cl].copy(o.chestQ); this.fk(`upperarm_${s}`, `clavicle_${s}`);
+      if (h) {
+        const want = tmp[5].copy(h.p).sub(p[up]), rest = tmp[6].copy(R[up]).sub(R[cl]).applyQuaternion(o.chestQ), to = tmp[7].copy(rest).normalize().multiplyScalar(0.2).addScaledVector(want, 0.13); tq[0].setFromUnitVectors(rest.clone().normalize(), to.normalize()); tq[1].identity().slerp(tq[0], 0.62); q[cl].premultiply(tq[1]); this.fk(`upperarm_${s}`, `clavicle_${s}`);
+        const Hq = q[ha]; if (h.e) aim(g.axis, g.along, h.d, h.e, Hq); else { const e = tmp[8].copy(h.p).sub(p[up]); e.y -= 0.05; aim(g.axis, g.along, h.d, e, Hq); }
+        const wrist = tmp[9].copy(g.off).applyQuaternion(Hq).negate().add(h.p), pole = tmp[10].set(m * 0.55, -1, -0.35).applyQuaternion(o.chestQ); if (h.pole) pole.copy(h.pole); if (h.p.y > p[up].y) pole.addScaledVector(tmp[11].set(m, 0, 0).applyQuaternion(o.chestQ), 0.8); this.reach('arm', s, 'upperarm', 'lowerarm', 'hand', wrist, pole); h.at = (h.at || new V3()).copy(g.off).applyQuaternion(Hq).add(p[ha]);
+        // half of the wrist's twist happens along the forearm
+        const f = this.dir['lowerarm' + s], rel = tq[2].copy(q[lo]).invert().multiply(Hq), t = rel.x * f.x + rel.y * f.y + rel.z * f.z, n = Math.hypot(t, rel.w) || 1; tq[3].set(f.x * t / n, f.y * t / n, f.z * t / n, rel.w / n); if (tq[3].w < 0) tq[3].set(-tq[3].x, -tq[3].y, -tq[3].z, -tq[3].w); q[lo].multiply(tq[4].identity().slerp(tq[3], 0.5));
+      } else { aim(this.dir['upperarm' + s], this.bend['arm' + s], tmp[5].set(m * 0.18, -1, 0.05).applyQuaternion(o.chestQ), tmp[6].set(m * 0.2, 0, -1).applyQuaternion(o.chestQ), q[up]); this.fk(`lowerarm_${s}`, `upperarm_${s}`); aim(this.dir['lowerarm' + s], this.bend['arm' + s], tmp[5].set(m * 0.05, -1, 0.35).applyQuaternion(o.chestQ), tmp[6].set(m * 0.2, 0, -1).applyQuaternion(o.chestQ), q[lo]); q[ha].copy(q[lo]); this.fk(`hand_${s}`, `lowerarm_${s}`); }
+      const f = o.feet[s]; this.fk(`thigh_${s}`, 'pelvis'); const fr = tmp[5].set(Math.sin(f.yaw), 0, Math.cos(f.yaw)), pole = tmp[6].copy(fr).addScaledVector(tmp[7].set(m, 0, 0).applyQuaternion(o.hipsQ), 0.18), ankle = tmp[8].copy(f.p); ankle.y += R[i[`foot_${s}`]].y; this.reach('leg', s, 'thigh', 'calf', 'foot', ankle, pole); q[i[`foot_${s}`]].setFromAxisAngle(tmp[9].set(0, 1, 0), f.yaw - m * 0.12).multiply(tq[5].setFromAxisAngle(tmp[10].set(1, 0, 0), f.pitch || 0));
+    }
+  }
+}
+
+// ---------- the fighter that is drawn, hit and hurt ----------
+
+export const uniforms = () => ({ uToHouse: { value: IDENTITY }, uSunDir: { value: new V3(0.4, 0.8, 0.3) }, uSun: { value: new V3(3, 2.8, 2.5) }, uSkyUp: { value: new V3(0.6, 0.7, 0.9) }, uSkyDown: { value: new V3(0.3, 0.25, 0.2) }, uFog: { value: new V3(0.5, 0.55, 0.6) }, uFogK: { value: 0.002 }, uExposure: { value: 1 }, uRim: { value: new THREE.Vector2(900, 0) }, uMid: { value: new V3() }, uFire: { value: [new V3(), new V3(), new V3()] }, uFireAt: { value: [new V3(), new V3(), new V3()] }, uEnv: { value: null } });
+export const FACE = new THREE.PlaneGeometry(2, 2);
+
+export class Fighter {
+  /** shared: uniforms() of the place. look: { wear, cloth, trim, skin }. */
+  constructor(renderer, data, shared, look = {}) {
+    this.r = renderer; this.data = data; this.pose = new Pose(data); this.group = new THREE.Group(); this.cuts = []; this.yaw = 0; this.at = new V3(); this.size = look.size || 1; this.marks = [];
+    this.bones = data.bones.map((b, i) => { const o = new THREE.Bone(); o.name = b.name; return o; }); data.bones.forEach((b, i) => (b.parent < 0 ? this.group : this.bones[b.parent]).add(this.bones[i])); this.skeleton = new THREE.Skeleton(this.bones, data.rest.map((v) => new THREE.Matrix4().makeTranslation(-v.x, -v.y, -v.z)));
+    this.hurtMap = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.fresh = true;
+    this.material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { ...shared, map: { value: data.map }, bumps: { value: data.bumps }, uHurt: { value: this.hurtMap.texture }, uCloth: { value: new V3(1, 1, 1) }, uSteel: { value: new V3(1, 1, 1) }, uTrim: { value: new V3(1, 0.72, 0.3) }, uSkin: { value: 1 }, uCut: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 9)) }, uCutAt: { value: [0, 1, 2].map(() => new V3()) }, uCutN: { value: [0, 1, 2].map(() => new V3(0, 1, 0)) }, uCutL: { value: new V3(-1, -1, -1) }, uKeep: { value: -1 }, uFlash: { value: 0 }, uShard: { value: 0 }, uTime: { value: 0 }, uGlow: { value: new V3(0.4, 0.7, 1) } } });
+    this.geometry = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(data.attributes)) this.geometry.setAttribute(k, a); this.mesh = new THREE.SkinnedMesh(this.geometry, this.material); this.mesh.frustumCulled = false; this.mesh.bindMode = 'attached'; this.mesh.bind(this.skeleton, IDENTITY); this.group.add(this.mesh); this.dress(look);
+    this.shadowMaterial = new THREE.ShaderMaterial({ vertexShader: `uniform mat4 uToHouse, uFromHouse; uniform vec3 uSunDir;\n#include <common>\n#include <skinning_pars_vertex>\nattribute vec4 limb; attribute float neck; varying float vOff; uniform vec4 uCut[3]; uniform vec3 uCutL;\nfloat part( float id ) { return id < 0.5 ? limb.x : id < 1.5 ? limb.y : id < 2.5 ? limb.z : id < 3.5 ? limb.w : neck; }\nvoid main() { vOff = 0.0; for ( int i = 0; i < 3; i ++ ) { float id = i == 0 ? uCutL.x : i == 1 ? uCutL.y : uCutL.z; if ( id > - 0.5 && part( id ) > 0.34 && dot( position, uCut[i].xyz ) > uCut[i].w ) vOff = 1.0; }\n#include <skinbase_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\nvec4 w = uToHouse * modelMatrix * vec4( transformed, 1.0 ); w.xyz -= uSunDir * ( max( 0.0, w.y ) / uSunDir.y ); w.y = 0.006; gl_Position = projectionMatrix * viewMatrix * uFromHouse * w; }`, fragmentShader: 'uniform float uDark; varying float vOff; void main() { if ( vOff > 0.5 ) discard; gl_FragColor = vec4( 0.0, 0.0, 0.0, uDark ); }', transparent: true, depthWrite: false, uniforms: { uToHouse: shared.uToHouse, uSunDir: shared.uSunDir, uFromHouse: { value: new THREE.Matrix4() }, uDark: { value: 0.5 }, uCut: this.material.uniforms.uCut, uCutL: this.material.uniforms.uCutL }, stencilWrite: true, stencilRef: 7, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+    this.shadow = new THREE.SkinnedMesh(this.geometry, this.shadowMaterial); this.shadow.frustumCulled = false; this.shadow.bindMode = 'attached'; this.shadow.bind(this.skeleton, IDENTITY); this.shadow.renderOrder = 2; this.group.add(this.shadow);
+    this.o = { hips: data.rest[data.index.pelvis].clone(), hipsQ: new Q4(), chestQ: new Q4(), headQ: new Q4(), hands: { l: null, r: null }, feet: { l: { p: new V3(0.12, 0, 0), yaw: 0.2 }, r: { p: new V3(-0.12, 0, 0), yaw: -0.2 } } };
+  }
+  /** Puts clothes and armour on: chooses which parts are drawn and which triangles a blade can meet. */
+  dress({ wear = WEAR.knight, cloth, trim, steel, glow }) {
+    const D = this.data, on = new Set(wear), idx = []; this.wear = on; const U = this.material.uniforms; if (cloth) U.uCloth.value.set(...cloth); if (trim) U.uTrim.value.set(...trim); if (glow) { U.uGlow.value.set(...glow); U.uShard.value = 1; } if (steel) U.uSteel.value.set(...steel); this.hull = D.bones.map(() => []); const need = D.pieces.filter((p) => on.has(p.name));
+    this.range = {}; need.forEach((p, id) => { this.range[p.name] = { id, at: idx.length, n: p.count }; for (let i = p.start; i < p.start + p.count; i += 3) { const a = D.idx[i], b = D.idx[i + 1], c = D.idx[i + 2]; idx.push(a, b, c); if (p.kind !== HAIR) { const m = D.main[a] === D.main[b] || D.main[a] === D.main[c] ? D.main[a] : D.main[b]; this.hull[m].push(a, b, c, p.kind + id * 8); } } });
+    this.geometry.setIndex(new THREE.BufferAttribute(new Uint16Array(idx), 1)); this.tris = idx.length / 3;
+    this.ball = this.hull.map((h, k) => { const c = new V3(), lo = new V3(9, 9, 9), hi = new V3(-9, -9, -9); if (!h.length) return null; for (let i = 0; i < h.length; i += 4) for (let j = 0; j < 3; j++) { const v = h[i + j] * 3; c.set(D.pos[v], D.pos[v + 1], D.pos[v + 2]); lo.min(c); hi.max(c); } const m = lo.clone().add(hi).multiplyScalar(0.5); return { c: m, r: hi.distanceTo(m) }; });
+    this.hull = this.hull.map((h) => { const n = h.length / 4, t = new Float32Array(n * 12), k = new Uint8Array(n), w = new Uint8Array(n); for (let i = 0; i < n; i++) { const p = [0, 1, 2].map((j) => h[i * 4 + j] * 3).map((v) => [D.pos[v], D.pos[v + 1], D.pos[v + 2]]), e = p[1].map((x, q) => x - p[0][q]), f = p[2].map((x, q) => x - p[0][q]), c = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; t.set([...p[0], ...e, ...f, ...c], i * 12); k[i] = h[i * 4 + 3] & 7; w[i] = h[i * 4 + 3] >> 3; } return { t, k, w, n }; });
+  }
+  /** Takes parts of the armour off at once: they are no longer drawn and no longer stop anything. */
+  strip(names) { const I = this.geometry.index, gone = new Set(); for (const n of names) { const r = this.range[n]; if (!r || r.off) continue; r.off = true; gone.add(r.id); I.array.fill(0, r.at, r.at + r.n); } if (!gone.size) return false; I.needsUpdate = true; for (const h of this.hull) for (let i = 0; i < h.n; i++) if (gone.has(h.w[i])) h.k[i] = 255; return true; }
+  /** Moves the bones to where the pose says. */
+  apply() {
+    const { p, q } = this.pose, D = this.data; this.group.position.copy(this.at); this.group.rotation.set(0, this.yaw, 0); this.group.scale.setScalar(this.size);
+    for (let i = 0; i < this.bones.length; i++) { const b = this.bones[i], j = D.bones[i].parent; if (j < 0) { b.position.copy(p[i]); b.quaternion.copy(q[i]); } else { tq[5].copy(q[j]).invert(); b.position.copy(p[i]).sub(p[j]).applyQuaternion(tq[5]); b.quaternion.copy(tq[5]).multiply(q[i]); } }
+    if (this.shadow.visible) { const U = this.shadowMaterial.uniforms; U.uFromHouse.value.copy(U.uToHouse.value).invert(); }
+    this.cuts.forEach((c, i) => { this.toWorld(c.bone, c.rest, this.material.uniforms.uCutAt.value[i]); this.dirWorld(c.bone, c.n, this.material.uniforms.uCutN.value[i]); });
+  }
+  solve() { this.pose.set(this.o); this.apply(); }
+  /** Between the fighter's own space and the house. */
+  out(v) { return v.multiplyScalar(this.size).applyAxisAngle(UP, this.yaw).add(this.at); }
+  in(v) { return v.sub(this.at).applyAxisAngle(UP, -this.yaw).divideScalar(this.size); }
+  toWorld(b, rest, out = new V3()) { return this.out(out.copy(rest).sub(this.data.rest[b]).applyQuaternion(this.pose.q[b]).add(this.pose.p[b])); }
+  toRest(b, world, out = new V3()) { this.in(out.copy(world)); tq[5].copy(this.pose.q[b]).invert(); return out.sub(this.pose.p[b]).applyQuaternion(tq[5]).add(this.data.rest[b]); }
+  dirWorld(b, d, out = new V3()) { return out.copy(d).applyQuaternion(this.pose.q[b]).applyAxisAngle(UP, this.yaw); }
+  dirRest(b, d, out = new V3()) { tq[5].copy(this.pose.q[b]).invert(); return out.copy(d).applyAxisAngle(UP, -this.yaw).applyQuaternion(tq[5]); }
+  bone(name, out = new V3()) { return this.out(out.copy(this.pose.p[this.data.index[name]])); }
+  has(b) { const l = LIMB_OF[this.data.bones[b].name]; return !this.cuts.some((c) => c.limb === l && (c.order <= ORDER[this.data.bones[b].name.replace(/_[lr]$/, '')])); }
+
+  /** Follows a point from `a` to `b` (house frame) and returns the first thing it runs into: { t, bone, rest, normal, kind }. */
+  trace(a, b, best = null) {
+    const len = a.distanceTo(b); if (len < 1e-5) return best; const mid = T1.copy(a).add(b).multiplyScalar(0.5);
+    for (let k = 0; k < this.hull.length; k++) {
+      const B = this.ball[k], H = this.hull[k]; if (!B || !H.n) continue; this.toWorld(k, B.c, T2); if (T2.distanceTo(mid) > B.r * this.size + len / 2) continue; const o = this.toRest(k, a, T3), d = this.toRest(k, b, T4).sub(o), { t, k: kind } = H, ox = o.x, oy = o.y, oz = o.z, dx = d.x, dy = d.y, dz = d.z; let top = best ? best.t : 1.0001, hit = -1;
+      for (let i = 0, j = 0; i < H.n; i++, j += 12) { const nx = t[j + 9], ny = t[j + 10], nz = t[j + 11], dn = dx * nx + dy * ny + dz * nz; if (dn >= -1e-12 || kind[i] === 255) continue; const px = t[j] - ox, py = t[j + 1] - oy, pz = t[j + 2] - oz, s = (px * nx + py * ny + pz * nz) / dn; if (s < 0 || s >= top) continue; const cx = dy * pz - dz * py, cy = dz * px - dx * pz, cz = dx * py - dy * px, u = (cx * t[j + 6] + cy * t[j + 7] + cz * t[j + 8]) / dn, v = -(cx * t[j + 3] + cy * t[j + 4] + cz * t[j + 5]) / dn; if (u < 0 || v < 0 || u + v > 1) continue; top = s; hit = i; }
+      if (hit < 0) continue; const rest = o.clone().addScaledVector(d, top); if (this.isOff(k, rest)) continue; const n = new V3(t[hit * 12 + 9], t[hit * 12 + 10], t[hit * 12 + 11]).normalize(); best = { t: top, bone: k, name: this.data.bones[k].name, rest, normal: n, kind: kind[hit], who: this };
+    }
+    return best;
+  }
+  isOff(b, rest) { const l = LIMB_OF[this.data.bones[b].name]; return this.cuts.some((c) => c.limb === l && rest.dot(c.n) > c.w); }
+
+  /** Paints on the hurt picture. what: 0 dent, 1 cut, 2 running blood, 3 splash, 4 cracks in Shardplate. */
+  paint(what, rest, along, into, down, size, run = 0, seed = 0) {
+    const g = this.painter ||= new THREE.ShaderMaterial({ vertexShader: PAINT_V, fragmentShader: PAINT_F, side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uAt: { value: new V3() }, uAlong: { value: new V3() }, uIn: { value: new V3() }, uDown: { value: new V3() }, uSize: { value: new THREE.Vector4() }, uWhat: { value: 0 }, uSeed: { value: 0 }, uPart: { value: 0 }, uRun: { value: 0 } } }), U = g.uniforms;
+    g.blendEquation = what === 0 || what === 4 ? THREE.AddEquation : THREE.MaxEquation; U.uAt.value.copy(rest); U.uAlong.value.copy(along).normalize(); U.uIn.value.copy(into).normalize(); U.uDown.value.copy(down).normalize(); U.uSize.value.set(...size, 0, 0, 0, 0); U.uWhat.value = what; U.uSeed.value = seed; U.uRun.value = run; if (Math.abs(U.uAlong.value.dot(U.uIn.value)) > 0.98) U.uAlong.value.set(U.uIn.value.y, U.uIn.value.z, U.uIn.value.x);
+    this.canvas ||= Object.assign(new THREE.Mesh(this.geometry, g), { frustumCulled: false }); this.canvas.geometry = this.geometry; const R = this.r, was = R.getRenderTarget(), xr = R.xr.enabled, auto = R.autoClear, sh = R.shadowMap.autoUpdate; R.xr.enabled = false; R.autoClear = false; R.shadowMap.autoUpdate = false; R.setRenderTarget(this.hurtMap); if (this.fresh) { const c = R.getClearColor(new THREE.Color()), al = R.getClearAlpha(); R.setClearColor(0, 0); R.clear(true, false, false); R.setClearColor(c, al); this.fresh = false; } if (what >= 0) R.render(this.canvas, EYE); R.setRenderTarget(was); R.xr.enabled = xr; R.autoClear = auto; R.shadowMap.autoUpdate = sh;
+  }
+  clean() { this.fresh = true; this.paint(-1, UP, UP, FWD, UP, [1]); this.cuts.length = 0; this.marks.length = 0; this.material.uniforms.uCutL.value.set(-1, -1, -1); }
+
+  /** Takes a limb off across `bone` at `rest`. Returns a mesh of the lost part, posed as it was, in the house frame. */
+  sever(bone, rest) {
+    const D = this.data, name = D.bones[bone].name, limb = LIMB_OF[name]; if (limb === undefined || this.cuts.length > 2 || this.isOff(bone, rest)) return null; const child = { upperarm: 'lowerarm', lowerarm: 'hand', thigh: 'calf', calf: 'foot', neck: 'head' }[name.replace(/_[lr1].*$/, '')], s = name.slice(-1), A = D.rest[bone], B = name === 'head' ? A.clone().add(UP) : D.rest[D.index[child === 'head' ? 'head' : `${child}_${s}`]] || A.clone().add(this.pose.dir[`lowerarm${s}`]), n = B.clone().sub(A).normalize(), L = B.distanceTo(A), t = name === 'head' ? 0 : clamp(rest.clone().sub(A).dot(n), L * (name.startsWith('upper') ? 0.35 : name.startsWith('thigh') ? 0.4 : 0.12), L * 0.95), at = A.clone().addScaledVector(n, t), i = this.cuts.length, U = this.material.uniforms;
+    const c = { limb, bone, n, w: at.dot(n), rest: at, order: ORDER[name.replace(/_[lr]$/, '')], name: LIMBS[limb] }; this.cuts.push(c); U.uCut.value[i].set(n.x, n.y, n.z, c.w); U.uCutL.value.setComponent(i, limb); this.apply();
+    const bones = this.bones.map((b, k) => { const o = new THREE.Bone(); return o; }), g = new THREE.Group(); D.bones.forEach((b, k) => { (b.parent < 0 ? g : bones[b.parent]).add(bones[k]); bones[k].position.copy(this.bones[k].position); bones[k].quaternion.copy(this.bones[k].quaternion); }); const sk = new THREE.Skeleton(bones, this.skeleton.boneInverses), m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { ...U, uKeep: { value: i }, uCutAt: { value: [0, 1, 2].map(() => new V3()) }, uCutN: { value: [0, 1, 2].map(() => new V3(0, 1, 0)) }, uCutL: { value: U.uCutL.value.clone() } } });
+    const mesh = new THREE.SkinnedMesh(this.geometry, m); mesh.frustumCulled = false; mesh.bindMode = 'attached'; mesh.bind(sk, IDENTITY); g.add(mesh); g.position.copy(this.group.position); g.quaternion.copy(this.group.quaternion); g.scale.copy(this.group.scale); const from = this.toWorld(bone, at), tipBone = name === 'head' ? null : D.index[`${limb < 2 ? 'hand' : 'foot'}_${s}`], tip = tipBone === null ? from.clone().add(new V3(0, 0.24, 0)) : this.out(this.pose.p[tipBone].clone()); return { group: g, mesh, material: m, index: i, from, tip, cut: c, skeleton: sk };
+  }
+  dispose() { this.hurtMap.dispose(); this.material.dispose(); this.shadowMaterial.dispose(); this.painter?.dispose(); this.geometry.dispose(); this.skeleton.dispose(); }
+}
+const ORDER = { clavicle: 0, upperarm: 1, lowerarm: 2, hand: 3, thigh: 1, calf: 2, foot: 3, neck_01: 1, head: 2 }, UP = new V3(0, 1, 0), FWD = new V3(0, 0, 1), T1 = new V3(), T2 = new V3(), T3 = new V3(), T4 = new V3(), EYE = new THREE.Camera();
