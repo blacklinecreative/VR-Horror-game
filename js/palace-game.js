@@ -19,6 +19,8 @@ const EXTRA = ['keeper', 'queen', 'dragon', 'wooden_candlestick', 'vintage_pocke
 export const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 2) return { ...fresh(), ...s }; if (s?.v === 1) return older(s); } catch { /* start again */ } return fresh(); };
 /** A story begun before things could be held: the chapter starts over, everything else stays. */
 export const older = (s) => { const chapter = s.dragon && s.chapter === 3 ? 4 : s.chapter, halls = STORY.slice(0, Math.min(9, chapter)).map((c) => c.hall); return { ...fresh(), ...s, v: 2, chapter, step: 0, side: null, lit: chapter > 0, awake: [...new Set([...s.awake.filter((k) => k !== STORY[chapter]?.hall || chapter > 8), ...halls])], known: chapter > 3 ? ['broth'] : [], bag: chapter > 0 ? { gold: 1, red: 1, blue: 1 } : {} }; };
+/** The sounds of each hall: loops, and a clock. */
+const ROOMS = { throne: { hearth: 0.3 }, library: { hearth: 0.5, clock: 1 }, garden: { garden: 0.8 }, kitchen: { stew: 0.55, hearth: 0.45 }, observatory: { night: 0.8 }, ballroom: { hearth: 0.25 }, armoury: { hearth: 0.55 }, treasury: { wind: 0.25 }, gallery: { wind: 0.3, clock: 1 } };
 const greyness = (s, look) => (!s.lit ? 1 : s.dim && look === 'throne' ? 0.55 : 0), box = new THREE.Box3(), lying = new THREE.Quaternion();
 /** 0 to 3, and how far along to the next. */
 export const stageOf = (grow) => { const at = [0, 5, 11, 18]; let k = 0; while (k < 3 && grow >= at[k + 1]) k++; return { k, part: k < 3 ? (grow - at[k]) / (at[k + 1] - at[k]) : 1, left: k < 3 ? at[k + 1] - grow : 0 }; };
@@ -28,7 +30,7 @@ export class Game {
     this.id = 'palace'; this.name = 'the palace'; this.title = 'Endless Palace'; this.app = app; this.fog = null; this.needsModels = true; this.save = load(); this.halls = LOOK.HALLS; this.clock = 0; this.step = null; this.queue = []; this.spell = 'light'; this.energy = 1; this.hearts = 5; this.waking = []; this.fade = 0; this.fadeTo = 0; this.cast = {}; this.voices = {}; this.found = []; this.scatterAt = 6; this.idle = 0;
     const S = this.stage = new Stage(app, { ...LOOK, EXTRA }, { first: (room) => this.firstLook(room), choose: (id, e) => this.nextLook(id, e), asleep: (look) => greyness(this.save, look) }, { spell: true, voices: true }); this.world = S.halls;
     this.wandLight = new Beam(); this.king2 = new Beam(); this.hud = new Label(); this.shield = new Shield(); this.veil = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0, depthTest: false, side: THREE.BackSide, fog: false })); this.veil.renderOrder = 860; this.veil.visible = false; S.set.add(this.king2.mesh, this.hud.mesh, this.shield.mesh, this.veil);
-    this.wand = null; this.herbAt = {}; this.benchAt = {}; app.input.apart = 'wand'; this.hands = new Hands(this); this.satchel = new Satchel(this); this.wrist = new Wrist(this); this.holder = new THREE.Group(); this.extras = [this.holder, ...S.cards]; app.sound.ambience(0);
+    this.wand = null; this.herbAt = {}; this.benchAt = {}; app.input.apart = 'wand'; this.hands = new Hands(this); this.satchel = new Satchel(this); this.wrist = new Wrist(this); this.holder = new THREE.Group(); this.extras = [this.holder, ...S.cards]; app.sound.ambience(0); app.sound.record(true, 'palace');
   }
 
   // ---------- what the app asks ----------
@@ -40,7 +42,7 @@ export class Game {
   fresh() {}
   resume() { this.stage.speech.clear(); if (this.step?.constructor === KINDS.talk) { this.step.dispose(); this.step = null; } }
   buttons(b) { return [b('Quest log', () => this.app.go('log')), b('Merchant', () => this.app.go('shop'))]; }
-  dispose() { this.app.input.apart = false; this.step?.dispose(); this.hands.dispose(); for (const a of Object.values(this.cast)) a.dispose(); this.stage.dispose(); }
+  dispose() { this.app.sound.record(false); this.app.input.apart = false; this.step?.dispose(); this.hands.dispose(); for (const a of Object.values(this.cast)) a.dispose(); this.stage.dispose(); }
   tell(...a) { this.stage.tell(...a); }
   keep() { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch { /* the story still works, it just will not be remembered */ } }
 
@@ -221,7 +223,7 @@ export class Game {
     S.hint = null; const talk = this.step instanceof KINDS.talk; this.hands.update(dt, t, inp, running && !talk && !S.board.open && !this.going); this.satchel.update(dt); if (this.pouchAim) this.pouchAim.live = this.satchel.on && !this.fighting && !this.hands.h.main.item; this.wrist.update(dt); this.holdWand(inp, t, dt);
     if (running) this.play(dt, t, inp); S.words(dt, t, shown && running);
     const v = this.veil; v.position.set(...S.eye); this.fade += (this.fadeTo - this.fade) * Math.min(1, dt * 2.6); v.material.opacity = this.fade; v.visible = this.fade > 0.01; if (this.fade < 0.02) v.material.color.set(0xffe0a0);
-    app.sound.ambience(0); if (running) this.music(dt, t);
+    app.sound.ambience(0); if (running) { this.air(t); this.music(dt, t); }
   }
 
   /** The wand lies across the palm, between thumb and first finger, and points where the player points. */
@@ -241,6 +243,12 @@ export class Game {
     if (this.fighting) { const p = this.tip(), n = this.hearts; this.hud.update(dt, [p[0], p[1] + 0.13, p[2]], '♥'.repeat(Math.max(0, n)) + '♡'.repeat(Math.max(0, this.maxHearts - n)), `${SPELLS[this.spell].name}${save.spells.filter((k) => ['light', 'fire', 'frost'].includes(k)).length > 1 ? '   (A changes)' : ''}`, S.eye); } else this.hud.update(dt, null, '', '', S.eye);
     if (this.hitAt && t - this.hitAt < 0.8) { this.veil.material.color.set(0x4c5260); this.fade = Math.max(this.fade, 0.55 * (1 - (t - this.hitAt) / 0.8)); }
     if (this.party > t && Math.random() < dt * 2.2) { const [q] = S.spots(1, { furniture: false, min: 1.3, max: 4, gap: 0.3 }); const c = pick([[1, 0.4, 0.3], [1, 0.8, 0.3], [0.4, 0.7, 1], [0.6, 1, 0.5], [0.9, 0.5, 1]]); S.sparks.emit([q[0], 2 + Math.random() * 0.5, q[1]], 90, { colour: c, speed: 1.8, size: 0.05, life: 1.5, fall: 1 }); S.play('boom', [q[0], 2.2, q[1]], { gain: 0.35, rate: 1.8 }); S.play('sparkle', [q[0], 2.2, q[1]], { gain: 0.4 }); }
+  }
+
+  /** What a hall sounds like when nobody makes a sound. A sleeping one has only the wind in it. */
+  air(t) {
+    const S = this.stage, look = S.entry?.look, grey = greyness(this.save, look) > 0.5, here = grey ? { wind: 0.5 } : ROOMS[look] || {}, soft = S.speech.voice && S.speech.now ? 0.55 : 1; for (const k of ['garden', 'hearth', 'stew', 'night', 'wind']) this.app.sound.layer(k, (here[k] || 0) * soft, { lag: 2.5 });
+    if (here.clock && t > (this.tock || 0)) { this.tock = t + 1; S.play('tick', null, { gain: 0.11 * soft }); }
   }
 
   /** Quiet music made up as it goes: a few notes from the chord of the moment. */

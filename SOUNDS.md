@@ -220,3 +220,82 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 
 | Recording | By | Used for |
 |---|---|---|
+| [Baby Wrens in nest](https://freesound.org/people/Bansemer/sounds/35891/) | Bansemer | chirp |
+| [turn paper sheet](https://freesound.org/people/vibe_crc/sounds/59879/) | vibe_crc | page |
+| [turn paper sheet2](https://freesound.org/people/vibe_crc/sounds/59880/) | vibe_crc | page |
+| [DRAGON ROAR](https://freesound.org/people/JoelAudio/sounds/85568/) | JoelAudio | roar |
+| [Mechanical1](https://freesound.org/people/BMacZero/sounds/94120/) | BMacZero | clunk |
+| [Clank1](https://freesound.org/people/BMacZero/sounds/94127/) | BMacZero | clunk |
+| [JM FX Fireball 01](https://freesound.org/people/Julien%20Matthey/sounds/105016/) | Julien Matthey | fire |
+| [Protego](https://freesound.org/people/joe93barlow/sounds/105986/) | joe93barlow | cast |
+| [23 FIACCOLA PASS](https://freesound.org/people/lollosound/sounds/124372/) | lollosound | fire |
+| [Spirit-Breath1](https://freesound.org/people/timgormly/sounds/152721/) | timgormly | grey |
+| [Country Porch Crickets](https://freesound.org/people/husky70/sounds/162008/) | husky70 | night |
+| [Low Movie Boom](https://freesound.org/people/rickeyc/sounds/165109/) | rickeyc | boom |
+| [Metal iron magic spell cast](https://freesound.org/people/qubodup/sounds/171100/) | qubodup | cast |
+| [Cat Purr](https://freesound.org/people/denismcdonald/sounds/176964/) | denismcdonald | purr |
+| [cute creature look out](https://freesound.org/people/martian/sounds/179309/) | martian | chirp |
+| [rustling paper](https://freesound.org/people/keweldog/sounds/181774/) | keweldog | page |
+| [CrackingEggshell3](https://freesound.org/people/janko74/sounds/203226/) | janko74 | crack |
+| [Egg cracking](https://freesound.org/people/FngerSounds/sounds/250133/) | FngerSounds | crack |
+| [Ice 10](https://freesound.org/people/JarredGibb/sounds/263910/) | JarredGibb | frost |
+| [Ice 6](https://freesound.org/people/JarredGibb/sounds/263918/) | JarredGibb | frost |
+| [Ice 4](https://freesound.org/people/JarredGibb/sounds/263931/) | JarredGibb | frost |
+| [Short-Fireball-Woosh](https://freesound.org/people/wjl/sounds/267887/) | wjl | fire |
+| [egg - crack 01](https://freesound.org/people/Anthousai/sounds/336613/) | Anthousai | crack |
+| [med-metal-hit-03](https://freesound.org/people/newagesoup/sounds/337837/) | newagesoup | block |
+| [Ghost Breath](https://freesound.org/people/Argon098/sounds/338344/) | Argon098 | grey |
+| [Trumpet Fanfare](https://freesound.org/people/bevibeldesign/sounds/350428/) | bevibeldesign | fanfare |
+| [campfire](https://freesound.org/people/aerror/sounds/350757/) | aerror | hearth |
+| [Fantasy SFX 005](https://freesound.org/people/tec_studio/sounds/360834/) | tec_studio | sparkle |
+| [Fantasy SFX 006](https://freesound.org/people/tec_studio/sounds/360835/) | tec_studio | sparkle |
+| [SoS SpookySounds Bubbling01](https://freesound.org/people/soularitysound/sounds/366110/) | soularitysound | bubble |
+| [shield guard](https://freesound.org/people/nekoninja/sounds/370203/) | nekoninja | block |
+| [Iron Hits](https://freesound.org/people/Mrthenoronha/sounds/371353/) | Mrthenoronha | block |
+| [Cello Section - tight pizzicato - C4 (pizzT C3 v2 RR2](https://freesound.org/people/Samulis/sounds/372753/) | Samulis | pizz |
+| [Glockenspiel - C5 (glock medium C5](https://freesound.org/people/Samulis/sounds/373364/) | Samulis | bell, glass |
+| [Pot of Water Boiling](https://freesound.org/people/axiologus/sounds/380828/) | axiologus | stew |
+| [Clock ticking](https://freesound.org/people/csnmedia/sounds/381175/) | csnmedia | clock |
+| [Wing Flap 1](https://freesound.org/people/_stubb/sounds/389634/) | _stubb | flap |
+| [FX 017 sword swing 3](https://freesound.org/people/d00121058/sounds/390775/) | d00121058 | whoosh |
+| [FX 016 sword swing 2](https://freesound.org/people/d00121058/sounds/390776/) | d00121058 | whoosh |
+| [dropping coins](https://freesound.org/people/ssierra1202/sounds/391942/) | ssierra1202 | coin |
+| [AHHHH](https://freesound.org/people/random_intruder/sounds/392172/) | random_intruder | choir |
+| [Simple Zaps](https://freesound.org/people/SomeSine/sounds/404337/) | SomeSine | zap |
+| [gentle chime tree](https://freesound.org/people/johnnyguitar01/sounds/418164/) | johnnyguitar01 | wake |
+| [Swinging staff whoosh (strong) 10](https://freesound.org/people/Nightflame/sounds/422512/) | Nightflame | whoosh |
+| [Low impact](https://freesound.org/people/AudioPapkin/sounds/430978/) | AudioPapkin | boom |
+| [Dragon Roar](https://freesound.org/people/deleted_user_6301249/sounds/431727/) | deleted_user_6301249 | roar |
+| [whoosh dark](https://freesound.org/people/sfx4animation/sounds/431976/) | sfx4animation | grey |
+| [Cat short purr](https://freesound.org/people/Mafon2/sounds/436542/) | Mafon2 | purr |
+| [G12-31-Wings Flapping](https://freesound.org/people/craigsmith/sounds/437963/) | craigsmith | flap |
+| [Splash throw 4](https://freesound.org/people/cribbler/sounds/440429/) | cribbler | splash |
+| [Magic Spell](https://freesound.org/people/qubodup/sounds/442774/) | qubodup | cast |
+| [Dragon Roar](https://freesound.org/people/qubodup/sounds/442964/) | qubodup | roar |
+| [Water drop (splash)](https://freesound.org/people/bolkmar/sounds/451126/) | bolkmar | splash |
+| [Success Fanfare Trumpets](https://freesound.org/people/FunWithSound/sounds/456966/) | FunWithSound | fanfare |
+| [Coins Shuffle](https://freesound.org/people/adgawrhbshbffsfgvsrf/sounds/492017/) | adgawrhbshbffsfgvsrf | coin |
+| [Magic spell (small positive)](https://freesound.org/people/Nakhas/sounds/506939/) | Nakhas | cast |
+| [Tiny Croc Chirp](https://freesound.org/people/iwanPlays/sounds/511430/) | iwanPlays | chirp |
+| [Bass Impact - Ki 01](https://freesound.org/people/Kievinay/sounds/512389/) | Kievinay | boom |
+| [Baby Chicks Chirp](https://freesound.org/people/BOAAY/sounds/519193/) | BOAAY | chirp |
+| [Glittery Glissando](https://freesound.org/people/opticaillusions/sounds/521885/) | opticaillusions | wake |
+| [#19 Haugharp C3](https://freesound.org/people/tarane468/sounds/521928/) | tarane468 | harp |
+| [Magic Appear ](https://freesound.org/people/quedicemipez/sounds/522694/) | quedicemipez | wake |
+| [Fireball Woosh ](https://freesound.org/people/quedicemipez/sounds/522705/) | quedicemipez | fire |
+| [Ticking Clock 1](https://freesound.org/people/Sonoticai/sounds/523464/) | Sonoticai | tick |
+| [FlrOpen](https://freesound.org/people/egomassive/sounds/536758/) | egomassive | clunk |
+| [Monster Cry](https://freesound.org/people/Algoto/sounds/565954/) | Algoto | roar |
+| [magicProjectile impact](https://freesound.org/people/rafaelzimrp/sounds/570855/) | rafaelzimrp | zap |
+| [Songbirds and trickling water](https://freesound.org/people/SimonEverett/sounds/575037/) | SimonEverett | garden |
+| [wind howl window, slow 08](https://freesound.org/people/TRP/sounds/575243/) | TRP | wind |
+| [harp gliss 03](https://freesound.org/people/nomiqbomi/sounds/578781/) | nomiqbomi | done |
+| [harp gliss 02](https://freesound.org/people/nomiqbomi/sounds/578782/) | nomiqbomi | done |
+| [Triumphant Trumpet and Chimes](https://freesound.org/people/WhoopsyDaisy/sounds/578853/) | WhoopsyDaisy | fanfare |
+| [spooky ghost wind 01](https://freesound.org/people/TitanKaempfer/sounds/582300/) | TitanKaempfer | grey |
+| [Egg crack](https://freesound.org/people/studiorekker/sounds/585636/) | studiorekker | crack |
+| [Sparkly Sound Effect](https://freesound.org/people/EddiePrince/sounds/590079/) | EddiePrince | sparkle |
+| [Rock Splash 4](https://freesound.org/people/deadrobotmusic/sounds/609945/) | deadrobotmusic | splash |
+| [Rock Splash 9](https://freesound.org/people/deadrobotmusic/sounds/609951/) | deadrobotmusic | splash |
+| [Good answer harp glissando](https://freesound.org/people/oggraphics/sounds/610703/) | oggraphics | done |
+| [fairy-twinklemp3](https://freesound.org/people/sparklepunk_/sounds/620672/) | sparklepunk_ | sparkle |

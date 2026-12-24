@@ -65,3 +65,10 @@ test('every hall of the story gets its heart back once', () => {
   const hearts = STORY.flatMap((c) => c.steps).filter((s) => s.do === 'heart').map((s) => s.hall);
   assert.equal(new Set(hearts).size, hearts.length); assert.equal(hearts.length, 9);
 });
+
+test('everything that is said has a voice', async () => {
+  const { script, WHO } = await import('../js/palace-data.js'), { clipOf } = await import('../js/spoken.js'), { VOICES } = await import('../js/voice-list.js'), fs = await import('node:fs'), files = new Set(fs.readdirSync(new URL('../assets/voice/', import.meta.url)));
+  const ids = new Map(script().map(([w, t]) => [clipOf(w, t), [w, t]])); assert.ok(ids.size > 90);
+  for (const [id, [w, t]] of ids) { assert.ok(VOICES[id] > 0.6, `${w}: ${t}`); assert.ok(files.delete(`${id}.ogg`), id); const pace = t.length / VOICES[id]; assert.ok(pace > 5 && pace < 25, `${w} takes ${VOICES[id]} s for: ${t}`); }
+  assert.equal(files.size, 0, `not used: ${[...files]}`); assert.equal(Object.keys(VOICES).length, ids.size); assert.ok(WHO.orsin);
+});

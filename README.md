@@ -52,7 +52,7 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `tools/views/` | Builds the kingdom around the palace and the night streets around the museum in Blender, and bakes them with their distances for the windows |
 | `js/palace-hands.js`, `tools/bake_hands.py` | Gloved hands with fingers that close around things: reach, grab, carry, let go, put in place |
 | `js/palace-craft.js`, `js/palace-props.js` | What you work at and with: alchemy stand, potting bench, scales, desk, chest, plinths, satchel, and everything that goes on them |
-| `js/spoken.js`, `js/voice-list.js` | Finds the recording for a spoken line by who says it and the words. None are baked yet, so lines are shown as text |
+| `js/spoken.js`, `js/voice-list.js` | Finds the recording for a spoken line by who says it and the words. Made by `tools/bake_voices.py` |
 | `tools/clouds.html`, `tools/bake_heights.py` | Make the sea of clouds below the palace, and prepare the ceiling paintings |
 | `js/security.js` | Guards, cameras, spotlights and lasers as pure maths, tested on their own |
 | `js/heist-data.js`, `js/heist-steps.js` | The jobs as plain lists, and every kind of thing a job can ask |
