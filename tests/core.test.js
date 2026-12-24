@@ -227,7 +227,7 @@ test('every sound is clean: right length, no clipping, no silence', () => {
 });
 test('home screen: every world has its pictures, and only finished worlds can be played', async () => {
   const { MODES, modeOf } = await import('../js/modes.js');
-  assert.deepEqual(MODES.filter((m) => m.ready).map((m) => m.id), ['asylum', 'palace', 'heist']);
+  assert.deepEqual(MODES.filter((m) => m.ready).map((m) => m.id), ['asylum', 'palace', 'heist', 'duel']);
   assert.equal(modeOf('no such world').id, 'asylum'); assert.equal(modeOf(null).id, 'asylum');
   for (const m of MODES) for (const f of [`${m.id}.webp`, `${m.id}_s.webp`]) assert.ok(fs.existsSync(new URL(`../assets/modes/${f}`, import.meta.url)), f);
 });
@@ -277,8 +277,8 @@ test('files lead from room to room, the last one says where the key is, and pick
 });
 
 test('every recording is there, given away freely, and credited', async () => {
-  const { TAKES, LOOPS } = await import('../js/sound-list.js'), { ROOMS, FAR } = await import('../js/score.js'), src = JSON.parse(fs.readFileSync(new URL('../tools/sounds.json', import.meta.url))), credits = fs.readFileSync(new URL('../SOUNDS.md', import.meta.url), 'utf8');
-  const there = new Set(fs.readdirSync(new URL('../assets/sound/', import.meta.url))), need = [...Object.entries(TAKES).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => `${n}${i + 1}.ogg`)), ...Object.keys(LOOPS).map((n) => `${n}.ogg`)];
+  const { TAKES, LOOPS, DUEL, DUEL_LOOPS } = await import('../js/sound-list.js'), { ROOMS, FAR } = await import('../js/score.js'), src = JSON.parse(fs.readFileSync(new URL('../tools/sounds.json', import.meta.url))), credits = fs.readFileSync(new URL('../SOUNDS.md', import.meta.url), 'utf8');
+  const there = new Set(fs.readdirSync(new URL('../assets/sound/', import.meta.url))), need = [...Object.entries(TAKES).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => `${n}${i + 1}.ogg`)), ...Object.keys(LOOPS).map((n) => `${n}.ogg`), ...Object.entries(DUEL).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => `duel_${n}${i + 1}.ogg`)), ...Object.keys(DUEL_LOOPS).map((n) => `duel_${n}.ogg`)];
   for (const f of need) assert.ok(there.delete(f), f); assert.equal(there.size, 0, `not used: ${[...there]}`);
   for (const [id, s] of Object.entries(src)) assert.equal(s.license, 'CC0-1.0', id); for (const m of credits.matchAll(/sounds\/(\d+)\//g)) assert.ok(src[m[1]]);
   for (const l of Object.values(ROOMS)) for (const [n] of l) assert.ok(LOOPS[n], n); for (const l of Object.values(FAR)) for (const n of l) assert.ok(TAKES[n], n);
@@ -305,3 +305,17 @@ test('the map has spare copies, and a broken or lost one comes back', async () =
     kept.clear(); kept.set('t', JSON.stringify(hurt)); assert.equal(new Store('t').load().rooms.length, h.rooms.length - 1, 'a damaged map keeps its good rooms'); assert.ok(kept.has('t.damaged'));
   } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: before }); }
 });
+test('Shardplate: a scar, cracks, and it bursts at about the third blow on the same piece', async () => {
+  const { Plate, SECTIONS, sectionOf, SHARDBEARERS, LEVELS } = await import('../js/duel-moves.js'), p = new Plate(1), seen = [];
+  while (p.has('spine_03')) seen.push(p.hit('spine_03', 70)); assert.ok(seen.length >= 2 && seen.length <= 5, String(seen.length)); assert.equal(seen.at(-1).state, 'shatter'); assert.ok(seen.every((r, i) => !i || r.left < seen[i - 1].left)); assert.ok(p.has('head') && p.has('hand_l'), 'only that piece is gone');
+  assert.ok(SECTIONS[sectionOf('calf_r')]); assert.equal(SHARDBEARERS.length, LEVELS.length); for (const [id] of Object.entries(SECTIONS)) assert.ok(p.full[id] > 0);
+});
+test('better swordsmen see sooner, block more and rest less; nobody attacks out of turn', async () => {
+  const { Brain, LEVELS } = await import('../js/duel-moves.js'); for (let i = 1; i < LEVELS.length; i++) { const a = LEVELS[i - 1], b = LEVELS[i]; assert.ok(b.see < a.see && b.block > a.block && b.rest < a.rest && b.wind < a.wind); }
+  const run = (turn) => { let n = 0, r = 7; const b = new Brain(LEVELS[2], 'longsword', () => (r = (r * 16807) % 2147483647) / 2147483647); for (let t = 0; t < 40; t += 1 / 72) { const w = b.step(1 / 72, { gap: 1.5, reach: 0.9, threat: null, turn, open: false }); if (w.begin) { n++; b.finished(); } assert.ok(w.want > 0.8 && w.want < 2.6); } return n; }; assert.ok(run(true) > 8); assert.equal(run(false), 0);
+});
+test('fast blades cannot pass through each other', async () => {
+  const { between } = await import('../js/duel-moves.js'); const q = between([0, 0, 0], [0, 1, 0], [-0.5, 0.5, 0.05], [0.5, 0.5, 0.05]); assert.ok(Math.abs(q.d - 0.05) < 1e-9 && Math.abs(q.s - 0.5) < 1e-9 && Math.abs(q.t - 0.5) < 1e-9);
+  assert.match(fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'), /cross\(a0, b0, a1, b1/);
+});
+test('opponents never run', async () => { const src = fs.readFileSync(new URL('../js/duel-foe.js', import.meta.url), 'utf8'); assert.ok(+src.match(/WALK = ([\d.]+)/)[1] <= 1.1); });

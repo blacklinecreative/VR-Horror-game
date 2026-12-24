@@ -1,7 +1,7 @@
 # House of Worlds
 
 WebXR games for the Meta Quest 2 browser that turn your own home into another place at the same size and shape.
-You walk through it for real. Haunted Asylum, Endless Palace and The Heist are ready to play; Tiny World is on the home screen but not built yet.
+You walk through it for real. Haunted Asylum, Endless Palace, The Heist and The Duel are ready to play; Tiny World is on the home screen but not built yet.
 
 **Play:** https://blacklinecreative.github.io/VR-Horror-game/ (in Meta Quest Browser)
 **Desktop test:** https://blacklinecreative.github.io/VR-Horror-game/?desktop=1
@@ -44,7 +44,7 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/home.js`, `js/modes.js` | Home screen, and the list of worlds on it |
 | `tools/posters.js`, `tools/bake_posters.cjs` | Render the home screen pictures of the palace, heist and tiny worlds |
 | `assets/fonts/` | Title fonts, each with its open licence |
-| `js/asylum-game.js`, `js/palace-game.js`, `js/heist-game.js` | One file per world: its flow, menus and what is remembered |
+| `js/asylum-game.js`, `js/palace-game.js`, `js/heist-game.js`, `js/duel-game.js` | One file per world: its flow, menus and what is remembered |
 | `js/stage.js` | Shared by the palace and the heist: aiming, choices, speech, captions, the way to the next hall |
 | `js/palace-data.js`, `js/palace-steps.js` | The story and quests as plain lists, and every kind of thing a quest can ask |
 | `js/palace-look.js`, `js/halls.js`, `js/shell.js`, `js/scenery.js` | The nine halls, built to fit the real rooms |
@@ -52,6 +52,8 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `tools/clouds.html`, `tools/bake_heights.py` | Make the sea of clouds below the palace, and prepare the ceiling paintings |
 | `js/security.js` | Guards, cameras, spotlights and lasers as pure maths, tested on their own |
 | `js/heist-data.js`, `js/heist-steps.js` | The jobs as plain lists, and every kind of thing a job can ask |
+| `js/duel-hands.js`, `js/duel-foe.js`, `js/duel-moves.js` | The player's body and the weight of a weapon, the opponent's body, and the sword forms, blows, plate and decisions |
+| `js/duel-body.js`, `js/duel-gear.js`, `js/duel-gore.js`, `js/duel-place.js`, `js/duel-view.js` | What the duel draws: armoured fighters, blades, blood and light, the arenas, and what you see when hurt |
 | `js/heist-gear.js`, `js/heist-places.js`, `js/museum-look.js` | What the heist draws, where it may stand, and the eleven museum rooms |
 | `js/lit.js`, `js/light.js`, `js/models.js`, `js/art.js` | Realistic light baked while loading, scanned objects, paintings |
 | `js/people.js`, `js/dragon.js`, `js/palace-cast.js`, `js/magic.js` | Characters, the dragon, wand and spells |
@@ -65,7 +67,8 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/monster.js`, `tools/bake_monster.py` | The monster's still poses, and the script that sculpts them |
 | `js/torch.js`, `js/battery.js` | Flashlight with battery gauge, health tag |
 | `js/batch.js` | Geometry helpers shared by rooms and flashlight |
-| `js/audio.js`, `js/synth.js` | Spatial sound; every sound is generated |
+| `js/audio.js`, `js/takes.js`, `js/sound-list.js` | Spatial sound; real recordings, credited in `SOUNDS.md` |
+| `js/synth.js` | Made-up sounds that stand in until a recording has loaded |
 | `js/panel.js` | Hand menu and mini map |
 | `js/input-xr.js`, `js/input-desktop.js` | Controllers, or keyboard and mouse |
 

@@ -20,6 +20,13 @@
 "split": "train",
 "row": 440749
 },
+"60013": {
+"title": "Whoosh.",
+"user": "qubodup",
+"license": "CC0-1.0",
+"split": "train",
+"row": 189134
+},
 "86991": {
 "title": "Giggling.",
 "user": "mrbriandesign",
@@ -48,12 +55,26 @@
 "split": "train",
 "row": 25332
 },
+"144907": {
+"title": "Male Grunts.",
+"user": "sketchygio",
+"license": "CC0-1.0",
+"split": "train",
+"row": 324322
+},
 "147058": {
 "title": "Metal Objects Banging.",
 "user": "metrostock99",
 "license": "CC0-1.0",
 "split": "train",
 "row": 353048
+},
+"159388": {
+"title": "Grunts - Male.",
+"user": "Huminaatio",
+"license": "CC0-1.0",
+"split": "train",
+"row": 224000
 },
 "162116": {
 "title": "Water Dripping (Large Echo).",
@@ -97,6 +118,13 @@
 "split": "train",
 "row": 300746
 },
+"195952": {
+"title": "swing blood splatter.",
+"user": "minian89",
+"license": "CC0-1.0",
+"split": "train",
+"row": 407756
+},
 "218034": {
 "title": "Garden of crushed dreams.",
 "user": "AlucardsBride",
@@ -139,6 +167,13 @@
 "split": "train",
 "row": 409221
 },
+"264124": {
+"title": "Footsteps in Sand.",
+"user": "kessir",
+"license": "CC0-1.0",
+"split": "train",
+"row": 188168
+},
 "267177": {
 "title": "Tripod scary monster growl.",
 "user": "BrainClaim",
@@ -167,6 +202,48 @@
 "split": "train",
 "row": 26683
 },
+"277322": {
+"title": "Sword swing.",
+"user": "Angrycrazii",
+"license": "CC0-1.0",
+"split": "train",
+"row": 269149
+},
+"319599": {
+"title": "sword-clash-01.",
+"user": "Vehicle",
+"license": "CC0-1.0",
+"split": "train",
+"row": 193003
+},
+"319600": {
+"title": "sword-clash-05.",
+"user": "Vehicle",
+"license": "CC0-1.0",
+"split": "train",
+"row": 261030
+},
+"319601": {
+"title": "sword-clash-04.",
+"user": "Vehicle",
+"license": "CC0-1.0",
+"split": "train",
+"row": 397679
+},
+"319602": {
+"title": "sword-clash-03.",
+"user": "Vehicle",
+"license": "CC0-1.0",
+"split": "train",
+"row": 233532
+},
+"319603": {
+"title": "sword-clash-02.",
+"user": "Vehicle",
+"license": "CC0-1.0",
+"split": "test",
+"row": 30504
+},
 "326044": {
 "title": "ventilation grate fall.",
 "user": "Freeman213SG",
@@ -188,12 +265,68 @@
 "split": "train",
 "row": 320601
 },
+"336624": {
+"title": "shell crunch - wide 02.",
+"user": "Anthousai",
+"license": "CC0-1.0",
+"split": "test",
+"row": 3072
+},
 "341668": {
 "title": "Jump scare sound.",
 "user": "dangthaiduy007",
 "license": "CC0-1.0",
 "split": "train",
 "row": 25668
+},
+"345450": {
+"title": "Male Death 03.",
+"user": "Artmasterrich",
+"license": "CC0-1.0",
+"split": "train",
+"row": 448545
+},
+"345451": {
+"title": "Male Death 02.",
+"user": "Artmasterrich",
+"license": "CC0-1.0",
+"split": "train",
+"row": 312703
+},
+"345452": {
+"title": "Male Death 01.",
+"user": "Artmasterrich",
+"license": "CC0-1.0",
+"split": "train",
+"row": 18262
+},
+"346685": {
+"title": "Crowd Cheer.",
+"user": "deleted_user_2104797",
+"license": "CC0-1.0",
+"split": "train",
+"row": 443100
+},
+"346689": {
+"title": "Crowd cheer 2.",
+"user": "deleted_user_2104797",
+"license": "CC0-1.0",
+"split": "train",
+"row": 212071
+},
+"346692": {
+"title": "Body fall 04.",
+"user": "deleted_user_2104797",
+"license": "CC0-1.0",
+"split": "train",
+"row": 92856
+},
+"346695": {
+"title": "Body fall 01.",
+"user": "deleted_user_2104797",
+"license": "CC0-1.0",
+"split": "train",
+"row": 188714
 },
 "347585": {
 "title": "Knocking 3 TimesV2 Deeper.",
@@ -293,12 +426,68 @@
 "split": "train",
 "row": 355
 },
+"383490": {
+"title": "Footsteps on sand.",
+"user": "Daphne_in_Wonderland",
+"license": "CC0-1.0",
+"split": "train",
+"row": 350467
+},
+"384911": {
+"title": "Arrow Impact 4.",
+"user": "Ali_6868",
+"license": "CC0-1.0",
+"split": "train",
+"row": 175366
+},
+"384915": {
+"title": "Bow Release (Bow and Arrow).",
+"user": "Ali_6868",
+"license": "CC0-1.0",
+"split": "train",
+"row": 393071
+},
+"384917": {
+"title": "Bow Release (Bow and Arrow) 4.",
+"user": "Ali_6868",
+"license": "CC0-1.0",
+"split": "test",
+"row": 25561
+},
+"384918": {
+"title": "Bow Release (Bow and Arrow) 3.",
+"user": "Ali_6868",
+"license": "CC0-1.0",
+"split": "train",
+"row": 422673
+},
 "385953": {
 "title": "Creepy Music Box.",
 "user": "13NHarri",
 "license": "CC0-1.0",
 "split": "test",
 "row": 16994
+},
+"390775": {
+"title": "FX 017 sword swing 3.",
+"user": "d00121058",
+"license": "CC0-1.0",
+"split": "train",
+"row": 53456
+},
+"390776": {
+"title": "FX 016 sword swing 2.",
+"user": "d00121058",
+"license": "CC0-1.0",
+"split": "train",
+"row": 448517
+},
+"390777": {
+"title": "FX 015 sword swing 1.",
+"user": "d00121058",
+"license": "CC0-1.0",
+"split": "train",
+"row": 326822
 },
 "393796": {
 "title": "DOOR CREAKS set1.",
@@ -313,6 +502,41 @@
 "license": "CC0-1.0",
 "split": "train",
 "row": 252922
+},
+"394338": {
+"title": "Drawing a sword.",
+"user": "Denys",
+"license": "CC0-1.0",
+"split": "train",
+"row": 59127
+},
+"395331": {
+"title": "Body falling on the ground 1.",
+"user": "ihitokage",
+"license": "CC0-1.0",
+"split": "train",
+"row": 391220
+},
+"395370": {
+"title": "Sword stab 1.",
+"user": "ihitokage",
+"license": "CC0-1.0",
+"split": "test",
+"row": 39562
+},
+"395372": {
+"title": "Sword stab 3.",
+"user": "ihitokage",
+"license": "CC0-1.0",
+"split": "train",
+"row": 133181
+},
+"395373": {
+"title": "Sword stab 2.",
+"user": "ihitokage",
+"license": "CC0-1.0",
+"split": "train",
+"row": 440081
 },
 "396561": {
 "title": "bangs and reverb 1.",
@@ -335,6 +559,27 @@
 "split": "train",
 "row": 289907
 },
+"399626": {
+"title": "Male grunt.",
+"user": "SoundsForHim",
+"license": "CC0-1.0",
+"split": "train",
+"row": 277518
+},
+"403532": {
+"title": "Porre Stabbing Knife Various.",
+"user": "LamaMakesMusic",
+"license": "CC0-1.0",
+"split": "train",
+"row": 99800
+},
+"406582": {
+"title": "Blood Spatter Squelch Near Mono.",
+"user": "_stubb",
+"license": "CC0-1.0",
+"split": "train",
+"row": 12419
+},
 "407305": {
 "title": "door wood heavy antique castle dungeon lock unlock turn key open close latch echo +bg voices.",
 "user": "kyles",
@@ -349,12 +594,82 @@
 "split": "train",
 "row": 18831
 },
+"411671": {
+"title": "BloodSquish.",
+"user": "deoking",
+"license": "CC0-1.0",
+"split": "train",
+"row": 336026
+},
+"422494": {
+"title": "Swinging staff whoosh (low) 04.",
+"user": "Nightflame",
+"license": "CC0-1.0",
+"split": "test",
+"row": 16321
+},
+"422495": {
+"title": "Swinging staff whoosh (low) 03.",
+"user": "Nightflame",
+"license": "CC0-1.0",
+"split": "test",
+"row": 26678
+},
+"422511": {
+"title": "Swinging staff whoosh (strong) 06.",
+"user": "Nightflame",
+"license": "CC0-1.0",
+"split": "test",
+"row": 15919
+},
+"422512": {
+"title": "Swinging staff whoosh (strong) 10.",
+"user": "Nightflame",
+"license": "CC0-1.0",
+"split": "test",
+"row": 4204
+},
+"430046": {
+"title": "Crowd cheer.",
+"user": "BeeProductive",
+"license": "CC0-1.0",
+"split": "train",
+"row": 399081
+},
+"432057": {
+"title": "Male Death Scream A.",
+"user": "areischen",
+"license": "CC0-1.0",
+"split": "train",
+"row": 295715
+},
 "435651": {
 "title": "Zombie Demon Scream.",
 "user": "Wakerone",
 "license": "CC0-1.0",
 "split": "train",
 "row": 295947
+},
+"438328": {
+"title": "G26-11-Glass Globe Break.",
+"user": "craigsmith",
+"license": "CC0-1.0",
+"split": "test",
+"row": 1023
+},
+"438395": {
+"title": "G28-35-Crowd Booing.",
+"user": "craigsmith",
+"license": "CC0-1.0",
+"split": "train",
+"row": 11031
+},
+"440069": {
+"title": "Sword block combo.",
+"user": "ethanchase7744",
+"license": "CC0-1.0",
+"split": "train",
+"row": 120144
 },
 "440260": {
 "title": "Door Slam - Reverb 1.",
@@ -384,6 +699,13 @@
 "split": "train",
 "row": 285617
 },
+"442716": {
+"title": "male grunts.",
+"user": "that_sound_guy92",
+"license": "CC0-1.0",
+"split": "test",
+"row": 40397
+},
 "449127": {
 "title": "Rustling Paper.",
 "user": "HarpyHarpHarp",
@@ -398,12 +720,26 @@
 "split": "test",
 "row": 45301
 },
+"455062": {
+"title": "footsteps-wet-sand.",
+"user": "audioninja001",
+"license": "CC0-1.0",
+"split": "train",
+"row": 26302
+},
 "457438": {
 "title": "flourescent light.",
 "user": "samwd",
 "license": "CC0-1.0",
 "split": "train",
 "row": 244892
+},
+"459876": {
+"title": "Warrior Tom.",
+"user": "Quickmusik",
+"license": "CC0-1.0",
+"split": "test",
+"row": 21268
 },
 "460780": {
 "title": "boiler room, medium ambience, pipe and steam, close up - Stereo preview.",
@@ -412,12 +748,96 @@
 "split": "train",
 "row": 30452
 },
+"464431": {
+"title": "D03 Enemy 2.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "train",
+"row": 347147
+},
+"464432": {
+"title": "D02 Enemy 1.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "train",
+"row": 295813
+},
+"464434": {
+"title": "S17 Player Defeated.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "train",
+"row": 217759
+},
+"464435": {
+"title": "S20 Sword Draw 2.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "train",
+"row": 214387
+},
+"464436": {
+"title": "S19 Sword Draw 1.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "train",
+"row": 15170
+},
+"464437": {
+"title": "S22 Sword Strike 2.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "train",
+"row": 295084
+},
+"464438": {
+"title": "S21 Sword Strike 1.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "train",
+"row": 210923
+},
+"464439": {
+"title": "S23 Sword Strike 3.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "test",
+"row": 3683
+},
+"464493": {
+"title": "S14 Grunt Player 3.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "train",
+"row": 428981
+},
+"464494": {
+"title": "S13 Grunt Player 2.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "train",
+"row": 445573
+},
+"464495": {
+"title": "S12 Grunt Player 1.",
+"user": "kaygrum",
+"license": "CC0-1.0",
+"split": "train",
+"row": 13088
+},
 "465858": {
 "title": "Drone Horror Music 03.",
 "user": "Magmi.Soundtracks",
 "license": "CC0-1.0",
 "split": "test",
 "row": 29743
+},
+"467120": {
+"title": "Armor.",
+"user": "CalGre",
+"license": "CC0-1.0",
+"split": "train",
+"row": 310357
 },
 "467197": {
 "title": "Ring of Keys.",
@@ -426,6 +846,27 @@
 "split": "train",
 "row": 429138
 },
+"477748": {
+"title": "Man Pain Divers.",
+"user": "RepDac3",
+"license": "CC0-1.0",
+"split": "train",
+"row": 215582
+},
+"480723": {
+"title": "R08-10-Large Crowd Murmur.",
+"user": "craigsmith",
+"license": "CC0-1.0",
+"split": "train",
+"row": 50564
+},
+"481960": {
+"title": "R27-06-Draw Sword from Sheath.",
+"user": "craigsmith",
+"license": "CC0-1.0",
+"split": "test",
+"row": 50253
+},
 "482226": {
 "title": "Scratching Window with Nails.",
 "user": "vero.marengere",
@@ -433,12 +874,33 @@
 "split": "train",
 "row": 438123
 },
+"482686": {
+"title": "War Horn Blast.",
+"user": "jocmusic",
+"license": "CC0-1.0",
+"split": "train",
+"row": 238521
+},
 "482806": {
 "title": "R15-43-Woman Sobbing.",
 "user": "craigsmith",
 "license": "CC0-1.0",
 "split": "train",
 "row": 273988
+},
+"483253": {
+"title": "R15-29-Man Grunting in Pain.",
+"user": "craigsmith",
+"license": "CC0-1.0",
+"split": "train",
+"row": 6259
+},
+"486203": {
+"title": "R07-02-Large Crowd Booing and Cheering.",
+"user": "craigsmith",
+"license": "CC0-1.0",
+"split": "train",
+"row": 1011
 },
 "486285": {
 "title": "R16-33-Chains Dragging.",
@@ -475,6 +937,20 @@
 "split": "train",
 "row": 231297
 },
+"502053": {
+"title": "(Male) Grunts and Yells.",
+"user": "jozef_sound",
+"license": "CC0-1.0",
+"split": "train",
+"row": 72714
+},
+"504621": {
+"title": "Booing Crowd.",
+"user": "NeoSpica",
+"license": "CC0-1.0",
+"split": "train",
+"row": 313987
+},
 "504626": {
 "title": "BODY FALL - V HVY - DIRT.",
 "user": "leonelmail",
@@ -510,6 +986,34 @@
 "split": "train",
 "row": 246308
 },
+"511781": {
+"title": "sand fs.",
+"user": "tatianafeudal",
+"license": "CC0-1.0",
+"split": "train",
+"row": 283943
+},
+"512246": {
+"title": "Crash.",
+"user": "NeoSpica",
+"license": "CC0-1.0",
+"split": "test",
+"row": 3121
+},
+"512490": {
+"title": "Distant War Horn.",
+"user": "DeVern",
+"license": "CC0-1.0",
+"split": "train",
+"row": 289348
+},
+"514299": {
+"title": "body falling on rug.",
+"user": "Futuretechman",
+"license": "CC0-1.0",
+"split": "train",
+"row": 9116
+},
 "515239": {
 "title": "Creepy Whispering #1.",
 "user": "danlucaz",
@@ -524,6 +1028,34 @@
 "split": "train",
 "row": 211777
 },
+"521242": {
+"title": "arrow .hits target.",
+"user": "cyoung510",
+"license": "CC0-1.0",
+"split": "train",
+"row": 340604
+},
+"535354": {
+"title": "Blood Gore Slime Squish.",
+"user": "EminYILDIRIM",
+"license": "CC0-1.0",
+"split": "train",
+"row": 30070
+},
+"536066": {
+"title": "Bow Impact.",
+"user": "EminYILDIRIM",
+"license": "CC0-1.0",
+"split": "train",
+"row": 443156
+},
+"539956": {
+"title": "war horn.",
+"user": "adharca",
+"license": "CC0-1.0",
+"split": "train",
+"row": 2132
+},
 "540139": {
 "title": "Hitting nails with Hammer.",
 "user": "aidansamuel",
@@ -531,12 +1063,40 @@
 "split": "test",
 "row": 30714
 },
+"542517": {
+"title": "OWI Bow Srting 2.",
+"user": "matthewHoldenSound",
+"license": "CC0-1.0",
+"split": "train",
+"row": 177952
+},
+"542559": {
+"title": "OWI Bow string thwang.",
+"user": "matthewHoldenSound",
+"license": "CC0-1.0",
+"split": "train",
+"row": 302281
+},
 "546072": {
 "title": "Creepy Antique German Music Box.",
 "user": "TheGloomWorker",
 "license": "CC0-1.0",
 "split": "train",
 "row": 500
+},
+"547036": {
+"title": "Hit Impact Sword 2.",
+"user": "Eponn",
+"license": "CC0-1.0",
+"split": "train",
+"row": 244580
+},
+"547042": {
+"title": "Hit Impact Sword 3.",
+"user": "Eponn",
+"license": "CC0-1.0",
+"split": "train",
+"row": 258992
 },
 "555630": {
 "title": "ghostly humming.",
@@ -558,6 +1118,20 @@
 "license": "CC0-1.0",
 "split": "train",
 "row": 375763
+},
+"570006": {
+"title": "Metal Impact Railing Hit Deep Reverb 3.",
+"user": "Sheyvan",
+"license": "CC0-1.0",
+"split": "train",
+"row": 97303
+},
+"570008": {
+"title": "Metal Impact Railing Hit Deep Reverb 1.",
+"user": "Sheyvan",
+"license": "CC0-1.0",
+"split": "train",
+"row": 215534
 },
 "570725": {
 "title": "Horror Texture5.",
@@ -594,6 +1168,13 @@
 "split": "train",
 "row": 290683
 },
+"588277": {
+"title": "Sword hitting a shield.",
+"user": "marchelonia",
+"license": "CC0-1.0",
+"split": "train",
+"row": 133594
+},
 "590149": {
 "title": "Creaking Wood 10.",
 "user": "Greg_Surr",
@@ -629,6 +1210,20 @@
 "split": "train",
 "row": 98730
 },
+"607909": {
+"title": "Gore Cabbage.",
+"user": "IENBA",
+"license": "CC0-1.0",
+"split": "train",
+"row": 279895
+},
+"611765": {
+"title": "Swords Clashing.",
+"user": "Sam300Productions",
+"license": "CC0-1.0",
+"split": "train",
+"row": 9751
+},
 "612694": {
 "title": "Wooden creaks.",
 "user": "HOGGanimation",
@@ -657,12 +1252,33 @@
 "split": "train",
 "row": 137244
 },
+"616492": {
+"title": "clank.",
+"user": "Empiremonkey",
+"license": "CC0-1.0",
+"split": "test",
+"row": 31038
+},
+"619036": {
+"title": "Crowd Cheer.",
+"user": "mrrap4food",
+"license": "CC0-1.0",
+"split": "train",
+"row": 165173
+},
 "620124": {
 "title": "Interference Static.",
 "user": "Thimblerig",
 "license": "CC0-1.0",
 "split": "test",
 "row": 6329
+},
+"621977": {
+"title": "Multiple Bones Cracking.",
+"user": "hellgalangley",
+"license": "CC0-1.0",
+"split": "test",
+"row": 1930
 },
 "625616": {
 "title": "Metal creaks.",

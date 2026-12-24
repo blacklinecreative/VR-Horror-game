@@ -1,7 +1,7 @@
-"""Cuts the asylum's sounds out of real recordings from Freesound and writes assets/sound/, js/sound-list.js and SOUNDS.md.
+"""Cuts the games' sounds out of real recordings from Freesound and writes assets/sound/, js/sound-list.js and SOUNDS.md.
 
 The recordings come from the published dataset benjamin-paine/freesound-laion-640k on Hugging Face (never from the site itself).
-Needs: numpy, scipy, requests, ffmpeg with libopus.   python3 tools/bake_sounds.py CACHE_FOLDER
+Needs: numpy, scipy, requests, ffmpeg with libopus.   python3 tools/bake_sounds.py CACHE_FOLDER [duel_]
 Every line below says which recording, which seconds of it, and what is done to it.
 """
 import concurrent.futures as cf, json, os, subprocess, sys, time
@@ -57,6 +57,33 @@ LOOPS = {
     'boiler': (-27, 460780, 4, 24, 1, {}), 'fridge': (-29, 370935, 4, 20, 1, {}), 'buzz': (-32, 518099, 26, 18, 1, {'hp': 80}), 'wind': (-27, 440962, 6, 26, 1, {'lp': 4200}), 'static': (-33, 620124, 11, 4.5, 1, {'hp': 150}),
     'musicbox': (-28, 546072, 13.4, 24.2, 1, {'dn': .5, 'gap': 1}), 'musicbox2': (-28, 385953, 6.8, 43, 1, {'dn': .5, 'gap': 1}),
 }
+# --- The Duel: the same, in files that start with duel_ ---
+DUEL = {
+    'clash': (-13, [(319599, 0, 1.25, {}), (319600, 0, .8, {}), (319601, 0, 1.2, {}), (319602, 0, .8, {}), (319603, 0, 1.3, {}), (611765, 1.05, 1.9, {}), (611765, 2.1, 2.9, {}), (611765, 6.35, 7.1, {}), (440069, .14, 1.4, {}), (547042, 0, 1.2, {}), (547036, 0, 1.2, {}), (464437, 0, .7, {}), (464438, .1, .6, {}), (464439, .05, .9, {})]),
+    'swing': (-21, [(277322, 0, .33, {}), (390775, .15, .5, {}), (390776, .12, .5, {}), (390777, .04, .33, {}), (422512, 0, .35, {}), (422511, 0, .3, {}), (422494, 0, .33, {}), (422495, 0, .33, {}), (60013, 0, .36, {})]),
+    'plate': (-13, [(616492, .06, .5, {}), (588277, 0, .7, {}), (588277, 9.05, 9.8, {}), (588277, 14.02, 14.8, {}), (570006, .03, 2.0, {}), (570008, .03, 2.2, {}), (467120, 10.55, 11.4, {'dn': .4})]),
+    'shield': (-14, [(588277, 2.48, 3.1, {}), (588277, 4.86, 5.4, {}), (588277, 11.92, 12.5, {}), (536066, 0, .33, {})]),
+    'crack': (-15, [(621977, 0, .6, {}), (621977, .78, 1.45, {}), (621977, 1.56, 2.3, {}), (336624, .6, 1.7, {'dn': .4}), (336624, 1.65, 2.8, {'dn': .4})]),
+    'shatter': (-10, [(438328, 1.15, 2.4, {'dn': .3}), (438328, 3.1, 5.0, {'dn': .3}), (512246, 0, 1.4, {})]),
+    'flesh': (-15, [(395370, .02, 1.2, {}), (395372, .1, .8, {}), (395373, .18, .8, {}), (403532, 5.45, 5.8, {}), (411671, 0, .4, {}), (195952, 0, .42, {}), (607909, 1.6, 2.5, {'dn': .4}), (535354, 1.25, 2.1, {'dn': .4}), (406582, .3, 1.0, {'dn': .4})]),
+    'cheer': (-17, [(619036, 16.8, 24, {}), (619036, 27.3, 35, {}), (430046, .1, 8.5, {}), (346689, 4.4, 13, {}), (346685, 2.6, 11.5, {})]),
+    'boo': (-18, [(438395, 0, 1.6, {}), (504621, 1.4, 8, {}), (504621, 40.3, 46, {}), (486203, 27, 34, {})]),
+    'horn': (-15, [(512490, .1, 5.8, {}), (482686, .3, 7.4, {}), (539956, .05, 2.2, {'dn': .3})]),
+    'drum': (-19, [(459876, 0, 1.4, {})]),
+    'sand': (-25, [(264124, 6.9, 7.75, {'dn': .5}), (383490, 5.6, 6.6, {'dn': .5}), (383490, 2.95, 3.35, {'dn': .5}), (511781, 9.0, 9.5, {'dn': .5}), (455062, 3.0, 3.5, {'dn': .4}), (455062, 5.6, 5.85, {'dn': .4}), (455062, 8.55, 8.85, {'dn': .4})]),
+    'fall': (-14, [(514299, .1, 1.3, {'dn': .3}), (395331, .04, .82, {}), (346692, .45, .95, {}), (346695, .58, 1.1, {})]),
+    'effort': (-19, [(144907, 2.58, 2.95, {}), (144907, 5.08, 5.45, {}), (502053, .05, .36, {}), (502053, 2.78, 3.26, {}), (159388, 3.28, 3.68, {}), (159388, 5.37, 5.65, {}), (464495, .1, .46, {}), (464494, .08, .4, {}), (464493, 0, .3, {})]),
+    'pain': (-15, [(399626, .5, .95, {}), (483253, 13.45, 14.1, {}), (483253, 17.2, 17.85, {}), (483253, 5.65, 6.05, {}), (502053, 10.55, 11.05, {}), (502053, 8.88, 10.2, {}), (464432, .02, .6, {}), (464431, .2, .72, {})]),
+    'hurt': (-15, [(442716, .08, .85, {}), (502053, 7.12, 7.52, {}), (502053, 3.7, 4.14, {}), (159388, 7.82, 8.2, {}), (464434, .05, .4, {})]),
+    'death': (-12, [(432057, .02, 1.3, {}), (345452, .12, 1.75, {}), (345451, .04, 1.6, {}), (345450, .04, 1.7, {})]),
+    'scream': (-12, [(432057, .02, 1.3, {}), (477748, 4.15, 5.4, {}), (442716, 2.5, 5.4, {})]),
+    'summon': (-18, [(481960, .75, 1.6, {}), (394338, 0, 1.6, {})]), 'draw': (-18, [(464436, .15, 1.0, {}), (464435, .75, 1.9, {}), (481960, 8.7, 9.6, {})]),
+    'loose': (-14, [(384917, .28, .9, {}), (384915, .15, .8, {}), (384918, .04, .8, {}), (542559, .42, 1.3, {}), (542517, .64, 1.6, {})]),
+    'stick': (-15, [(521242, .28, .7, {}), (521242, 2.88, 3.3, {}), (521242, 6.17, 6.6, {}), (384911, .44, .95, {})]),
+    'quiver': (-24, [(449127, 0, .75, {}), (449127, 3.1, 3.9, {})]), 'bend': (-27, [(590153, 0, 1.0, {'dn': .4}), (393796, .3, 1.2, {})]), 'chime': (-20, [(467197, .3, 1.9, {}), (493242, 0, 1.6, {})]),
+}
+DUEL_LOOPS = {'crowd': (-24, 480723, 3, 29, 2, {}), 'windhigh': (-30, 440962, 6, 26, 1, {})}
+SETS = {'': (HITS, LOOPS, 'TAKES', 'LOOPS', 'The Haunted Asylum'), 'duel_': (DUEL, DUEL_LOOPS, 'DUEL', 'DUEL_LOOPS', 'The Duel')}
 API = 'https://datasets-server.huggingface.co/rows?dataset=benjamin-paine%2Ffreesound-laion-640k&config=default&length=1'
 
 
@@ -126,25 +153,30 @@ def write(name, x, rate):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(len(x)), '-i', '-', '-c:a', 'libopus', '-b:a', f'{rate}k', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', f'{OUT}/{name}.ogg'], input=x.T.astype(np.float32).tobytes(), check=True)
 
 
-def main(cache):
-    os.makedirs(cache, exist_ok=True); os.makedirs(OUT, exist_ok=True); used = sorted({v[0] for _, l in HITS.values() for v in l} | {l[1] for l in LOOPS.values()})
+def main(cache, only=None):
+    """only: '' for the asylum or 'duel_' for the duel; nothing for all of them. The lists are always written whole."""
+    os.makedirs(cache, exist_ok=True); os.makedirs(OUT, exist_ok=True); todo = [k for k in SETS if only is None or k == only]
+    need = lambda k: {v[0] for _, l in SETS[k][0].values() for v in l} | {l[1] for l in SETS[k][1].values()}; used = sorted(set().union(*map(need, SETS)))
     with cf.ThreadPoolExecutor(6) as ex:
-        list(ex.map(lambda i: fetch(i, cache), used)); jobs = []
-        for name, (want, l) in HITS.items():
-            for k, (i, a, b, o) in enumerate(l): jobs.append(ex.submit(lambda n, *q: write(n, hit(cache, *q), 72), f'{name}{k + 1}', i, a, b, o, want))
-        for name, (want, i, a, s, ch, o) in LOOPS.items(): jobs.append(ex.submit(lambda n, r, *q: write(n, loop(cache, *q), r), name, 96 if ch == 2 else 56, i, a, s, ch, o, want))
+        list(ex.map(lambda i: fetch(i, cache), sorted(set().union(*map(need, todo))))); jobs = []
+        for pre in todo:
+            for name, (want, l) in SETS[pre][0].items():
+                for k, (i, a, b, o) in enumerate(l): jobs.append(ex.submit(lambda n, *q: write(n, hit(cache, *q), 72), f'{pre}{name}{k + 1}', i, a, b, o, want))
+            for name, (want, i, a, s, ch, o) in SETS[pre][1].items(): jobs.append(ex.submit(lambda n, r, *q: write(n, loop(cache, *q), r), pre + name, 96 if ch == 2 else 56, i, a, s, ch, o, want))
         for j in jobs: j.result()
     with open(f'{ROOT}/js/sound-list.js', 'w') as f:
         f.write('// Made by tools/bake_sounds.py. How many takes there are of each sound, and how long each loop runs in seconds.\n')
-        f.write('export const TAKES = { ' + ', '.join(f'{k}: {len(l)}' for k, (_, l) in HITS.items()) + ' };\n'); f.write('export const LOOPS = { ' + ', '.join(f'{k}: {l[3]}' for k, l in LOOPS.items()) + ' };\n')
-    roles = {}
-    for n, (_, l) in HITS.items():
-        for v in l: roles.setdefault(v[0], []).append(n)
-    for n, l in LOOPS.items(): roles.setdefault(l[1], []).append(n)
+        for hits, loops, a, b, _ in SETS.values(): f.write(f'export const {a} = {{ ' + ', '.join(f'{k}: {len(l)}' for k, (_, l) in hits.items()) + ' };\n'); f.write(f'export const {b} = {{ ' + ', '.join(f'{k}: {l[3]}' for k, l in loops.items()) + ' };\n')
     with open(f'{ROOT}/SOUNDS.md', 'w') as f:
-        f.write('# Sounds\n\nThe Haunted Asylum uses real recordings from [Freesound](https://freesound.org), cut and levelled by `tools/bake_sounds.py`. All of them are CC0: their makers gave them away for any use. Thank you to everyone here.\n\n| Recording | By | Used for |\n|---|---|---|\n')
-        for i in used: s = SOURCES[i]; f.write(f"| [{s['title'].strip().rstrip('.').replace('|', '/')}](https://freesound.org/people/{s['user'].replace(' ', '%20')}/sounds/{i}/) | {s['user']} | {', '.join(dict.fromkeys(roles[i]))} |\n")
-    print(len(used), 'recordings,', sum(len(l) for _, l in HITS.values()) + len(LOOPS), 'files,', sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024, 'KB')
+        f.write('# Sounds\n\nThe games use real recordings from [Freesound](https://freesound.org), cut and levelled by `tools/bake_sounds.py`. All of them are CC0: their makers gave them away for any use. Thank you to everyone here.\n')
+        for pre, (hits, loops, _, _, title) in SETS.items():
+            roles = {}
+            for n, (_, l) in hits.items():
+                for v in l: roles.setdefault(v[0], []).append(n)
+            for n, l in loops.items(): roles.setdefault(l[1], []).append(n)
+            f.write(f'\n## {title}\n\n| Recording | By | Used for |\n|---|---|---|\n')
+            for i in sorted(need(pre)): s = SOURCES[i]; f.write(f"| [{s['title'].strip().rstrip('.').replace('|', '/')}](https://freesound.org/people/{s['user'].replace(' ', '%20')}/sounds/{i}/) | {s['user']} | {', '.join(dict.fromkeys(roles[i]))} |\n")
+    print(len(used), 'recordings,', sum(sum(len(l) for _, l in S[0].values()) + len(S[1]) for S in SETS.values()), 'files,', sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024, 'KB')
 
 
-if __name__ == '__main__': main(sys.argv[1])
+if __name__ == '__main__': main(*sys.argv[1:])
