@@ -24,7 +24,7 @@ VOICES = {
     'anonymous': ("A secretive, embarrassed gentleman, male, about forty. Hushed, hurried, confiding mid-range British voice, as if afraid of being overheard.", "Please do not tell anyone that I wrote to you. It is all rather embarrassing."),
 }
 # Written one way, said another way
-SAY = [('1741', 'seventeen forty-one'), ('HALT!', 'Halt!'), ('The lock whispers: "The more you take, the more you leave behind."', 'The more you take, the more you leave behind.'), ('ever hurt her.\nA.', 'ever hurt her.\nAldric.')]
+SAY = [('1741', 'seventeen forty-one'), ('HALT!', 'Halt!'), ('The lock whispers: "The more you take, the more you leave behind."', 'The more you take, the more you leave behind.'), ('ever hurt her.\nA.', 'ever hurt her.\nAldric.'), ('Pl... ink. Hel... lo.', 'Plink... Plink... Hello...'), ('...It is a good ending.', 'It is... a good ending.'), ('potting bench works', 'potting-bench works')]
 def said(t):
     for a, b in SAY: t = t.replace(a, b)
     return ' '.join(t.split())
