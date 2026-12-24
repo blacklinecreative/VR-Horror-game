@@ -294,3 +294,14 @@ test('the music follows the monster, and goes quiet before and after a fright', 
   s.time = 500; s.update(0.1, o); assert.ok(log.includes('rise') && log.includes('swell')); assert.ok(!log.includes('words')); d.patience = 0; s.update(0.1, o); assert.ok(log.includes('stop rise'));
   d.mode = 'away'; d.monster = null; d.safe = false; s.update(3, o); assert.ok(!log.includes('words')); d.safe = true; s.update(3, o); assert.ok(log.includes('words'));
 });
+test('the map has spare copies, and a broken or lost one comes back', async () => {
+  const { Store, salvage, worth } = await import('../js/storage.js'), kept = new Map(), before = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } });
+  try {
+    const h = sampleHouse(), s = new Store('t'); assert.equal(s.load().rooms.length, 0); assert.ok(s.save(h)); assert.deepEqual(new Store('t').load(), H.parseHouse(h));
+    kept.delete('t'); const b = new Store('t'); assert.equal(b.load().rooms.length, h.rooms.length, 'lost: the spare is used'); assert.ok(b.found);
+    s.save(H.emptyHouse()); assert.equal(new Store('t').load().rooms.length, 0, 'emptied on purpose stays empty'); assert.equal((await new Store('t').rescue()).rooms.length, h.rooms.length, 'but it can be brought back');
+    const hurt = JSON.parse(JSON.stringify(h)); hurt.rooms[1].corners = null; hurt.furniture.push({ id: '!!' }); const got = salvage(hurt); assert.equal(got.rooms.length, h.rooms.length - 1); assert.equal(got.furniture.length, h.furniture.length); assert.ok(worth(got) < worth(h));
+    kept.clear(); kept.set('t', JSON.stringify(hurt)); assert.equal(new Store('t').load().rooms.length, h.rooms.length - 1, 'a damaged map keeps its good rooms'); assert.ok(kept.has('t.damaged'));
+  } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: before }); }
+});

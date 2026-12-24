@@ -1,25 +1,71 @@
-// The map never leaves the headset: localStorage only, plus a file the player saves themselves.
+// The map never leaves the headset: it is kept in this browser only, plus a file the player saves themselves.
+// Mapping a house takes half an hour, so there is more than one copy: the map itself, the fullest map there has ever been,
+// and both of them again in the browser's other storage (IndexedDB), in case one of the two is lost.
 import { emptyHouse, parseHouse } from './house.js';
 
+/** How much work a map holds. */
+export const worth = (h) => (h ? h.rooms.length * 100 + h.doorways.length + h.furniture.length + h.hazards.length : 0);
+
+/** Reads a map even if parts of it are broken: whatever can be read is kept. */
+export function salvage(data) {
+  try { return parseHouse(data); } catch { /* piece by piece, then */ }
+  if (!data || typeof data !== 'object') return emptyHouse();
+  const out = { ...emptyHouse(), rooms: [] }, list = (k) => (Array.isArray(data[k]) ? data[k] : []), fits = (k, v) => { try { parseHouse({ ...out, [k]: [...out[k], v] }); return true; } catch { return false; } };
+  for (const r of list('rooms')) if (fits('rooms', r)) out.rooms.push(r); else if (r && fits('rooms', { ...r, anchor: null })) out.rooms.push({ ...r, anchor: null });
+  for (const k of ['doorways', 'furniture', 'hazards']) for (const v of list(k)) if (fits(k, v)) out[k].push(v);
+  return parseHouse(out);
+}
+
+/** The second home of the map. Every call fails quietly: it is only a safety net. */
+const vault = {
+  open: () => new Promise((ok, no) => { const q = indexedDB.open('asylum-maps', 1); q.onupgradeneeded = () => q.result.createObjectStore('maps'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => no(q.error); }),
+  async run(mode, f) { const db = await vault.open(); try { return await new Promise((ok, no) => { const t = db.transaction('maps', mode), q = f(t.objectStore('maps')); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { db.close(); } },
+  get: (key) => vault.run('readonly', (s) => s.get(key)),
+  put: (key, v) => vault.run('readwrite', (s) => s.put(v, key)),
+};
+
 export class Store {
-  constructor(key) { this.key = key; this.error = null; }
+  constructor(key) { this.key = key; this.error = null; this.found = false; }
+
+  read(key) { try { return salvage(JSON.parse(localStorage.getItem(key))); } catch { return emptyHouse(); } }
 
   load() {
-    const raw = localStorage.getItem(this.key);
-    if (!raw) return emptyHouse();
-    try { return parseHouse(JSON.parse(raw)); } catch (e) {
+    let raw = null; try { raw = localStorage.getItem(this.key); } catch { this.error = 'This browser window does not let the site save anything. Open it in a normal window, not a private one.'; return emptyHouse(); }
+    this.found = !!raw; // an empty map that was saved on purpose is not a lost one
+    if (raw) try { return parseHouse(JSON.parse(raw)); } catch (e) {
       // Keep the unreadable copy instead of overwriting it with an empty map.
-      localStorage.setItem(`${this.key}.damaged`, raw);
+      try { localStorage.setItem(`${this.key}.damaged`, raw); } catch { /* full */ }
+      const saved = this.read(this.key); if (saved.rooms.length) return saved;
       this.error = `The saved map could not be read (${e.message}). A copy was kept.`;
-      return emptyHouse();
     }
+    if (raw && !this.error) return emptyHouse();
+    const old = this.spare(); this.found ||= !!old; return old || emptyHouse();
   }
 
+  /** The fullest older copy in this browser, or null. */
+  spare() { const l = [this.read(`${this.key}.best`), this.read(`${this.key}.damaged`)].sort((a, b) => worth(b) - worth(a)); return l[0].rooms.length ? l[0] : null; }
+
+  /** The same, also looking in the second storage. */
+  async rescue() {
+    const l = [this.spare()];
+    for (const k of [this.key, `${this.key}.best`]) try { const v = await vault.get(k); if (v) l.push(salvage(JSON.parse(v))); } catch { /* not there */ }
+    return l.filter((h) => h?.rooms.length).sort((a, b) => worth(b) - worth(a))[0] || null;
+  }
+
+  /** Asks the browser never to throw the map away to make room for other sites. */
+  async protect() { try { return !!(await navigator.storage?.persisted?.()) || !!(await navigator.storage?.persist?.()); } catch { return false; } }
+
   save(house) {
-    try { localStorage.setItem(this.key, JSON.stringify(house)); this.error = null; return true; } catch (e) {
+    const text = JSON.stringify(house);
+    // The map that is about to be replaced may hold more than the new one: then it becomes the spare.
+    const best = [this.read(`${this.key}.best`), this.read(this.key), house].reduce((a, b) => (worth(b) >= worth(a) ? b : a)), spare = best === house ? text : JSON.stringify(best);
+    vault.put(this.key, text).then(() => (best.rooms.length ? vault.put(`${this.key}.best`, spare) : null)).catch(() => {});
+    try { localStorage.setItem(this.key, text); this.error = null; } catch (e) {
       this.error = 'Could not save the map: browser storage is full or blocked.';
       return false;
     }
+    if (best.rooms.length) try { localStorage.setItem(`${this.key}.best`, spare); } catch { /* the map itself is safe */ }
+    return true;
   }
 
   exportFile(house) {

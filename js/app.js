@@ -341,13 +341,13 @@ export class App {
         big: true, map: { ...map, focus: r0 }, buttons: [b('SHOW REAL ROOM', () => this.toggleRoom(), 'main'), ...G.buttons(b),
           b(`Detail: ${['low', 'medium', 'high'][this.detail]}`, () => { this.picked = true; this.setDetail((this.detail + 2) % 3); this.settings.detail = this.detail; this.saveSettings(); }),
           b(`Also warn near furniture: ${this.settings.nearFurniture ? 'on' : 'off'}`, () => { this.settings.nearFurniture = !this.settings.nearFurniture; this.shape = safetyShape(this.house, { furniture: this.settings.nearFurniture }); this.saveSettings(); }), leave] };
-      case 'search': return { title: 'Finding your home', text: 'Look slowly around the room so the headset can recognise it.', buttons: [b('Touch two corners instead', () => this.startAlign())] };
+      case 'search': return { title: 'Finding your home', text: `Your ${n === 1 ? 'room is' : `${n} rooms are`} saved.\nLook slowly around the room so the headset can recognise it.`, buttons: [b('Touch two corners instead', () => this.startAlign())] };
       case 'align': {
         const r = this.room(), next = s.touches.length ? 'B' : 'A';
         const buttons = [];
         if (n > 1) buttons.push(b('Use another room', () => this.startAlign(h.rooms[(h.rooms.indexOf(r) + 1) % n].id)));
         if (this.aligned) buttons.push(b('Cancel', () => { this.before = null; this.go('home'); this.rebuild(); }));
-        return { title: `Touch corner ${next}`, text: `${r.name}: put the yellow ball on floor corner ${next} (pink on the map) and pull the trigger.`, map: { ...map, refRoom: r, head: null, focus: r.id }, buttons };
+        return { title: `Line up: touch corner ${next}`, text: `Your ${n === 1 ? 'room is' : `${n} rooms are`} saved. The headset only needs to know where you are, so touch 2 corners of one room.\n${r.name}: put the yellow ball on floor corner ${next} (pink on the map) and pull the trigger.`, map: { ...map, refRoom: r, head: null, focus: r.id }, buttons };
       }
       case 'alignWarn': return { title: 'Corners do not match', text: `A to B is ${Math.abs(s.diff * 100).toFixed(0)} cm ${s.diff > 0 ? 'longer' : 'shorter'} than when you mapped it (limit is 10 cm). You may have touched a different corner.`, map: { ...map, refRoom: this.room(), head: null },
         buttons: [b('Touch them again', () => this.startAlign(s.room), 'main'), b('Use it anyway', () => this.useAlign(s, s.room), 'danger')] };
