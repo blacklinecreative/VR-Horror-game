@@ -52,8 +52,8 @@ export class Anchors {
 
   /** Best house->headset transform from every anchor in view, nearest anchors counting most. */
   estimate(house, head) {
-    const pairs = []; let y = 0, W = 0;
-    for (const r of this.tracked(house)) {
+    const pairs = [], seen = this.tracked(house), sure = seen.filter((r) => !r.anchor.stale); let y = 0, W = 0;
+    for (const r of sure.length ? sure : seen) {
       const now = this.items.get(r.id).pose, was = r.anchor.pose;
       const d2 = (now.x - head[0]) ** 2 + (now.z - head[2]) ** 2;
       const w = 1 / (0.2 + d2) ** 2;
@@ -66,11 +66,15 @@ export class Anchors {
     return pairs.length ? fitRigid(pairs, y / W) : null;
   }
 
-  /** After a corner touch the touched corners win: store anchors relative to the new alignment. */
-  rebase(house, align, onlyRoom = null) {
-    for (const r of this.tracked(house)) {
-      if (!onlyRoom || r.id === onlyRoom) r.anchor.pose = compose(invert(align), this.items.get(r.id).pose);
-    }
+  /** After a corner touch the touched corners win, everywhere: one anchor left with its old position would pull the whole map
+   *  back as soon as the check is over. Anchors out of sight follow the map when they turn up again. */
+  rebase(house, align) { for (const r of house.rooms) if (r.anchor) r.anchor.stale = true; this.refresh(house, align); }
+
+  /** Gives anchors from before the last corner touch their place on the map as it lies now. Returns true if any changed. */
+  refresh(house, align) {
+    let any = false;
+    for (const r of this.tracked(house)) if (r.anchor.stale) { r.anchor.pose = compose(invert(align), this.items.get(r.id).pose); delete r.anchor.stale; any = true; }
+    return any;
   }
 
   forget(house, roomId) {
