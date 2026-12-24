@@ -48,6 +48,8 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/stage.js` | Shared by the palace and the heist: aiming, choices, speech, captions, the way to the next hall |
 | `js/palace-data.js`, `js/palace-steps.js` | The story and quests as plain lists, and every kind of thing a quest can ask |
 | `js/palace-look.js`, `js/halls.js`, `js/shell.js`, `js/scenery.js` | The nine halls, built to fit the real rooms |
+| `js/heights.js`, `js/overhead.js` | Everything above the first storey: vaults, balconies and painted ceilings of the halls; what waits above the lamps in the asylum |
+| `tools/clouds.html`, `tools/bake_heights.py` | Make the sea of clouds below the palace, and prepare the ceiling paintings |
 | `js/security.js` | Guards, cameras, spotlights and lasers as pure maths, tested on their own |
 | `js/heist-data.js`, `js/heist-steps.js` | The jobs as plain lists, and every kind of thing a job can ask |
 | `js/heist-gear.js`, `js/heist-places.js`, `js/museum-look.js` | What the heist draws, where it may stand, and the eleven museum rooms |
@@ -73,5 +75,6 @@ Run locally with `python3 -m http.server`, then open `http://localhost:8000/?des
 
 - Scanned surfaces, objects and skies: [Poly Haven](https://polyhaven.com), CC0.
 - People: made with [MakeHuman](http://www.makehumancommunity.org) base mesh, hair and suits, CC0. Wizard robe by **maciekg** and medieval dress by **punkduck**, both CC-BY, from the [MakeHuman community asset packs](http://static.makehumancommunity.org/assets/assetpacks.html), changed to fit.
-- Paintings: public domain images from the Art Institute of Chicago and The Metropolitan Museum of Art open access collections.
+- Paintings: public domain images from the Art Institute of Chicago and The Metropolitan Museum of Art open access collections. Ceiling paintings by Giovanni Battista Tiepolo, from The Met.
+- The clouds below the palace are computed by `tools/clouds.html`; the skies above them are Poly Haven photographs.
 - [Three.js](https://threejs.org), MIT. Fonts carry their own licences in `assets/fonts/`.

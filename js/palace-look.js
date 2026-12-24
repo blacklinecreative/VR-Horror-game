@@ -18,4 +18,20 @@ export const SURFACES = {
 export const MODELS = ['ArmChair_01', 'chinese_armchair', 'Sofa_01', 'sofa_02', 'sofa_03', 'Ottoman_01', 'painted_wooden_bench', 'dining_chair_02', 'dining_table', 'round_wooden_table_01', 'ClassicConsole_01', 'side_table_01', 'WoodenTable_01', 'gothic_coffee_table', 'GothicCabinet_01', 'GothicCommode_01', 'chinese_cabinet', 'chinese_commode', 'vintage_cabinet_01', 'wooden_bookshelf_worn', 'treasure_chest', 'wine_barrel_01', 'brass_pot_01', 'planter_box_01',
   'Chandelier_02', 'Chandelier_03', 'lantern_chandelier_01', 'marble_bust_01', 'lion_head', 'horse_head', 'horse_statue_01', 'gothic_statue', 'brass_vase_01', 'brass_vase_02', 'brass_vase_03', 'antique_ceramic_vase_01', 'ceramic_vase_01', 'ceramic_vase_03', 'mantel_clock_01', 'vintage_grandfather_clock_01', 'brass_candleholders', 'brass_goblets', 'book_encyclopedia_set_01', 'tea_set_01', 'chess_set', 'chemistry_set', 'vintage_oil_lamp', 'seadogs_compass', 'moon_rock_01',
   'potted_plant_01', 'potted_plant_02', 'potted_plant_04', 'kite_shield', 'antique_estoc', 'ornate_war_hammer', 'ornate_medieval_mace'];
-export const SKIES = { garden: { dim: 1.05 }, dawn: { dim: 0.95 }, night: { dim: 1.15 } };
+/** Ceiling paintings to have ready before the doors open. */
+export const PAINTED = ['ceiling_planets', 'ceiling_spain', 'ceiling_aurora', 'ceiling_glory'];
+export const SKIES = { high_day: { dim: 1.05 }, high_dawn: { dim: 1 }, high_night: { dim: 1.15 } };
+// The palace floats above the clouds, so nothing holds its ceilings down. up: metres of wall above the first storey. vault: how much
+// the ceiling rises on top of that. inset: how far it closes in (1 = to a point). See js/heights.js.
+const TALL = {
+  throne: { up: 4.4, vault: 2.4, inset: 0.24, wallTint: 0.95, upper: ['banner', 'window'], fresco: ['ceiling_planets', 0.746], light: [9, 7.6, 6] },
+  library: { up: 3.6, vault: 2, inset: 0.3, gallery: 'walnut', upper: ['books', 'window'], fresco: ['ceiling_spain', 0.786], key: 'walnut', tint: 0.9, light: [7, 5.2, 3.6] },
+  garden: { up: 2.2, vault: 4, inset: 1, glass: 'high_day', rib: 'brass', rings: true, upper: ['window'], light: [4, 4.2, 4.2] },
+  kitchen: { up: 2, vault: 1.8, inset: 0.5, key: 'castle', rib: 'walnut', upper: ['bars'], light: [2.6, 1.7, 0.9] },
+  observatory: { up: 1.8, vault: 4.6, inset: 1, glass: 'high_night', rib: 'brass', rings: true, upper: ['window', 'field'], light: [1.3, 1.7, 3.2] },
+  treasury: { up: 2.8, vault: 2, inset: 0.45, key: 'gold', tint: 0.8, upper: ['banner', 'window'], light: [6, 4.2, 2.2] },
+  ballroom: { up: 5, vault: 2.6, inset: 0.2, upper: ['window'], fresco: ['ceiling_aurora', 0.804], light: [9, 8, 7.4] },
+  armoury: { up: 3.2, vault: 1.9, inset: 0.28, upper: ['banner', 'window', 'banner'], fresco: ['ceiling_glory', 1.869], light: [6.4, 5, 3.8] },
+  gallery: { up: 2.8, vault: 1.9, inset: 0.45, upper: ['art', 'window'], lantern: 'high_day', light: [6.4, 6, 5.6] },
+};
+for (const [k, h] of Object.entries(HALLS)) { h.tall = TALL[k]; h.view = { dawn: 'high_dawn', night: 'high_night' }[h.view] || 'high_day'; }

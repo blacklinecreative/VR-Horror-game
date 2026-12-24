@@ -5,19 +5,20 @@ import { CHAIR_OUT, doorOnRoom, furnitureParts, roomById, roomCenter, roomGraph,
 import { RoomSet } from './rooms.js';
 import { SIGNS } from './textures.js';
 import { Batch, meshSteps } from './batch.js';
+import { overhead } from './overhead.js';
 
 const WALL_TILE = 2.4; // metres of wall or floor covered by one texture
 
 /** What each kind of room is made of. `prefer` picks furniture that suits it. */
 const LOOKS = {
-  ward: { wall: 'ward', floor: 'ward', lamp: 0xdde3cb, fixture: 'radiator', trim: 'wood' },
-  operating: { wall: 'operating', floor: 'operating', lamp: 0xd5e4dc, fixture: 'cupboard', trim: 'metal', pipes: true, overTable: true, prefer: { table: 'operatingTable', bed: 'gurney' } },
-  corridor: { wall: 'corridor', floor: 'corridor', lamp: 0xdde3cb, fixture: 'fuses', trim: 'wood', pipes: true, tube: true },
-  morgue: { wall: 'operating', floor: 'corridor', tint: [0.62, 0.8, 0.92], lamp: 0xa9cfe6, fixture: 'cupboard', trim: 'metal', pipes: true, tube: true, prefer: { table: 'slab', bed: 'slab', fridge: 'coldCabinet', dresser: 'coldCabinet', other: 'coldCabinet' } },
-  boiler: { wall: 'brick', floor: 'corridor', tint: [1, 0.86, 0.74], lamp: 0xff9a55, fixture: 'fuses', trim: null, pipes: true, manyPipes: true, prefer: { table: 'woodTable', dresser: 'crates', other: 'crates', fridge: 'cabinet', bench: 'plankBench' } },
-  cell: { wall: 'padded', floor: 'padded', lamp: 0xe9dfc0, fixture: null, trim: null, scrawls: ['tally', 'scratch', 'look', 'sees', 'hand', 'help'], prefer: { bed: 'ironBed' } },
-  office: { wall: 'office', floor: 'wood', tint: [1, 0.95, 0.88], lamp: 0xffc98a, fixture: 'radiator', trim: null, scrawls: ['paper', 'log', 'hole', 'mould', 'sees', 'paper'], prefer: { table: 'woodTable', other: 'bookcase', dresser: 'drawers', fridge: 'bookcase' } },
-  nursery: { wall: 'ward', floor: 'wood', tint: [1.02, 0.82, 0.76], lamp: 0xf4d2b8, fixture: 'radiator', trim: 'wood', scrawls: ['hand', 'hand', 'tally', 'sees', 'help', 'paper', 'mould'], prefer: { bed: 'ironBed', table: 'woodTable', piano: 'piano' } },
+  ward: { above: 'windows', high: 4.9, wall: 'ward', floor: 'ward', lamp: 0xdde3cb, fixture: 'radiator', trim: 'wood' },
+  operating: { above: 'watchers', inside: 'eyes', high: 5.8, wall: 'operating', floor: 'operating', lamp: 0xd5e4dc, fixture: 'cupboard', trim: 'metal', pipes: true, overTable: true, prefer: { table: 'operatingTable', bed: 'gurney' } },
+  corridor: { above: 'cables', inside: 'eyes', high: 3.7, wall: 'corridor', floor: 'corridor', lamp: 0xdde3cb, fixture: 'fuses', trim: 'wood', pipes: true, tube: true },
+  morgue: { above: 'hatches', inside: 'eyes', high: 5.2, wall: 'operating', floor: 'corridor', tint: [0.62, 0.8, 0.92], lamp: 0xa9cfe6, fixture: 'cupboard', trim: 'metal', pipes: true, tube: true, prefer: { table: 'slab', bed: 'slab', fridge: 'coldCabinet', dresser: 'coldCabinet', other: 'coldCabinet' } },
+  boiler: { above: 'pipework', inside: 'catwalk', high: 7.6, wall: 'brick', floor: 'corridor', tint: [1, 0.86, 0.74], lamp: 0xff9a55, fixture: 'fuses', trim: null, pipes: true, manyPipes: true, prefer: { table: 'woodTable', dresser: 'crates', other: 'crates', fridge: 'cabinet', bench: 'plankBench' } },
+  cell: { above: 'slit', inside: 'eyes', high: 6.4, wall: 'padded', floor: 'padded', lamp: 0xe9dfc0, fixture: null, trim: null, scrawls: ['tally', 'scratch', 'look', 'sees', 'hand', 'help'], prefer: { bed: 'ironBed' } },
+  office: { above: 'files', inside: 'eyes', high: 4, wall: 'office', floor: 'wood', tint: [1, 0.95, 0.88], lamp: 0xffc98a, fixture: 'radiator', trim: null, scrawls: ['paper', 'log', 'hole', 'mould', 'sees', 'paper'], prefer: { table: 'woodTable', other: 'bookcase', dresser: 'drawers', fridge: 'bookcase' } },
+  nursery: { above: 'windows', inside: 'dolls', high: 4.7, wall: 'ward', floor: 'wood', tint: [1.02, 0.82, 0.76], lamp: 0xf4d2b8, fixture: 'radiator', trim: 'wood', scrawls: ['hand', 'hand', 'tally', 'sees', 'help', 'paper', 'mould'], prefer: { bed: 'ironBed', table: 'woodTable', piano: 'piano' } },
 };
 
 /** Notes down what to draw instead of drawing it, so the slow part can be spread over many frames. */
@@ -365,12 +366,14 @@ export class Asylum extends RoomSet {
     const b = new Batch(), group = new THREE.Group(), mats = this.surfaces.mats;
     const plan = new Plan(), work = this.buildRoom(plan, this.house, room, look, turn, rng(`${room.id}:${turn}`)); let step;
     do { step = work.next(); yield; yield* plan.run(b); } while (!step.done);
-    const lamp = step.value;
+    const { lamp, top } = step.value;
     for (const m of meshSteps(b, mats)) { if (m) group.add(m); yield; }
-    return { group, lamp, look, turn, met: false, last: 0 };
+    return { group, lamp, top, look, turn, met: false, last: 0 };
   }
 
   lookFor(room) { return themeOf(room); }
+  /** Height of the ceiling over a spot on the floor. */
+  topAt(p) { const room = this.house.rooms.find((k) => pointInPoly(p, k.corners)); return (room && this.rooms.get(room.id)?.top) || 0; }
   /** Something other than what it is now and what its neighbours are. */
   nextLook(id, e) {
     if (roomById(this.house, id).theme) return null;
@@ -379,8 +382,9 @@ export class Asylum extends RoomSet {
 
   *buildRoom(b, house, room, theme, turn, r) {
     const look = LOOKS[theme], tone = look.tint || [1, 1, 1], shade = (k) => tone.map((v) => v * k), floor = look.floor === 'wood' ? 'wood' : look.floor === 'padded' ? 'wall:padded' : `floor:${look.floor}`, H = room.height, C = room.corners, mid = roomCenter(room), items = house.furniture.filter((f) => f.room === room.id);
+    const T = Math.max(H, look.high - 0.35 + r() * 0.7), tall = T > H + 0.5, dusk = (y) => 0.95 * (1 - 0.72 * Math.min(1, Math.max(0, (y - H) / Math.max(2.4, T - H)))); // the light gives up long before the ceiling
     b.flat(floor, C, 0, true, shade(look.floor === 'padded' ? 0.7 : 1), look.floor === 'wood' ? 0.7 : look.floor === 'corridor' || look.floor === 'padded' ? 1 / WALL_TILE : 1 / 1.6);
-    if (look.floor === 'padded') b.flat('wall:padded', C, H, false, shade(0.75), 1 / WALL_TILE); else b.flat('ceiling', C, H, false, shade(0.8), 1 / WALL_TILE);
+    if (look.floor === 'padded') b.flat('wall:padded', C, T, false, shade(tall ? 0.25 : 0.75), 1 / WALL_TILE); else b.flat('ceiling', C, T, false, shade(tall ? 0.27 : 0.8), 1 / WALL_TILE);
     const free = []; let run = 0;
     for (const w of wallPieces(house, room)) {
       const L = dist(w.a, w.b), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L]; let n = [-u[1], u[0]];
@@ -393,20 +397,25 @@ export class Asylum extends RoomSet {
       const strip = (p, q, y0, y1, a0, a1) => b.shade([[p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]].map((k) => [k[0] + n[0] * 0.004, k[1], k[2] + n[1] * 0.004]), N, [a0, a0, a1, a1]);
       for (const [p, q] of w.solid) {
         const len = dist(p, q); if (len < 0.01) continue;
-        wall(p, q, 0, H); strip(p, q, 0, 0.5, 0.6, 0); strip(p, q, H - 0.6, H, 0, 0.7);
+        wall(p, q, 0, H); strip(p, q, 0, 0.5, 0.6, 0); if (!tall) strip(p, q, H - 0.6, H, 0, 0.7);
         const c = lerp2(p, q, 0.5); if (look.trim) b.box(look.trim, [c[0] + n[0] * 0.01, 0.06, c[1] + n[1] * 0.01], [len, 0.12, 0.02], Math.atan2(u[1], u[0]), 0.5);
         b.shade([p, q, add(q, n, 0.45), add(p, n, 0.45)].map((k) => [k[0], 0.005, k[1]]), [0, 1, 0], [0.6, 0.6, 0, 0]);
-        b.shade([p, q, add(q, n, 0.5), add(p, n, 0.5)].map((k) => [k[0], H - 0.005, k[1]]), [0, -1, 0], [0.7, 0.7, 0, 0]);
+        b.shade([p, q, add(q, n, 0.5), add(p, n, 0.5)].map((k) => [k[0], T - 0.005, k[1]]), [0, -1, 0], [0.7, 0.7, 0, 0]);
         free.push({ p, q, len, u, n });
       }
       // Dark upright corners
-      for (const [c, s] of [[w.a, 1], [w.b, -1]]) { const e = add(c, u, s * Math.min(0.4, L / 2)), o = (k, y) => [k[0] + n[0] * 0.005, y, k[1] + n[1] * 0.005]; if (w.solid.some(([p, q]) => dist(p, c) < 0.01 || dist(q, c) < 0.01)) b.shade([o(c, 0), o(e, 0), o(e, H), o(c, H)], N, [0.5, 0, 0, 0.5]); }
+      for (const [c, s] of [[w.a, 1], [w.b, -1]]) { const e = add(c, u, s * Math.min(0.4, L / 2)), o = (k, y) => [k[0] + n[0] * 0.005, y, k[1] + n[1] * 0.005]; if (w.solid.some(([p, q]) => dist(p, c) < 0.01 || dist(q, c) < 0.01)) b.shade([o(c, 0), o(e, 0), o(e, T), o(c, T)], N, [0.5, 0, 0, 0.5]); }
       for (const { door, a, b: z } of w.openings) {
-        if (H > door.height) { wall(a, z, door.height, H); strip(a, z, Math.max(door.height, H - 0.6), H, 0, 0.7); }
+        if (H > door.height) { wall(a, z, door.height, H); if (!tall) strip(a, z, Math.max(door.height, H - 0.6), H, 0, 0.7); }
         const width = dist(a, z), m = lerp2(a, z, 0.5), A = Math.atan2(u[1], u[0]), hh = Math.min(H, door.height);
         for (const [k, s] of [[a, -1], [z, 1]]) { const c = add(add(k, u, s * 0.05), n, 0.02); b.box('metal', [c[0], hh / 2, c[1]], [0.1, hh, 0.05], A, 0.45); }
         const top = add(m, n, 0.02); b.box('metal', [top[0], hh + 0.05, top[1]], [width + 0.2, 0.1, 0.05], A, 0.45);
         if (!door.rooms[1]) doorLeaf(b, add(m, n, -0.03), u, n, width, hh - 0.02, r);
+      }
+      if (tall) { // the shaft above: straight up from the real wall, wearing only the upper, unpainted part of its picture, folded back and forth
+        const step = H * 0.42, m = Math.ceil((T - H) / step), v = (y) => { const f = (y - H) / step, k = Math.floor(f + 1e-6), t = f - k; return 0.985 - 0.42 * (k % 2 ? 1 - t : t); };
+        for (let i = 0; i < m; i++) { const y0 = H + step * i, y1 = Math.min(T, y0 + step), e = 1e-4; b.quad(`wall:${look.wall}`, [[w.a[0], y0, w.a[1]], [w.b[0], y0, w.b[1]], [w.b[0], y1, w.b[1]], [w.a[0], y1, w.a[1]]], N, [[U(w.a), v(y0 + e)], [U(w.b), v(y0 + e)], [U(w.b), v(y1 - e)], [U(w.a), v(y1 - e)]], [shade(dusk(y0)), shade(dusk(y0)), shade(dusk(y1)), shade(dusk(y1))]); }
+        strip(w.a, w.b, T - 1.1, T, 0, 0.8); overhead(b, look.above, { w, L, u, n, H, T, r, dusk }); yield;
       }
       // Pipes under the ceiling
       const P = add(w.a, n, 0.09), Q = add(w.b, n, 0.09);
@@ -416,7 +425,7 @@ export class Asylum extends RoomSet {
     }
     for (const d of house.doorways) if (d.rooms[0] === room.id && d.rooms[1]) { this.passage(b, house, d, rng(d.id)); yield; } // same door every time, however the rooms change
     const hung = [...this.places.vents, ...this.places.pages].filter((v) => v.room === room.id); this.dressWalls(b, room, look, theme, free, items, r, hung); yield;
-    for (const w of free) { this.rot(b, room, [w], r); yield; }
+    for (const w of free) { this.rot(b, room, [w], r, T); yield; }
     for (const f of items) {
       // One odd shape must never take the whole asylum down: it falls back to a plain solid block.
       try { this.furnish(b, house, room, f, look, turn, r); }
@@ -424,14 +433,15 @@ export class Asylum extends RoomSet {
       yield;
       for (const c of tableChairs(house, f)) { tuckedChair(b, c, f.height, r); yield; }
     }
-    for (const h of house.hazards.filter((k) => (k.room || house.rooms[0].id) === room.id)) this.barricade(b, h, H);
+    for (const h of house.hazards.filter((k) => (k.room || house.rooms[0].id) === room.id)) this.barricade(b, h, T);
     this.papers(b, house, room, r);
     // Lamp over the operating table if there is one, otherwise in the middle
     const table = look.overTable && items.find((f) => f.type === 'table'), at = table ? centroid(table.points) : mid;
-    const A = boundingBox(C).angle;
-    b.box('metal', [at[0], H - 0.05, at[1]], look.tube ? [1.2, 0.06, 0.16] : [0.42, 0.06, 0.42], A, 0.5);
-    b.box('glow', [at[0], H - 0.095, at[1]], look.tube ? [1.1, 0.03, 0.09] : [0.32, 0.03, 0.32], A, 1);
-    return new THREE.Vector3(at[0], H - 0.35, at[1]);
+    const A = boundingBox(C).angle, S = tall ? Math.min(T, Math.max(2.8, H + 0.35)) : H; // a lamp on a long cord, still above any reach
+    if (tall) { overhead(b, look.inside, { box: boundingBox(C), C, at, H, T, r, room, dusk }); for (const k of look.tube ? [-0.5, 0.5] : [0]) b.tube('leather', [at[0] + Math.cos(A) * k, S - 0.04, at[1] + Math.sin(A) * k], [at[0] + Math.cos(A) * k, T, at[1] + Math.sin(A) * k], 0.007, 0.3, 5); if (!look.tube) for (let i = 0; i < 4; i++) b.tube('metal', [at[0], S - 0.03 + i * 0.05, at[1]], [at[0], S + 0.02 + i * 0.05, at[1]], [0.31, 0.2, 0.1, 0.04][i], 0.1, 16, true); }
+    b.box('metal', [at[0], S - 0.05, at[1]], look.tube ? [1.2, 0.06, 0.16] : [0.42, 0.06, 0.42], A, 0.5);
+    b.box('glow', [at[0], S - 0.095, at[1]], look.tube ? [1.1, 0.03, 0.09] : [0.32, 0.03, 0.32], A, 1);
+    return { lamp: new THREE.Vector3(at[0], S - 0.35, at[1]), top: T };
   }
 
   furnish(b, house, room, f, look, turn, r) {
@@ -502,12 +512,12 @@ export class Asylum extends RoomSet {
   }
 
   /** Damp, cobwebs, loose cable and crumbled plaster. Only on surfaces, above head height, or tight against a wall. */
-  rot(b, room, free, r) {
+  rot(b, room, free, r, T) {
     const H = room.height;
     for (const { p, q, len, u, n } of free) {
       const N = [n[0], 0, n[1]], right = [n[1], 0, -n[0]], left = [-n[1], 0, n[0]], uRight = u[0] * right[0] + u[1] * right[2] > 0;
       if (len > 0.7) for (const [c, k, dir] of [[p, 1, uRight ? right : left], [q, -1, uRight ? left : right]]) {
-        if (r() < 0.55) { const s = Math.min(0.75, len * 0.45) * (0.6 + r() * 0.4), m = add(c, u, k * s / 2); b.mark('web', [m[0] + n[0] * 0.012, H - s / 2, m[1] + n[1] * 0.012], dir, [0, 1, 0], s, s, N); }
+        if (r() < 0.55) { const s = Math.min(0.75, len * 0.45) * (0.6 + r() * 0.4), m = add(c, u, k * s / 2); b.mark('web', [m[0] + n[0] * 0.012, T - s / 2, m[1] + n[1] * 0.012], dir, [0, 1, 0], s, s, N); }
       }
       for (let x = 0.5 + r(); x < len - 0.5; x += 1.6 + r() * 2) { const s = 0.7 + r() * 0.5, m = add(p, u, x), low = r() < 0.4; b.mark(low ? 'mould' : 'drips', [m[0], low ? s * 0.45 : H - s / 2, m[1]], right, [0, 1, 0], s, s, N); }
       for (let i = Math.round(len * 5); i > 0; i--) {
@@ -515,7 +525,7 @@ export class Asylum extends RoomSet {
         b.box('ceiling', [k[0], s * 0.3, k[1]], [s * (1 + r()), s * 0.6, s], r() * 3, t, 4);
       }
       if (len > 1.5 && H > 2.3 && r() < 0.5) { // cut cable hanging from the ceiling
-        let k = add(add(p, u, 0.3 + r() * (len - 0.6)), n, 0.1 + r() * 0.15), y = H; const drop = Math.min(H - 2.1, 0.5);
+        let k = add(add(p, u, 0.3 + r() * (len - 0.6)), n, 0.1 + r() * 0.15), y = T; const drop = T > H ? T - 2.35 - r() * 0.5 : Math.min(H - 2.1, 0.5);
         for (let i = 0; i < 5; i++) { const e = [k[0] + (r() - 0.5) * 0.05, k[1] + (r() - 0.5) * 0.05]; b.tube('leather', [k[0], y, k[1]], [e[0], y - drop / 5, e[1]], 0.005, 0.25, 5); k = e; y -= drop / 5; }
       }
     }

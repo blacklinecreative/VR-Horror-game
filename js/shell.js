@@ -25,9 +25,9 @@ export class Shell {
   }
   wall(key, p, q, y0, y1, n, o = {}) { if (y1 - y0 > 0.004 && dist(p, q) > 0.004) this.sheet(key, [p[0], y0, p[1]], [q[0] - p[0], 0, q[1] - p[1]], [0, y1 - y0, 0], [n[0], 0, n[1]], { v0: y0 * (o.scale ?? 1), ...o }); }
   /** Floor or ceiling of any shape. */
-  *floor(key, poly, y, up, { step = 0.25, scale = 1, tint = 1, angle = 0 } = {}) {
+  *floor(key, poly, y, up, { step = 0.25, scale = 1, tint = 1, angle = 0, map = null, quick = false } = {}) {
     const s = this.set(key), xs = poly.map((p) => p[0]), zs = poly.map((p) => p[1]), x0 = Math.min(...xs), z0 = Math.min(...zs), n = [0, up ? 1 : -1, 0], c = Math.cos(angle) * scale, k = Math.sin(angle) * scale, seen = new Map();
-    const put = (p) => { const id = `${Math.round(p[0] * 500)},${Math.round(p[1] * 500)}`; if (!seen.has(id)) seen.set(id, this.point(s, p[0], y, p[1], n, p[0] * c + p[1] * k, -p[0] * k + p[1] * c, tint)); return seen.get(id); };
+    const put = (p) => { const id = `${Math.round(p[0] * 500)},${Math.round(p[1] * 500)}`; if (!seen.has(id)) seen.set(id, this.point(s, p[0], y, p[1], n, ...(map ? map(p) : [p[0] * c + p[1] * k, -p[0] * k + p[1] * c]), tint, quick)); return seen.get(id); };
     for (let x = x0; x < Math.max(...xs) - 1e-4; x += step) {
       for (let z = z0; z < Math.max(...zs) - 1e-4; z += step) { const cell = clipTo(poly, x, z, x + step, z + step); if (cell.length < 3) continue; if (cell.length === 4 || cell.length === 3) { const a = cell.map(put); this.tri(s, a[0], a[1], a[2], n); if (a[3] !== undefined) this.tri(s, a[0], a[2], a[3], n); } else for (const t of THREE.ShapeUtils.triangulateShape(cell.map((p) => new THREE.Vector2(...p)), [])) this.tri(s, ...t.map((i) => put(cell[i])), n); }
       yield;

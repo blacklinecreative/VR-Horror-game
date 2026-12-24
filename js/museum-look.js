@@ -13,6 +13,20 @@ export const HALLS = {
   archive: { ...night, name: 'The Archive', high: 3, wall: 'castle', wallScale: 0.45, wallTint: 1.2, dado: 0, panels: null, noCrown: true, floor: 'flagstone', floorScale: 0.5, ceiling: 'concrete', ceilingTint: 0.5, base: 'slate', doorKey: 'walnut', trim: 'brass', cloth: 'leather', beams: true, tube: true, warm: [1, 0.72, 0.4], sky: [0.13, 0.1, 0.07], ground: [0.09, 0.07, 0.05], decor: [['shelf', 8], ['painting', 2], ['beacon', 2]], spots: 5, cabinets: ['wooden_bookshelf_worn', 'treasure_chest', 'vintage_cabinet_01'], corners: [['wine_barrel_01', 0, 0.9], ['treasure_chest', 0, 0.75], ['horse_statue_01', 1, 1.5]], overdoor: null },
   vault: { ...night, name: 'The Vault', high: 3.1, wall: 'steel', wallScale: 0.7, wallTint: 0.75, dado: 0, panels: null, noCrown: true, floor: 'steel', floorScale: 0.6, floorTint: 0.5, ceiling: 'steel', ceilingTint: 0.4, base: 'marble_black', doorKey: 'steel', trim: 'brass', wood: 'marble_black', cloth: 'leather', plinth: 'marble_black', tube: true, warm: [0.8, 0.92, 1], sky: [0.17, 0.2, 0.24], ground: [0.1, 0.12, 0.14], spots: 6, decor: [['boxes', 9], ['beacon', 2]], cabinets: ['treasure_chest', 'GothicCommode_01'], tops: ['brass_goblets', 'brass_vase_02'], corners: [['treasure_chest', 0, 0.8]], overdoor: null },
 };
+// Museum rooms are tall, and at night their roofs disappear into the dark. See js/heights.js.
+const TALL = {
+  grand: { up: 4.6, vault: 3, inset: 0.4, gallery: 'marble_white', upper: ['window', 'banner'], lantern: 'city', light: [1.5, 1.9, 3] },
+  masters: { up: 2, vault: 1.5, inset: 0.45, upper: ['field'], lantern: 'city', light: [1.1, 1.2, 1.6] },
+  modern: { up: 2, vault: 1.5, inset: 0.45, upper: ['field'], lantern: 'city', light: [1.1, 1.2, 1.6] },
+  sculpture: { up: 3.4, vault: 2, inset: 0.45, upper: ['window'], light: [1.2, 1.6, 2.6] },
+  arms: { up: 3, vault: 1.8, inset: 0.45, upper: ['banner', 'window'], light: [1.2, 1.2, 1.6] },
+  sea: { up: 3.6, vault: 2.2, inset: 0.4, gallery: 'marble_blue', upper: ['window', 'field'], light: [0.7, 1.3, 2.4] },
+  time: { up: 2.2, vault: 1.4, inset: 0.5, upper: ['field', 'window'], light: [1.4, 1.1, 0.8] },
+  rocks: { up: 3, vault: 2, inset: 0.5, key: 'castle', rib: 'slate', upper: ['bars'], light: [0.9, 1, 1.4] },
+  archive: { up: 3.4, vault: 1, inset: 0.5, key: 'castle', rib: 'slate', gallery: 'walnut', upper: ['books'], light: [1.6, 1.2, 0.8] },
+  vault: { up: 2.8, vault: 0.9, inset: 0.4, key: 'steel', rib: 'steel', upper: ['boxes'], light: [0.8, 1, 1.4] },
+};
+for (const [k, h] of Object.entries(HALLS)) h.tall = TALL[k];
 // Dark enough to be night, never so dark that real furniture is hard to see
 for (const h of Object.values(HALLS)) { h.sky = h.sky.map((v) => 0.19 + v * 1.4); h.ground = h.ground.map((v) => 0.13 + v * 1.4); }
 for (const h of Object.values(HALLS)) h.statues = h.statues || ['marble_bust_01', 'horse_statue_01', 'lion_head', 'horse_head', 'bronze_ray_statue', 'concrete_cat_statue'];

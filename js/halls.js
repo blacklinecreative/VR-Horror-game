@@ -10,9 +10,10 @@ import { RoomSet } from './rooms.js';
 import { portalsOf } from './sight.js';
 import { mitre, Shell } from './shell.js';
 import { ART } from './art.js';
+import { Heights, planHeights } from './heights.js';
 
 const frameOf = (c, a) => (x, y, z) => [c[0] + x * Math.cos(a) - z * Math.sin(a), y, c[1] + x * Math.sin(a) + z * Math.cos(a)];
-const PROFILE = {
+export const PROFILE = {
   base: [[0.02, 0], [0.02, 0.11], [0.012, 0.125], [0.012, 0.135], [0, 0.15]],
   rail: [[0, -0.035], [0.012, -0.03], [0.014, -0.012], [0.026, -0.006], [0.03, 0.006], [0.026, 0.018], [0.012, 0.022], [0, 0.028]],
   crown: [[0, -0.3], [0.014, -0.295], [0.018, -0.25], [0.04, -0.235], [0.045, -0.21], [0.05, -0.16], [0.085, -0.09], [0.14, -0.055], [0.15, -0.03], [0.17, -0.025], [0.17, 0]],
@@ -20,7 +21,7 @@ const PROFILE = {
   picture: [[0.002, 0], [0.03, 0.004], [0.04, 0.018], [0.036, 0.032], [0.022, 0.04], [0.024, 0.05], [0.012, 0.062], [0.008, 0.07]],
   door: [[0.004, 0], [0.028, 0.004], [0.032, 0.018], [0.018, 0.034], [0.02, 0.08], [0.03, 0.09], [0.03, 0.104], [0.012, 0.114], [0, 0.114]],
 };
-const wrapDir = (n) => [n[1], 0, -n[0]]; // to the right, as seen by someone facing the wall
+export const wrapDir = (n) => [n[1], 0, -n[0]]; // to the right, as seen by someone facing the wall
 
 export class Halls extends RoomSet {
   /** styles: { name: {...} }. choose(id, entry) says what an unseen room becomes; first(room) what it starts as. */
@@ -63,9 +64,9 @@ export class Halls extends RoomSet {
 
   *make(room, look, turn) {
     const st = this.styles[look], r = rng(`${room.id}:${look}:${turn}`), H = Math.max(room.height + 0.1, st.high || 3.6), C = room.corners, mid = roomCenter(room), house = this.house, items = house.furniture.filter((f) => f.room === room.id), group = new THREE.Group(), air = { env: null, target: null, lo: new THREE.Vector3(Math.min(...C.map((c) => c[0])), 0, Math.min(...C.map((c) => c[1]))), hi: new THREE.Vector3(Math.max(...C.map((c) => c[0])), H, Math.max(...C.map((c) => c[1]))), at: new THREE.Vector3(mid[0], 1.4, mid[1]), lamp: new THREE.Vector3(mid[0], H - 1.2, mid[1]), wake: new THREE.Vector4(mid[0], 1.2, mid[1], 0), grey: this.asleep(look) ? 1 : 0, power: 1 };
-    const lights = [], X = { room, look, st, r, H, C, mid, items, group, air, lights, models: [], late: [], turn, walls: this.walls(house, room, items), spots: this.places.vents.concat(this.places.pages).filter((s) => s.room === room.id) };
+    const lights = [], high = planHeights(st, C, H), X = { room, look, st, r, H, high, T: high.T, C, mid, items, group, air, lights, models: [], late: [], turn, walls: this.walls(house, room, items), spots: this.places.vents.concat(this.places.pages).filter((s) => s.room === room.id) };
     // Plan first, so that everything that gives light or throws a shadow is known before any light is worked out
-    this.lamps(X); this.bays(X); const bake = X.bake = new Bake(room, H, lights, st.sky.map((v) => v * 0.55), st.ground.map((v) => v * 0.55));
+    air.hi.y = high.top; this.lamps(X); this.bays(X); this.upperLights(X); const bake = X.bake = new Bake(room, high.top, lights, st.sky.map((v) => v * 0.55), st.ground.map((v) => v * 0.55));
     for (const f of items) for (const k of furnitureParts(f)) { const b = boundingBox(k.points); bake.block(b.center, b.angle, b.length, b.depth, 0, k.height); }
     const s = X.s = new Shell(bake); yield; yield* this.shellOf(X); for (const f of X.late) { f(); yield; }
     for (const f of items) { try { yield* this.furnish(X, f); } catch (e) { console.error('Furniture fell back to a block:', f.type, e); for (const k of furnitureParts(f)) { const b = boundingBox(k.points); s.box(st.wood || 'walnut', [b.center[0], k.height / 2, b.center[1]], [b.length, k.height, b.depth], b.angle); } } yield; }
@@ -82,7 +83,7 @@ export class Halls extends RoomSet {
     list.forEach((o) => { o.visible = !o.userData.noMirror; }); const grey = air.grey; air.grey = 0;
     for (const step of this.mirror.shoot(this.renderer, this.cap, air.at.toArray(), draw)) { if (step) { air.target = step; break; } yield; }
     air.grey = grey; air.env = air.target.texture; list.forEach((o) => { o.visible = true; }); this.cap.remove(group); group.userData.air = air;
-    return { group, lamp: air.lamp, look, turn, met: false, last: 0, air, bake, height: H, style: st, probe: (p, y) => bake.probe(p, y) };
+    return { group, lamp: air.lamp, look, turn, met: false, last: 0, air, bake, height: high.top, storey: H, style: st, probe: (p, y) => bake.probe(p, y) };
   }
 
   /** Straight stretches of wall with their direction, their way in, and what stands in front of them. */
@@ -98,9 +99,9 @@ export class Halls extends RoomSet {
 
   lamps(X) {
     const { st, H, mid, C, lights, r } = X, box = boundingBox(C), n = box.length > 5.2 ? 2 : 1, w = st.warm || [1, 0.74, 0.46];
-    if (st.chandelier) for (let i = 0; i < n; i++) { const p = add(mid, [Math.cos(box.angle), Math.sin(box.angle)], n > 1 ? (i - 0.5) * box.length * 0.5 : 0); if (!pointInPoly(p, C)) continue; const size = st.chandelierSize || 1.15, y = H - (st.drop ?? 0.15); X.models.push({ name: st.chandelier[Math.floor(r() * st.chandelier.length)], hang: true, at: [p[0], y, p[1]], scale: size, turn: r() * 6, bright: 1.5 }); lights.push({ p: [p[0], y - 0.75, p[1]], c: w.map((v) => v * (st.power ?? 7) / n * 1.3), size: 0.32 }); X.air.lamp.set(p[0], y - 0.7, p[1]); X.late.push(() => X.s.tube('gold', [p[0], y - 0.05, p[1]], [p[0], H, p[1]], 0.012)); }
-    if (st.tube) for (let i = 0; i < n; i++) { const p = add(mid, [Math.cos(box.angle), Math.sin(box.angle)], n > 1 ? (i - 0.5) * box.length * 0.5 : 0); if (!pointInPoly(p, C)) continue; lights.push({ p: [p[0], H - 0.25, p[1]], c: w.map((v) => v * 2.6 / n), size: 0.35 }); X.air.lamp.set(p[0], H - 0.25, p[1]); X.late.push(() => { X.s.box('steel', [p[0], H - 0.1, p[1]], [1.1, 0.07, 0.16], box.angle); X.s.box('tube', [p[0], H - 0.15, p[1]], [1, 0.035, 0.05], box.angle, { bottom: true }); }); }
-    if (st.sun) lights.push({ p: [mid[0] + 0.8, H + 1.5, mid[1] - 0.6], c: st.sun, size: 0.9 });
+    if (st.chandelier) for (let i = 0; i < n; i++) { const p = add(mid, [Math.cos(box.angle), Math.sin(box.angle)], n > 1 ? (i - 0.5) * box.length * 0.5 : 0); if (!pointInPoly(p, C)) continue; const size = st.chandelierSize || 1.15, tall = X.high.top > H + 1.5, y = tall ? Math.max(3.45, H - 0.15) + 0.15 : H - (st.drop ?? 0.15); X.models.push({ name: st.chandelier[Math.floor(r() * st.chandelier.length)], hang: true, at: [p[0], y, p[1]], scale: size * (tall && box.depth > 2.6 ? 1.2 : 1), turn: r() * 6, bright: 1.5 }); lights.push({ p: [p[0], y - 0.75, p[1]], c: w.map((v) => v * (st.power ?? 7) / n * 1.3), size: 0.32 }); X.air.lamp.set(p[0], y - 0.7, p[1]); X.late.push(() => X.s.tube('gold', [p[0], y - 0.05, p[1]], [p[0], X.high.top, p[1]], tall ? 0.016 : 0.012)); }
+    if (st.tube) for (let i = 0; i < n; i++) { const p = add(mid, [Math.cos(box.angle), Math.sin(box.angle)], n > 1 ? (i - 0.5) * box.length * 0.5 : 0); if (!pointInPoly(p, C)) continue; lights.push({ p: [p[0], H - 0.25, p[1]], c: w.map((v) => v * 2.6 / n), size: 0.35 }); X.air.lamp.set(p[0], H - 0.25, p[1]); X.late.push(() => { X.s.box('steel', [p[0], H - 0.1, p[1]], [1.1, 0.07, 0.16], box.angle); if (X.high.top > H + 0.3) for (const k of [-0.42, 0.42]) { const q = [p[0] + Math.cos(box.angle) * k, p[1] + Math.sin(box.angle) * k]; X.s.tube('steel', [q[0], H - 0.08, q[1]], [q[0], X.high.top, q[1]], 0.006, 0.006, { seg: 5 }); } X.s.box('tube', [p[0], H - 0.15, p[1]], [1, 0.035, 0.05], box.angle, { bottom: true }); }); }
+    if (st.sun) lights.push({ p: [mid[0] + 0.8, X.high.top + 1.5, mid[1] - 0.6], c: st.sun, size: 0.9 });
   }
 
   /** Divides every wall into bays and decides what goes in each. */
@@ -123,8 +124,8 @@ export class Halls extends RoomSet {
     const { s, st, H, C, walls, room } = X, box = boundingBox(C), F = PROFILE, dado = st.dado === undefined ? 0.86 : st.dado, gilt = st.trim || 'gold';
     yield* s.floor(st.floor, C, 0, true, { scale: st.floorScale || 0.5, angle: box.angle, tint: st.floorTint || 1, step: 0.24 });
     // Ceiling: coffers, beams, or open to the sky
-    if (st.open) { this.skylight(X, box); yield; } else yield* s.floor(st.ceiling || 'plaster', C, H, false, { scale: 0.4, angle: box.angle, step: 0.4, tint: st.ceilingTint || 1 });
-    if (st.beams) { const n = Math.max(2, Math.round(box.length / 0.95)), f = frameOf(box.center, box.angle); for (let i = 0; i < n; i++) { const x = box.length * ((i + 0.5) / n - 0.5); s.box('walnut', f(x, H - 0.09, 0), [0.17, 0.2, box.depth], box.angle, { tint: 0.75, scale: 1.2, bottom: true, step: 0.6 }); yield; } }
+    if (X.high.on) yield* this.upper(X); else if (st.open) { this.skylight(X, box); yield; } else yield* s.floor(st.ceiling || 'plaster', C, H, false, { scale: 0.4, angle: box.angle, step: 0.4, tint: st.ceilingTint || 1 });
+    if (X.high.on) { /* js/heights.js draws everything above the first storey */ } else if (st.beams) { const n = Math.max(2, Math.round(box.length / 0.95)), f = frameOf(box.center, box.angle); for (let i = 0; i < n; i++) { const x = box.length * ((i + 0.5) / n - 0.5); s.box('walnut', f(x, H - 0.09, 0), [0.17, 0.2, box.depth], box.angle, { tint: 0.75, scale: 1.2, bottom: true, step: 0.6 }); yield; } }
     else if (st.coffers && !st.open && area(C) > box.length * box.depth * 0.9) { const f = frameOf(box.center, box.angle), nx = Math.max(1, Math.round(box.length / 1.5)), nz = Math.max(1, Math.round(box.depth / 1.5)), R = [Math.cos(box.angle), 0, Math.sin(box.angle)], U = [-Math.sin(box.angle), 0, Math.cos(box.angle)], w = (box.length - 0.5) / nx, d = (box.depth - 0.5) / nz; for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const c = f(-box.length / 2 + 0.25 + w * (i + 0.5), H - 0.002, -box.depth / 2 + 0.25 + d * (j + 0.5)); s.frame(st.coffers, c, R, U, w - 0.08, d - 0.08, [0, -1, 0], F.picture.map(([a, b]) => [a * 1.6, b * 1.8]), { tint: st.ceilingTint || 1 }); s.frame(gilt, c, R, U, w - 0.42, d - 0.42, [0, -1, 0], F.thin); s.lathe(gilt, [c[0], H - 0.03, c[2]], [[0.001, -0.02], [0.03, -0.016], [0.05, 0], [0.085, 0.01], [0.09, 0.03]], { seg: 12 }); yield; } }
     for (const w of walls) {
       const { u, n, a, b, L } = w, N = [n[0], 0, n[1]], U3 = [0, 1, 0], P = (p, y) => [p[0], y, p[1]];
@@ -152,9 +153,9 @@ export class Halls extends RoomSet {
     if (st.pilasters) for (const w of walls) for (const [p, q] of w.solid) for (const e of [p, q]) { const x = dist(w.a, e), inn = e === p ? 0.13 : -0.13, at = add(add(w.a, w.u, x + inn), w.n, 0); if (dist(p, q) < 0.9 || w.high(x + inn) > 0.4) continue; if (X.spots.some((k) => dist(k.p, at) < 0.3)) continue; this.pilaster(X, at, w, st.pilasters); yield; }
   }
 
-  pilaster({ s, H, st }, c, w, key) {
-    const A = Math.atan2(w.u[1], w.u[0]), at = (d, y) => [c[0] + w.n[0] * d, y, c[1] + w.n[1] * d], top = H - 0.3, g = st.trim || 'gold';
-    s.box(st.base || 'marble_white', at(0.05, 0.09), [0.24, 0.18, 0.1], A); s.box(g, at(0.045, 0.195), [0.22, 0.03, 0.09], A); s.box(key, at(0.035, (0.21 + top - 0.2) / 2), [0.17, top - 0.41, 0.07], A, { step: 0.4, scale: 1.4 });
+  pilaster({ s, H, st }, c, w, key, lo = 0, hi = H) {
+    const A = Math.atan2(w.u[1], w.u[0]), at = (d, y) => [c[0] + w.n[0] * d, y, c[1] + w.n[1] * d], top = hi - 0.3, g = st.trim || 'gold';
+    s.box(st.base || 'marble_white', at(0.05, lo + 0.09), [0.24, 0.18, 0.1], A); s.box(g, at(0.045, lo + 0.195), [0.22, 0.03, 0.09], A); s.box(key, at(0.035, (lo + 0.21 + top - 0.2) / 2), [0.17, top - lo - 0.41, 0.07], A, { step: 0.4, scale: 1.4 });
     s.box(g, at(0.042, top - 0.19), [0.2, 0.03, 0.084], A); s.box(g, at(0.05, top - 0.1), [0.23, 0.14, 0.1], A); for (const k of [-1, 1]) s.lathe(g, at(0.09, top - 0.1).map((v, i) => v + (i === 1 ? 0 : w.u[i ? 1 : 0] * k * 0.075)), [[0.001, -0.035], [0.034, -0.02], [0.036, 0.02], [0.001, 0.035]], { seg: 10 }); s.box(st.base || 'marble_white', at(0.06, top - 0.015), [0.27, 0.05, 0.12], A);
   }
 
@@ -314,14 +315,15 @@ export const DECOR = {
 };
 const plate = (b, y, o) => [b.c[0] - b.w.u[0] * 0.065 + b.w.n[0] * o, y, b.c[1] - b.w.u[1] * 0.065 + b.w.n[1] * o];
 function spotlight(X, b, L, out = 0, aim = 1.75) { const n = b.w.n, y = Math.min(X.H - 0.35, 3), p = [b.c[0] + n[0] * 0.75, y, b.c[1] + n[1] * 0.75], q = [b.c[0] + n[0] * out, aim, b.c[1] + n[1] * out], v = q.map((k, i) => k - p[i]), l = Math.hypot(...v); L.push({ p, dir: v.map((k) => k / l), cone: 0.72, c: (X.st.warm || [1, 0.8, 0.55]).map((k) => k * X.st.spots), size: 0.05 }); }
-function lampBox(X, b) { const n = b.w.n, y = Math.min(X.H - 0.35, 3), p = [b.c[0] + n[0] * 0.75, y, b.c[1] + n[1] * 0.75]; X.s.tube('steel', p, [p[0] - n[0] * 0.1, y - 0.12, p[2] - n[1] * 0.1], 0.035, 0.045, { seg: 10, caps: true }); X.s.tube('steel', p, [p[0], X.H, p[2]], 0.01); }
+function lampBox(X, b) { const n = b.w.n, y = Math.min(X.H - 0.35, 3), p = [b.c[0] + n[0] * 0.75, y, b.c[1] + n[1] * 0.75]; X.s.tube('steel', p, [p[0] - n[0] * 0.1, y - 0.12, p[2] - n[1] * 0.1], 0.035, 0.045, { seg: 10, caps: true }); X.s.tube('steel', p, X.high.on ? [b.c[0], y + 0.12, b.c[1]] : [p[0], X.H, p[2]], 0.01); }
 
-/** Shelves of books up to the ceiling. */
-function bookwall(X, b) {
-  const { s, st, r } = X, { w, c, W } = b, n = w.n, A = Math.atan2(w.u[1], w.u[0]), deep = 0.17, wood = 'walnut', y0 = 0.1, y1 = X.H - 0.38, rows = Math.round((y1 - y0) / 0.36), h = (y1 - y0) / rows, at = (x, y, o) => [c[0] + w.u[0] * x + n[0] * o, y, c[1] + w.u[1] * x + n[1] * o], colours = [[0.55, 0.16, 0.1], [0.18, 0.3, 0.2], [0.17, 0.2, 0.36], [0.5, 0.34, 0.16], [0.3, 0.14, 0.1], [0.62, 0.55, 0.42], [0.28, 0.12, 0.2]];
+/** Shelves of books from lo to hi. */
+export function bookwall(X, b, lo = 0.1, hi = X.H - 0.38) {
+  const { s, st, r } = X, { w, c, W } = b, n = w.n, A = Math.atan2(w.u[1], w.u[0]), deep = 0.17, wood = 'walnut', y0 = lo, y1 = hi, rows = Math.round((y1 - y0) / 0.36), h = (y1 - y0) / rows, at = (x, y, o) => [c[0] + w.u[0] * x + n[0] * o, y, c[1] + w.u[1] * x + n[1] * o], colours = [[0.55, 0.16, 0.1], [0.18, 0.3, 0.2], [0.17, 0.2, 0.36], [0.5, 0.34, 0.16], [0.3, 0.14, 0.1], [0.62, 0.55, 0.42], [0.28, 0.12, 0.2]];
   s.sheet(wood, [...at(-W / 2, y0, 0.02)], [w.u[0] * W, 0, w.u[1] * W], [0, y1 - y0, 0], [n[0], 0, n[1]], { tint: 0.4, step: 0.5 }); for (const e of [-1, 1]) s.box(wood, at(e * (W / 2 - 0.02), (y0 + y1) / 2, deep / 2 + 0.01), [0.045, y1 - y0, deep + 0.02], A, { step: 0.5 }); for (let i = 0; i <= rows; i++) s.box(wood, at(0, y0 + h * i, deep / 2), [W, 0.03, deep], A, { step: 0.4, bottom: true }); s.box(st.trim || 'gold', at(0, y1 + 0.03, deep / 2 + 0.01), [W + 0.02, 0.03, deep + 0.04], A);
   for (let i = 0; i < rows; i++) for (let x = -W / 2 + 0.055; x < W / 2 - 0.08;) {
     if (r() < 0.06) { x += 0.05 + r() * 0.12; continue; } const t = 0.024 + r() * 0.034, H = (h - 0.05) * (0.62 + r() * 0.32), k = colours[Math.floor(r() * colours.length)], o = deep - 0.03 - r() * 0.03, y = y0 + h * i + 0.016, P = at(x, y, o), T = [w.u[0] * (t - 0.002), 0, w.u[1] * (t - 0.002)], N = [n[0], 0, n[1]], g = 0.75 + r() * 0.5, tint = k.map((v) => v * 1.9 * g);
     s.sheet('leather', P, T, [0, H, 0], N, { step: 9, scale: 3, tint, quick: true, u0: r() * 5 }); s.sheet('leather', at(x, y + H, 0.03), T, [n[0] * (o - 0.03), 0, n[1] * (o - 0.03)], [0, 1, 0], { step: 9, tint: [1.1, 1, 0.8], quick: true }); if (r() < 0.75) for (const q of [0.16, 0.8]) s.sheet('gold', at(x, y + H * q, o + 0.0015), T, [0, 0.008, 0], N, { step: 9, quick: true }); x += t;
   }
 }
+Object.assign(Halls.prototype, Heights);

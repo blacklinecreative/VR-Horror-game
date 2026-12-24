@@ -59,7 +59,7 @@ export class Speech {
 export class Stage {
   /** list: { HALLS, SURFACES, MODELS, SKIES, EXTRA }, plan: { first, choose, asleep } for the rooms. */
   constructor(app, list, plan, { spell = false, style } = {}) {
-    this.app = app; this.scenery = new Scenery(app.renderer, { surfaces: list.SURFACES, models: list.MODELS, skies: list.SKIES, spell }); this.lit = this.scenery.lit; this.lib = this.scenery.lib;
+    this.app = app; this.scenery = new Scenery(app.renderer, { surfaces: list.SURFACES, models: list.MODELS, skies: list.SKIES, painted: list.PAINTED, spell }); this.lit = this.scenery.lit; this.lib = this.scenery.lib;
     for (const n of list.EXTRA || []) this.lib.models.has(n) || this.lib.model(n, { probe: true, spell }); this.halls = new Halls({ scenery: this.scenery, styles: list.HALLS, ...plan }); this.things = new Things(this); this.sound = app.sound; app.sound.more();
     this.set = new THREE.Group(); this.halls.root.add(this.set); this.sparks = new Sparks(); this.flames = new Flames(); this.orbs = new Orbs(); this.beam = new Beam(); this.ring = new Ring(); this.label = new Label(); this.lines = new Lines(); this.board = new Board(style); this.speech = new Speech(app.sound); this.line = new Card(0.66, 0.14, 1024, 1.2, 0.3, 885); this.lineEnd = 0;
     this.set.add(this.sparks.mesh, this.flames.mesh, this.orbs.mesh, this.beam.mesh, this.ring.mesh, this.label.mesh, this.lines.mesh, this.board.mesh); this.cards = [this.speech.card.mesh, this.line.mesh]; this.targets = []; this.lit3 = []; this.t = 0; this.eye = [0, 1.6, 0]; this.look = [0, 0, -1]; this.ray = null; this.fire = []; this.lamps = [];

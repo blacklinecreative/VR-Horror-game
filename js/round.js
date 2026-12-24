@@ -11,7 +11,7 @@ import { Monster } from './monster.js';
 export class Round {
   constructor(app, { surfaces, world }) {
     this.app = app; this.monster = new Monster(surfaces); this.health = new HealthBar(); world.root.add(this.monster.group);
-    this.shadow = shadow(); world.root.add(this.shadow); this.props = new Props(surfaces, world.root); this.note = new Note(); this.extras = [this.health.mesh, ...this.note.meshes]; this.goal = null; this.now = 0; this.slide = null; this.dim = 1; this.key = null; this.director = null; this.swing = 0; this.flash = 0;
+    this.shadow = shadow(); this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), new THREE.MeshPhongMaterial({ color: 0x2b2926, specular: 0x222222 })); this.rope.visible = false; world.root.add(this.shadow, this.rope); this.props = new Props(surfaces, world.root); this.note = new Note(); this.extras = [this.health.mesh, ...this.note.meshes]; this.goal = null; this.now = 0; this.slide = null; this.dim = 1; this.key = null; this.director = null; this.swing = 0; this.flash = 0;
   }
 
   /** A fresh start: full health, full battery, nothing in the house yet. */
@@ -80,6 +80,7 @@ export class Round {
       m.show(t.pose, t.p, t.dir, t.pose === 'hang' ? t.height : 0);
       if (t.pose === 'hang') { if (t.sprung) { t.fall = Math.min(1, (t.fall || 0) + dt * 5); this.swing *= Math.exp(-dt * 0.9); m.group.rotation.x = 0.13 * this.swing * Math.sin(seconds * 4.2); m.group.rotation.z = 0.07 * this.swing * Math.sin(seconds * 3.3); } m.group.position.y = t.height + 0.55 * (1 - (t.fall || 0) ** 2); }
     }
+    const top = t?.kind === 'hang' ? app.asylum.topAt(t.p) : 0, y = m.group.position.y, long = top - y; this.rope.visible = !!top && m.group.visible && long > 0.05; if (this.rope.visible) { this.rope.position.set(t.p[0], y + long / 2, t.p[1]); this.rope.scale.y = long; } // up into the dark
     const s = this.slide; this.shadow.visible = !!s;
     if (s) {
       s.t += dt / 2.4; if (s.t >= 1) { this.slide = null; this.shadow.visible = false; return; }
