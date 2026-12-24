@@ -89,7 +89,7 @@ class Go extends Step {
     let goal = null; for (const [id, e] of S.halls.rooms) { if (id === S.room || (!this.any && e.look !== this.step.hall)) continue; const r = S.route({ room: id, entry: e }); if (r && (!goal || r.d < goal.d)) goal = { room: id, entry: e, d: r.d }; }
     if (!this.any) S.halls.hurry(this.step.hall); if (goal) { S.trail(dt, goal); this.waited = 0; } else this.waited = (this.waited || 0) + dt;
     const alone = S.house.rooms.length < 2 || ![...S.halls.rooms.keys()].some((id) => id !== S.room && S.route({ room: id, entry: S.halls.rooms.get(id) }));
-    if (!this.orb && (alone || this.waited > 14 || t - this.since > 45)) this.offer();
+    if (!this.orb && (alone || this.waited > 7 || t - this.since > 32)) this.offer();
     if (this.orb) { const p = this.orbAt; this.orb.position.y = p[1] + Math.sin(t * 1.3) * 0.03; this.orb.rotation.y = t * 0.6; if (Math.random() < dt * 8) S.sparks.emit(p, 1, { colour: [1, 0.8, 0.4], speed: 0.08, spread: 0.14, size: 0.025, life: 1.3, fall: -0.08 }); if (S.room !== this.orbRoom) { this.take(this.orb); this.orb = null; S.remove(this.orbAim); this.waited = 0; this.since = t; } }
   }
   /** The Keeper's compass turns the hall you are standing in into the one you need. */

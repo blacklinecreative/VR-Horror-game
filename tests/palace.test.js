@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { inTheWay } from '../js/geom.js';
-import { ERRANDS, SIDE, STORY, SHOP, RUNES, FIGURES, RIDDLES } from '../js/palace-data.js';
+import { ERRANDS, GROWS, POTIONS, SIDE, STORY, SHOP, RUNES, FIGURES, RIDDLES, nearestTo, potionOf } from '../js/palace-data.js';
 
 const read = (f) => readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8');
 const kinds = [...read('palace-steps.js').match(/export const KINDS = \{([^}]*)\}/)[1].matchAll(/(\w+):/g)].map((m) => m[1]);
@@ -34,4 +34,34 @@ test('nobody stands in front of or right behind a sign that is being drawn', () 
   for (const p of [[0, -0.8], [0.1, -1.3], [-0.3, -2], [0.4, -1.15]]) assert.ok(inTheWay(sign, me, p), `${p} blocks it`);
   for (const p of [[1.1, -1.2], [-0.9, -1.8], [0, 1.2], [0.2, -4]]) assert.ok(!inTheWay(sign, me, p), `${p} is fine`);
   assert.ok(!inTheWay(null, me, [0, -1]));
+});
+test('no two potions share a recipe, and each can be made from what grows here', () => {
+  const grown = new Set(Object.values(GROWS).flat());
+  for (const [k, P] of Object.entries(POTIONS)) {
+    assert.equal(potionOf([...P.of].reverse()), k, `${k} is hidden behind another recipe`);
+    for (const q of P.of) assert.ok(grown.has(q), `${q} grows nowhere`);
+    assert.equal(nearestTo(P.of).right, P.of.length);
+  }
+  assert.equal(potionOf(['red']), null);
+});
+test('every weighing puzzle can be solved, and never with one weight alone', () => {
+  const puzzles = steps.filter((s) => s.do === 'weigh'); assert.ok(puzzles.length > 1);
+  for (const { left, weights } of puzzles) {
+    // Each weight goes next to the lion, into the other pan, or stays on the table
+    const ways = (i, d) => (i === weights.length ? +(d === left) : ways(i + 1, d) + ways(i + 1, d + weights[i]) + ways(i + 1, d - weights[i]));
+    assert.ok(ways(0, 0) > 0, `${left} from ${weights}`); assert.ok(!weights.includes(left));
+  }
+});
+test('whatever a quest wants used was made or found before', () => {
+  for (const { steps: list } of [...STORY, ...SIDE]) {
+    const have = new Set();
+    for (const s of list) {
+      if (s.do === 'make' || s.do === 'fetch' || s.do === 'seek') have.add(s.what);
+      if (s.do === 'use' && POTIONS[s.what]) assert.ok(have.has(s.what), `${s.what} is used before it is made`);
+    }
+  }
+});
+test('every hall of the story gets its heart back once', () => {
+  const hearts = STORY.flatMap((c) => c.steps).filter((s) => s.do === 'heart').map((s) => s.hall);
+  assert.equal(new Set(hearts).size, hearts.length); assert.equal(hearts.length, 9);
 });

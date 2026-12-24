@@ -13,7 +13,7 @@ export class DesktopInput {
     this.head = new THREE.Matrix4(); this.hasHead = true;
     this.point = { ok: true, solid: true, matrix: new THREE.Matrix4(), tip: new THREE.Vector3(), origin: new THREE.Vector3(), dir: new THREE.Vector3() };
     this.menu = { ok: false, pos: new THREE.Vector3() };
-    const hand = (side) => ({ ok: true, p: new THREE.Vector3(), q: new THREE.Quaternion(), trigger: false, grip: false, side }); this.hands = { main: hand('r'), off: hand('l') }; this.cut = { t: 9, n: 0 };
+    this.flat = true; /* a mouse can only point, never reach */ const hand = (side) => ({ ok: true, p: new THREE.Vector3(), q: new THREE.Quaternion(), trigger: false, grip: false, side }); this.hands = { main: hand('r'), off: hand('l') }; this.cut = { t: 9, n: 0 };
     const typing = (e) => e.target instanceof HTMLInputElement;
     addEventListener('keydown', (e) => {
       if (e.repeat || typing(e) || e.ctrlKey || e.metaKey) return;
