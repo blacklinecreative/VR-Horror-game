@@ -1,7 +1,7 @@
 // The furniture that does something in the palace: the alchemy stand, the potting bench, plinths, the stand for a heartstone, a chest,
 // scales, the reading desk, the satchel at your hip and the card on your wrist. What goes into them is held in real hands (palace-hands.js).
 import * as THREE from 'three';
-import { dist, distToOutline } from './geom.js';
+import { dist, distToOutline, pointInPoly } from './geom.js';
 import { face } from './magic.js';
 import { wrap } from './note.js';
 import { INGREDIENTS } from './palace-props.js';
@@ -15,7 +15,7 @@ export const colourOf = (k) => INGREDIENTS[k]?.[1] || POTIONS[k]?.colour || [1, 
 /** Something that stands on the floor of a hall. Its front looks along +z before it is turned. */
 export class Station {
   constructor(G, { w = 0.96, d = 0.46, at = null, yaw = null, y = 0 } = {}) {
-    this.G = G; this.S = G.stage; this.w = w; this.d = d; const s = at ? { p: at, yaw: yaw ?? Math.atan2(this.S.p[0] - at[0], this.S.p[1] - at[1]) } : site(G, w); this.x = s.p[0]; this.z = s.p[1]; this.yaw = s.yaw; this.room = this.S.room; this.look = this.S.entry.look; this.group = new THREE.Group(); this.group.position.set(this.x, y, this.z); this.group.rotation.y = this.yaw; this.S.set.add(this.group); this.mine = []; this.slots = []; this.aims = []; this.tops = []; this.block = Object.assign([this.x, this.z], { r: Math.max(0.3, w * 0.56) }); this.S.blocks.push(this.block); this.S.sparks.emit([this.x, 0.9, this.z], 70, { colour: [1, 0.8, 0.45], spread: w * 0.5, speed: 0.4, size: 0.035 });
+    this.G = G; this.S = G.stage; this.w = w; this.d = d; const s = at ? { p: at, yaw: yaw ?? Math.atan2(this.S.p[0] - at[0], this.S.p[1] - at[1]) } : site(G, w, d); this.x = s.p[0]; this.z = s.p[1]; this.yaw = s.yaw; this.room = this.S.room; this.look = this.S.entry.look; this.group = new THREE.Group(); this.group.position.set(this.x, y, this.z); this.group.rotation.y = this.yaw; this.S.set.add(this.group); this.mine = []; this.slots = []; this.aims = []; this.tops = []; this.block = Object.assign([this.x, this.z], { r: Math.max(0.3, w * 0.56) }); this.S.blocks.push(this.block); this.S.sparks.emit([this.x, 0.9, this.z], 70, { colour: [1, 0.8, 0.45], spread: w * 0.5, speed: 0.4, size: 0.035 });
   }
   /** From its own space to the house. */
   to(l) { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [this.x + c * l[0] + s * l[2], l[1], this.z - s * l[0] + c * l[2]]; }
@@ -28,11 +28,16 @@ export class Station {
   update() {}
   dispose() { const { G, S } = this; S.set.remove(this.group); for (const s of this.slots) G.hands.unplace(s); for (const a of this.aims) S.remove(a); for (const i of this.mine) if (i.state !== 'held' && !i.free) G.hands.remove(i); G.hands.tops = G.hands.tops.filter((t) => !this.tops.includes(t)); S.blocks = S.blocks.filter((b) => b !== this.block); this.gone = true; }
 }
-/** Where a table fits: out of the way of doors, near a wall, within a few steps. */
-function site(G, w) {
-  const S = G.stage, C = S.house.rooms.find((r) => r.id === S.room).corners, doors = S.house.doorways.filter((d) => d.rooms.includes(S.room)).map((d) => [(d.a[0] + d.b[0]) / 2, (d.a[1] + d.b[1]) / 2]); let best = null;
-  for (const p of S.spots(26, { gap: Math.min(0.42, w * 0.42), min: 0.85, max: 3.4, apart: 0.16 })) { const L = dist(p, S.p), u = [(p[0] - S.p[0]) / (L || 1), (p[1] - S.p[1]) / (L || 1)], wall = distToOutline(p, C), k = -Math.abs(L - 1.4) * 0.5 - Math.max(0, wall - 0.5) * 0.7 - doors.filter((d) => dist(d, p) < 0.95).length * 2 + (u[0] * S.ahead[0] + u[1] * S.ahead[1]) * 0.35 - (S.gap(p) < w * 0.36 ? 1 : 0) - (S.entry.decor || []).filter((d) => Math.hypot(d[0] - p[0], d[1] - p[1]) < d[2] + w * 0.45).length * 1.5; if (!best || k > best.k) best = { k, p }; }
-  const p = best?.p || S.front(1.1).filter((_, i) => i !== 1); return { p, yaw: Math.atan2(S.p[0] - p[0], S.p[1] - p[1]) };
+/** Where a table fits: out of the way of doors, near a wall, within a few steps, and with all four corners inside the room. */
+function site(G, w, d) {
+  const S = G.stage, C = S.house.rooms.find((r) => r.id === S.room).corners, doors = S.house.doorways.filter((k) => k.rooms.includes(S.room)).map((k) => [(k.a[0] + k.b[0]) / 2, (k.a[1] + k.b[1]) / 2]), solids = (S.solids || []).filter((k) => k.room === S.room), walls = C.map((a, i) => { const b = C[(i + 1) % C.length]; return Math.atan2(b[0] - a[0], b[1] - a[1]) + Math.PI / 2; });
+  const feet = (p, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); let bad = 0; for (const x of [-0.5, 0, 0.5]) for (const z of [-0.5, 0.5]) { const a = x * (w + 0.06), b = z * (d + 0.06), q = [p[0] + c * a + s * b, p[1] - s * a + c * b]; if (!pointInPoly(q, C)) bad += 1.2; else if (solids.some((k) => pointInPoly(q, k))) bad += 0.5; } return bad; };
+  let best = null; const score = (p, more = 0) => {
+    const L = dist(p, S.p) || 1, u = [(p[0] - S.p[0]) / L, (p[1] - S.p[1]) / L], me = Math.atan2(-u[0], -u[1]), k = more - Math.abs(L - 1.4) * 0.5 - Math.max(0, distToOutline(p, C) - 0.5) * 0.7 - doors.filter((q) => dist(q, p) < 0.95).length * 2 + (u[0] * S.ahead[0] + u[1] * S.ahead[1]) * 0.35 - (S.gap(p) < w * 0.3 ? 0.6 : 0) - (S.entry.decor || []).filter((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < q[2] + w * 0.45).length * 1.5;
+    if (best && k <= best.k) return; for (const yaw of [me, me + 0.35, me - 0.35, ...walls, ...walls.map((a) => a + Math.PI)]) { const off = Math.abs(Math.atan2(Math.sin(yaw - me), Math.cos(yaw - me))); if (off > 0.9) continue; const v = k - off * 0.35 - feet(p, yaw); if (!best || v > best.k) best = { k: v, p, yaw }; }
+  };
+  for (const p of S.spots(26, { gap: Math.min(0.42, w * 0.42), min: 0.85, max: 3.4, apart: 0.16 })) { score(p); const L = dist(p, S.p) || 1; for (const near of [0.12, 0.24]) if (L - near > 0.75) score([p[0] + (S.p[0] - p[0]) / L * near, p[1] + (S.p[1] - p[1]) / L * near], -0.05); }
+  if (best) return best; const p = S.front(1.1).filter((_, i) => i !== 1); return { p, yaw: Math.atan2(S.p[0] - p[0], S.p[1] - p[1]) };
 }
 
 /** A slim marble column with a velvet cushion, for anything that deserves better than a floating spell. */
