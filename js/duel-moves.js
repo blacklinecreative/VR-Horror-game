@@ -134,39 +134,47 @@ export const SHARDBEARERS = [
   { name: 'The Highprince', plate: 1.15, blade: 0, look: { cloth: [0.035, 0.05, 0.14], steel: [0.09, 0.14, 0.34], trim: [1, 0.74, 0.32], glow: [0.40, 0.70, 1] } }, { name: 'The Black Shardbearer', plate: 1.35, blade: 2, look: { cloth: [0.17, 0.012, 0.018], steel: [0.085, 0.080, 0.095], trim: [0.95, 0.30, 0.16], glow: [1, 0.28, 0.16] } },
 ];
 export const LEVELS = [
-  { id: 'soldier', name: 'Man-at-arms', line: 'Strong but slow. You can see every blow coming.', wear: 'soldier', health: 80, see: 0.42, block: 0.42, wind: 0.78, blow: 0.37, rest: 0.85, wait: [1.5, 2.8], combo: 0.22, feint: 0, tire: 3, hurt: 0.7, size: 0.93, look: { cloth: [0.075, 0.07, 0.065], steel: [0.7, 0.68, 0.66], trim: [0.6, 0.55, 0.5] } },
-  { id: 'sergeant', name: 'Sergeant', line: 'Blocks more, and follows one blow with another.', wear: 'sergeant', health: 95, see: 0.33, block: 0.58, wind: 0.62, blow: 0.34, rest: 0.68, wait: [1.1, 2.2], combo: 0.4, feint: 0.05, tire: 4, hurt: 0.85, size: 0.94, look: { cloth: [0.10, 0.045, 0.03], steel: [0.55, 0.54, 0.54], trim: [0.7, 0.55, 0.35] } },
-  { id: 'knight', name: 'Knight', line: 'Full plate. Find the gaps, or hit hard enough to matter.', wear: 'knight', health: 105, see: 0.22, block: 0.76, wind: 0.50, blow: 0.30, rest: 0.55, wait: [0.8, 1.8], combo: 0.55, feint: 0.15, tire: 5, hurt: 1, size: 0.95, look: { cloth: [0.045, 0.05, 0.07], steel: [0.62, 0.63, 0.68], trim: [0.7, 0.55, 0.35] } },
-  { id: 'champion', name: 'The Black Champion', line: 'Fast, patient and cruel. Nobody has beaten him.', wear: 'champion', health: 120, see: 0.13, block: 0.92, wind: 0.40, blow: 0.27, rest: 0.44, wait: [0.6, 1.5], combo: 0.68, feint: 0.28, tire: 7, hurt: 1.15, size: 0.97, look: { cloth: [0.20, 0.018, 0.022], steel: [0.30, 0.30, 0.33], trim: [1, 0.62, 0.22] } },
+  { id: 'soldier', name: 'Man-at-arms', line: 'All attack. He hardly ever blocks, and you can see every blow coming.', wear: 'soldier', health: 80, see: 0.42, block: 0.42, wind: 0.78, blow: 0.37, rest: 0.85, wait: [1.0, 2.0], combo: 0.30, feint: 0, tire: 2, ward: 0.10, shock: 0.70, cover: 0, hurt: 0.7, size: 0.93, look: { cloth: [0.075, 0.07, 0.065], steel: [0.7, 0.68, 0.66], trim: [0.6, 0.55, 0.5] } },
+  { id: 'sergeant', name: 'Sergeant', line: 'Blocks more than half of what you throw, and follows one blow with another.', wear: 'sergeant', health: 95, see: 0.33, block: 0.58, wind: 0.62, blow: 0.34, rest: 0.68, wait: [1.1, 2.2], combo: 0.4, feint: 0.05, tire: 3, ward: 0.78, shock: 0.20, cover: 0.40, hurt: 0.85, size: 0.94, look: { cloth: [0.10, 0.045, 0.03], steel: [0.55, 0.54, 0.54], trim: [0.7, 0.55, 0.35] } },
+  { id: 'knight', name: 'Knight', line: 'Full plate. Find the gaps, or hit hard enough to matter.', wear: 'knight', health: 105, see: 0.22, block: 0.76, wind: 0.50, blow: 0.30, rest: 0.55, wait: [0.8, 1.8], combo: 0.55, feint: 0.15, tire: 4, ward: 0.84, shock: 0.11, cover: 0.50, hurt: 1, size: 0.95, look: { cloth: [0.045, 0.05, 0.07], steel: [0.62, 0.63, 0.68], trim: [0.7, 0.55, 0.35] } },
+  { id: 'champion', name: 'The Black Champion', line: 'Fast, patient and cruel. Nobody has beaten him.', wear: 'champion', health: 120, see: 0.13, block: 0.92, wind: 0.40, blow: 0.27, rest: 0.44, wait: [0.6, 1.5], combo: 0.68, feint: 0.28, tire: 5, ward: 0.96, shock: 0.05, cover: 0.55, hurt: 1.15, size: 0.97, look: { cloth: [0.20, 0.018, 0.022], steel: [0.30, 0.30, 0.33], trim: [1, 0.62, 0.22] } },
 ];
 
 /** Decides; the body carries it out. `sense` each frame: { gap: metres between the two, reach: of the other's weapon, threat: null or { eta, id }, turn: allowed to attack, open: the other has just missed }. */
 export class Brain {
-  constructor(level, weapon, random = Math.random) { this.L = level; this.w = weapon; this.style = STYLES[weapon]; this.r = random; this.state = 'guard'; this.t = 0; this.wait = 1.4; this.guard = this.style.guards[0]; this.tired = 0; this.orbit = random() < 0.5 ? 1 : -1; this.hold = 0; this.stun = 0; this.seen = null; this.far = 0; }
+  constructor(level, weapon, random = Math.random) { this.L = level; this.w = weapon; this.style = STYLES[weapon]; this.r = random; this.state = 'guard'; this.t = 0; this.wait = 1.4; this.guard = this.style.guards[0]; this.tired = 0; this.orbit = random() < 0.5 ? 1 : -1; this.hold = 0; this.stun = 0; this.seen = null; this.far = 0; this.cover = 0; this.shock = 0; }
   pick(a) { return a[Math.floor(this.r() * a.length) % a.length]; }
   /** How far away he likes to stand. Never so far that the player would have to lunge. */
   distance(reach) { const own = 0.42 + WEAPONS[this.w].reach, his = 0.46 + reach; if (this.w === 'bow') return 4.5; return clamp(Math.min(own + 0.12, his + 0.1), 1.15, 2.1); }
   /** How hard a blow has to be to make him forget what he was doing. The good ones grit their teeth and swing anyway. */
   get grit() { return 0.28 + this.L.block * 0.5; }
-  hurt(stagger) { if (stagger > this.grit) { this.stun = Math.max(this.stun, 0.22 + stagger * 0.42); this.state = 'stunned'; this.t = 0; } }
+  hurt(stagger) { if (stagger > this.grit) { this.shock = Math.max(this.shock, this.L.shock + stagger * 0.22); this.stun = Math.max(this.stun, 0.22 + stagger * 0.42); this.state = 'stunned'; this.t = 0; } }
   /** His blow was stopped: he is open for a moment. */
-  stopped(hard = 0.5) { this.state = 'stunned'; this.stun = (0.34 + 0.34 * hard) * (1.35 - this.L.block * 0.6); this.t = 0; }
-  blocked() { this.tired = Math.min(this.L.tire + 1, this.tired + 1); if (this.tired > this.L.tire) { this.tired = 0; this.stun = 0.75; this.state = 'stunned'; this.t = 0; return true; } this.state = 'riposte'; this.answer = this.r() < 0.12 + this.L.block * 0.72; this.t = 0; return false; }
+  stopped(hard = 0.5) { this.shock = this.L.shock * (0.7 + 0.6 * hard); this.careful(); this.state = 'stunned'; this.stun = (0.34 + 0.34 * hard) * (1.35 - this.L.block * 0.6); this.t = 0; }
+  /** On the defensive for a while: sword in front, a step further off, and he lets the other come. */
+  careful() { if (this.r() < this.L.cover) { this.cover = 1.1 + this.r() * 1.5; this.guard = this.closed(); } }
+  closed() { const g = this.style.guards.filter((n) => /plough|long|shield|pike/.test(n)); return g.length ? this.pick(g) : this.guard; }
+  /** How surely he meets this blow with his sword. */
+  ward() { const w = this.L.ward, k = { stunned: 0.72 + 0.28 * w, recover: 0.70 + 0.25 * w, attack: 0.45 + 0.45 * w }[this.state] ?? 1; return w * k * (1 - 0.22 * this.tired / (this.L.tire + 1)); }
+  /** His sword has stopped a blow. Too many in a row, and his guard is broken. */
+  blocked() { this.tired = Math.min(this.L.tire + 1, this.tired + 1); if (this.tired > this.L.tire) { this.tired = 0; this.stun = 0.95; this.shock = 0.95; this.cover = 0; this.state = 'stunned'; this.t = 0; return true; } this.state = 'riposte'; this.answer = this.r() < 0.12 + this.L.block * 0.72; this.t = 0; return false; }
   step(dt, sense) {
-    const { L } = this, out = {}; this.t += dt; this.tired = Math.max(0, this.tired - dt * 0.35); this.hold -= dt; if (this.hold <= 0) { this.hold = 1.6 + this.r() * 2.6; this.guard = this.pick(this.style.guards); if (this.r() < 0.4) this.orbit *= -1; }
-    const best = this.distance(sense.reach); this.far = sense.gap > 0.5 + sense.reach ? this.far + dt : 0; let want = best + (this.state === 'guard' && !sense.turn ? 0.35 : 0); if (this.far > 2.5) want = Math.min(want, 0.38 + sense.reach); // comes closer, so nobody has to run after him
+    const { L } = this, out = {}; this.t += dt; this.tired = Math.max(0, this.tired - dt * 0.45); this.hold -= dt; this.shock -= dt; this.cover -= dt; if (this.hold <= 0) { this.hold = 1.6 + this.r() * 2.6; this.guard = this.cover > 0 ? this.closed() : this.pick(this.style.guards); if (this.r() < 0.4) this.orbit *= -1; }
+    const best = this.distance(sense.reach); this.far = sense.gap > 0.5 + sense.reach ? this.far + dt : 0; let want = best + (this.state === 'guard' && !sense.turn ? 0.35 : 0) + (this.cover > 0 ? 0.16 : 0); if (this.far > 2.5) want = Math.min(want, 0.38 + sense.reach); // comes closer, so nobody has to run after him
+    // Somebody swings at him: seen after a while, and then perhaps parried. Also when his own blow was just stopped, as soon as the first shock is over; and while he draws back, a good one breaks off
+    const T = sense.threat; if (!T) this.seen = null; else if (this.shock <= 0 && (this.state !== 'attack' || sense.winding)) {
+      if (this.seen && this.seen.id !== T.id && this.seen.t < 0.16) this.seen.id = T.id; /* still the same swing, only faster */
+      if (this.seen?.id !== T.id) this.seen = { id: T.id, t: 0, will: this.r() < this.ward(), late: L.see * (0.7 + this.r() * 0.6) }; this.seen.t += dt; if (this.seen.will && this.seen.t > this.seen.late * 0.3) { this.state = 'parry'; this.t = 0; this.stun = 0; } }
     if (this.state === 'stunned') { this.stun -= dt; out.act = 'stunned'; out.back = 0.25; if (this.stun <= 0) { this.state = 'guard'; this.wait = 0.15 + this.r() * 0.5; this.t = 0; } return { ...out, want: want + 0.1, orbit: 0 }; }
-    // Somebody swings at him: seen after a while, and then perhaps parried
-    /* still drawing back: a good one breaks off and saves himself */ const T = sense.threat; if (T && (this.state !== 'attack' || sense.winding)) { if (this.seen?.id !== T.id) { const tired = this.tired / (L.tire + 1); this.seen = { id: T.id, t: 0, will: this.r() < L.block * (1 - tired * 0.45) * (this.state === 'recover' ? 0.45 + L.block * 0.5 : this.state === 'attack' ? 0.35 + L.block * 0.5 : 1), late: L.see * (0.7 + this.r() * 0.6) }; } this.seen.t += dt; if (this.seen.will && this.seen.t > this.seen.late * 0.3) { this.state = 'parry'; this.t = 0; } } else if (!T) this.seen = null;
-    if (this.state === 'parry') { out.act = 'parry'; if (!T && this.t > 0.28) { this.state = 'guard'; this.t = 0; this.wait = (0.15 + this.r() * 0.7) * (1.5 - L.block); } return { ...out, want, orbit: 0 }; }
+    if (this.state === 'parry') { out.act = 'parry'; if (!T && this.t > 0.22) { this.state = 'guard'; this.t = 0; this.wait = (0.15 + this.r() * 0.7) * (1.5 - L.block); } return { ...out, want, orbit: 0 }; }
     if (this.state === 'riposte') { if (this.t > 0.16 && sense.turn && this.answer) { this.answer = false; return this.strike(sense, 0.72, want); } if (this.t > 0.16) { this.state = 'guard'; this.wait = 0.4 + this.r() * 0.7; this.t = 0; } return { act: 'parry', want, orbit: 0 }; }
     if (this.state === 'attack') return { act: 'attack', want: Math.max(0.95, best - 0.12), orbit: 0 };
     if (this.state === 'recover') { if (this.flows && sense.turn) { this.flows = false; return this.strike(sense, 0.8, want, true); } if (this.t > this.rest) { this.chain = 0; this.state = 'guard'; this.t = 0; this.wait = L.wait[0] + this.r() * (L.wait[1] - L.wait[0]); } return { act: 'recover', want: best + 0.18, orbit: 0 }; }
-    this.wait -= dt * (sense.open ? 2.2 : 1); if (this.wait <= 0 && sense.turn && sense.gap < best + 0.35 && this.style.strikes.length) return this.strike(sense, 1, want);
+    this.wait -= dt * (sense.open ? 2.2 : 1); if (this.wait <= 0 && (this.cover <= 0 || sense.open) && sense.turn && sense.gap < best + 0.35 && this.style.strikes.length) return this.strike(sense, 1, want);
     return { act: 'guard', guard: this.guard, want, orbit: this.orbit };
   }
   strike(sense, quick, want, chained = false) { const { L } = this; this.state = 'attack'; this.t = 0; this.chain = chained ? (this.chain || 0) + 1 : 0; const p = this.style.pace, all = this.style.strikes, rest = all.filter((k) => k !== this.last), id = this.pick(chained ? after(this.last, all) : rest.length ? rest : all); this.last = id; const feint = this.r() < L.feint && all.length > 3; return { act: 'attack', begin: id, feint: feint ? this.pick(all.filter((k) => k !== id)) : null, times: [L.wind * p * quick, L.blow * p, 0.40 * p], want: Math.max(0.95, want - 0.15), orbit: 0 }; }
-  finished() { this.state = 'recover'; this.t = 0; this.flows = (this.chain || 0) < 3 && this.r() < this.L.combo; this.rest = this.L.rest * (0.7 + this.r() * 0.6) * this.style.pace; }
+  finished() { this.state = 'recover'; this.t = 0; this.flows = (this.chain || 0) < 3 && this.r() < this.L.combo; if (!this.flows) this.careful(); this.rest = this.L.rest * (0.7 + this.r() * 0.6) * this.style.pace; }
 }
 
 /** Where to hold a weapon or a shield against a blade that is coming in. All in the defender's space. a, b: the incoming blade from grip to tip, v: how its tip moves. */
