@@ -23,6 +23,24 @@ export const PROFILE = {
 };
 export const wrapDir = (n) => [n[1], 0, -n[0]]; // to the right, as seen by someone facing the wall
 
+
+/** How high the furniture really is, every four centimetres, so that things can lie on a cushion or an armrest and not inside it. */
+const CELL = 0.04;
+function* skyline(room, items, meshes) {
+  const boxes = items.flatMap((f) => furnitureParts(f)).map((k) => ({ x0: Math.min(...k.points.map((p) => p[0])), x1: Math.max(...k.points.map((p) => p[0])), z0: Math.min(...k.points.map((p) => p[1])), z1: Math.max(...k.points.map((p) => p[1])) })); if (!boxes.length) return null;
+  const x0 = Math.min(...boxes.map((b) => b.x0)), z0 = Math.min(...boxes.map((b) => b.z0)), w = Math.ceil((Math.max(...boxes.map((b) => b.x1)) - x0) / CELL) + 1, d = Math.ceil((Math.max(...boxes.map((b) => b.z1)) - z0) / CELL) + 1, y = new Float32Array(w * d), v = new THREE.Vector3(); let work = 0;
+  for (const o of meshes) {
+    const g = o.geometry, P = g?.attributes?.position; if (!P || o.isInstancedMesh) continue; o.updateMatrix(); const at = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrix); at[i * 3] = (v.x - x0) / CELL; at[i * 3 + 1] = v.y; at[i * 3 + 2] = (v.z - z0) / CELL; if ((++work & 4095) === 0) yield; }
+    const I = g.index?.array, n = I ? I.length : P.count; for (let i = 0; i < n; i += 3) {
+      if ((++work & 4095) === 0) yield; const a = (I ? I[i] : i) * 3, b = (I ? I[i + 1] : i + 1) * 3, c = (I ? I[i + 2] : i + 2) * 3, ya = at[a + 1], yb = at[b + 1], yc = at[c + 1]; if (Math.max(ya, yb, yc) < 0.25 || Math.min(ya, yb, yc) > 1.6) continue;
+      const ax = at[a], az = at[a + 2], bx = at[b], bz = at[b + 2], cx = at[c], cz = at[c + 2], lx = Math.max(0, Math.floor(Math.min(ax, bx, cx))), hx = Math.min(w - 1, Math.floor(Math.max(ax, bx, cx))), lz = Math.max(0, Math.floor(Math.min(az, bz, cz))), hz = Math.min(d - 1, Math.floor(Math.max(az, bz, cz))); if (lx > hx || lz > hz) continue;
+      const D = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (lx === hx && lz === hz) { const k = lz * w + lx, t = Math.max(ya, yb, yc); if (t > y[k]) y[k] = t; continue; } if (Math.abs(D) < 1e-9) continue;
+      for (let z = lz; z <= hz; z++) for (let x = lx; x <= hx; x++) { const px = x + 0.5 - cx, pz = z + 0.5 - cz, p = ((bz - cz) * px + (cx - bx) * pz) / D, q = ((cz - az) * px + (ax - cx) * pz) / D; if (p < -0.02 || q < -0.02 || p + q > 1.02) continue; const t = p * ya + q * yb + (1 - p - q) * yc; if (t > y[z * w + x]) y[z * w + x] = t; }
+    }
+  }
+  /** The highest point within `r` metres and how uneven it is there, or null where nothing stands. */
+  return (x, z, r = 0) => { const m = Math.round(r / CELL), i = Math.floor((x - x0) / CELL), k = Math.floor((z - z0) / CELL); let hi = 0, lo = 9; for (let b = k - m; b <= k + m; b++) for (let a = i - m; a <= i + m; a++) { const t = a < 0 || b < 0 || a >= w || b >= d ? 0 : y[b * w + a]; hi = Math.max(hi, t); lo = Math.min(lo, t); } return hi > 0.2 ? { y: hi, rough: hi - lo } : null; };
+}
 export class Halls extends RoomSet {
   /** styles: { name: {...} }. choose(id, entry) says what an unseen room becomes; first(room) what it starts as. */
   constructor({ scenery, styles, first, choose, asleep = () => false }) {
@@ -76,6 +94,7 @@ export class Halls extends RoomSet {
     yield; this.props(X); yield;
     for (const m of X.models) { const g = this.model(X, m); yield; for (const o of g) group.add(o); }
     for (const m of s.finish(this.materials)) { if (m) group.add(m); yield; }
+    const tops = yield* skyline(room, items, group.children);
     for (const o of group.children) { o.userData.air = air; o.onBeforeRender = this.lit.bind(air); }
     // Send it to the graphics chip piece by piece, then photograph it for its own reflections
     const list = [...group.children], u = this.lit.u; list.forEach((o) => { o.visible = false; }); this.cap.add(group);
@@ -84,7 +103,7 @@ export class Halls extends RoomSet {
     list.forEach((o) => { o.visible = !o.userData.noMirror; }); const grey = air.grey; air.grey = 0;
     for (const step of this.mirror.shoot(this.renderer, this.cap, air.at.toArray(), draw)) { if (step) { air.target = step; break; } yield; }
     air.grey = grey; air.env = air.target.texture; list.forEach((o) => { o.visible = true; }); this.cap.remove(group); group.userData.air = air;
-    return { group, decor: X.models.filter((m) => m.at && !m.box && !m.hang && m.at[1] < 1.3).map((m) => [m.at[0], m.at[2], Math.min(0.36, 0.5 * Math.max(...(this.lib.models.get(m.name)?.size || [0.2, 0, 0.2]).filter((_, i) => i !== 1)) * (typeof m.scale === 'number' ? m.scale : 1))]), things: X.models.filter((m) => m.at).map((m) => [...m.at, 0.12 + 0.5 * Math.max(...(this.lib.models.get(m.name)?.size || [0.2, 0, 0.2]).filter((_, i) => i !== 1)) * (typeof m.scale === 'number' ? m.scale : 1)]), lamp: air.lamp, look, turn, met: false, last: 0, air, bake, height: high.top, storey: H, style: st, probe: (p, y) => bake.probe(p, y) };
+    return { group, tops, decor: X.models.filter((m) => m.at && !m.box && !m.hang && m.at[1] < 1.3).map((m) => [m.at[0], m.at[2], Math.min(0.36, 0.5 * Math.max(...(this.lib.models.get(m.name)?.size || [0.2, 0, 0.2]).filter((_, i) => i !== 1)) * (typeof m.scale === 'number' ? m.scale : 1))]), things: X.models.filter((m) => m.at).map((m) => [...m.at, 0.12 + 0.5 * Math.max(...(this.lib.models.get(m.name)?.size || [0.2, 0, 0.2]).filter((_, i) => i !== 1)) * (typeof m.scale === 'number' ? m.scale : 1)]), lamp: air.lamp, look, turn, met: false, last: 0, air, bake, height: high.top, storey: H, style: st, probe: (p, y) => bake.probe(p, y) };
   }
 
   /** Straight stretches of wall with their direction, their way in, and what stands in front of them. */

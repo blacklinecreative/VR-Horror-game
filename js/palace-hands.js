@@ -60,7 +60,7 @@ export class Hands {
   remove(it) { const i = this.items.indexOf(it); if (i < 0) return; this.items.splice(i, 1); this.S.remove(it.aim); this.S.set.remove(it.g); for (const h of Object.values(this.h)) if (h.item === it) { h.item = null; } if (it.slot) { it.slot.item = null; it.slot = null; } it.state = 'gone'; }
   settle(it) { if (it.state === 'rest' && it.lay !== false) it.p[1] = Math.max(it.p[1], this.ground(it.p) + it.half); }
   /** The highest thing under a point: real furniture, a table or plinth of the palace, or the floor. */
-  ground(p) { let y = 0; for (const s of this.S.solids || []) if (s.high > y && s.high < p[1] + 0.12 && pointInPoly([p[0], p[2]], s)) y = s.high; for (const t of this.tops) if (t.y > y && t.y < p[1] + 0.12 && t.over(p[0], p[2])) y = t.y; return y; }
+  ground(p) { let y = 0; for (const s of this.S.solids || []) if (s.high > y && s.high < p[1] + 0.3 && pointInPoly([p[0], p[2]], s)) { const real = this.S.entry?.tops?.(p[0], p[2])?.y ?? s.high; if (real < p[1] + 0.12) y = Math.max(y, real); else if (s.high < p[1] + 0.12) y = s.high; } for (const t of this.tops) if (t.y > y && t.y < p[1] + 0.12 && t.over(p[0], p[2])) y = t.y; return y; }
 
   /** A place where something belongs: { p, r, takes(it), put(it), title, line, live, hold (it stays there), far }. */
   place(o) { const s = { r: 0.16, live: true, reach: 3.6, line: 'Let go', ...o }; this.slots.push(s); return s; }

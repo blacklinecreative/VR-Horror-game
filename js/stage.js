@@ -124,8 +124,8 @@ export class Stage {
   }
   /** Tops of real furniture where something small can lie: near the edge, away from what already stands there. [[x, y, z], ...] */
   shelves(room = this.room, from = this.p, lo = 0.35, hi = 1.3) {
-    const out = [], stuff = this.halls.rooms.get(room)?.things || []; for (const s of this.solids || []) { if (s.room !== room || s.high < lo || s.high > hi || !['table', 'dresser', 'bench', 'piano', 'other', 'couch', 'bed'].includes(s.type)) continue; const xs = s.map((c) => c[0]), zs = s.map((c) => c[1]);
-      for (let x = Math.min(...xs) + 0.1; x < Math.max(...xs); x += 0.14) for (let z = Math.min(...zs) + 0.1; z < Math.max(...zs); z += 0.14) { const p = [x, z]; if (!pointInPoly(p, s) || distToOutline(p, s) < 0.09 || distToOutline(p, s) > 0.3 || this.solids.some((k) => k !== s && k.high > s.high + 0.03 && pointInPoly(p, k)) || stuff.some((m) => Math.abs(m[1] - s.high) < 0.1 && Math.hypot(m[0] - x, m[2] - z) < m[3])) continue; if (this.open(from, p)) out.push([x, s.high, z]); } }
+    const out = [], tops = this.halls.rooms.get(room)?.tops, stuff = this.halls.rooms.get(room)?.things || []; for (const s of this.solids || []) { if (s.room !== room || s.high < lo || s.high > hi || !['table', 'dresser', 'bench', 'piano', 'other', 'couch', 'bed'].includes(s.type)) continue; const xs = s.map((c) => c[0]), zs = s.map((c) => c[1]);
+      for (let x = Math.min(...xs) + 0.1; x < Math.max(...xs); x += 0.14) for (let z = Math.min(...zs) + 0.1; z < Math.max(...zs); z += 0.14) { const p = [x, z]; if (!pointInPoly(p, s) || distToOutline(p, s) < 0.09 || distToOutline(p, s) > 0.3 || this.solids.some((k) => k !== s && k.high > s.high + 0.03 && pointInPoly(p, k)) || stuff.some((m) => Math.abs(m[1] - s.high) < 0.1 && Math.hypot(m[0] - x, m[2] - z) < m[3])) continue; const top = tops?.(x, z, 0.08); if (tops && (!top || top.rough > 0.045 || top.y < lo - 0.05 || top.y > hi + 0.05)) continue; if (this.open(from, p)) out.push([x, top ? top.y : s.high, z]); } }
     return out.sort(() => Math.random() - 0.5);
   }
   /** Keeps something that drifts inside the room it is in. */
