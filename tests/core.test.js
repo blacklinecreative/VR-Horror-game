@@ -319,3 +319,18 @@ test('fast blades cannot pass through each other', async () => {
   assert.match(fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'), /cross\(a0, b0, a1, b1/);
 });
 test('opponents never run', async () => { const src = fs.readFileSync(new URL('../js/duel-foe.js', import.meta.url), 'utf8'); assert.ok(+src.match(/WALK = ([\d.]+)/)[1] <= 1.1); });
+
+test('after a corner check no other room pulls the map away again', async () => {
+  const { Anchors, disagreement } = await import('../js/anchors.js');
+  const at = (x, y, z, yaw = 0) => ({ x, y, z, yaw }), room = (id, pose) => ({ id, anchor: { handle: id, pose } });
+  // Where the headset sees them now, against where the old map had them: off by a hand to the side and a little down
+  const house = { rooms: [room('a', at(0, 1, 0)), room('b', at(4, 1, 0)), room('c', at(8, 1, 0))] }, A = new Anchors(), head = [0.5, 1.6, 0.5];
+  A.items.set('a', { pose: at(0, 1, 0) }); A.items.set('b', { pose: at(4.2, 0.9, 0.1) }); A.items.set('c', { pose: null });
+  const touched = at(0.02, 0, 0.01, 0.01); assert.ok(disagreement(touched, A.estimate(house, head), head).d > 0.015, 'the old anchors do pull');
+  A.rebase(house, touched); let e = disagreement(touched, A.estimate(house, head), head); assert.ok(e.d < 1e-6 && e.yaw < 1e-6, 'the touched corners win');
+  // A room that was out of sight then turns up with its old position: it follows the map, the map does not follow it
+  A.items.get('c').pose = at(8.3, 0.8, 0.2); e = disagreement(touched, A.estimate(house, [8, 1.6, 0]), [8, 1.6, 0]); assert.ok(e.d < 1e-6);
+  assert.equal(A.refresh(house, touched), true); assert.equal(A.refresh(house, touched), false); e = disagreement(touched, A.estimate(house, [8, 1.6, 0]), [8, 1.6, 0]); assert.ok(e.d < 1e-6);
+  // An anchor that never turned up is still known as old after the map was saved and loaded
+  const h = H.parseHouse(JSON.parse(JSON.stringify(sampleHouse()))); h.rooms[0].anchor = { handle: 'x', pose: at(1, 1, 1), stale: true }; assert.equal(H.parseHouse(JSON.parse(JSON.stringify(h))).rooms[0].anchor.stale, true);
+});

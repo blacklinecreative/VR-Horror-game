@@ -49,7 +49,7 @@ export class App {
   begin(session, floorSpace = null) {
     this.floorSpace = floorSpace; this.wide = { state: 'off' };
     this.started = performance.now(); this.breakAt = this.started + BREAK_AFTER;
-    this.draft = null; this.toast = null; this.showRoom = false; this.menuOpen = true; this.placed = false; this.resume = null; this.lost = false;
+    this.recentred = false; this.draft = null; this.toast = null; this.showRoom = false; this.menuOpen = true; this.placed = false; this.resume = null; this.lost = false;
     this.align = identity(); this.aligned = !this.house.rooms.length; this.lastRoom = null;
     this.anchors.reset();
     if (session) this.anchors.start(session, this.house);
@@ -67,7 +67,7 @@ export class App {
     // Corners touched before the jump are in the old coordinates, so start that touch again.
     if (this.house.rooms.length && ['align', 'alignWarn'].includes(this.screen.name)) this.startAlign(this.screen.room);
     if (T) {
-      this.align = compose(invert(T), this.align);
+      this.align = compose(invert(T), this.align); this.recentred = true;
       if (!this.aligned || !this.house.rooms.length) return;
       this.resume = this.screen.name === 'confirm' ? this.resume : this.screen;
       this.menuOpen = true; this.go('confirm'); this.say('The headset recentred. The map moved with it. Check that it still lines up.', 'info', 12000);
@@ -153,9 +153,9 @@ export class App {
   }
 
   confirmAlign() {
-    // On a fresh launch every anchor follows the touched corners; a quick re-check only moves that room's anchor.
-    if (this.touched) this.anchors.rebase(this.house, this.align, this.before?.aligned ? this.touched.room : null);
-    this.touched = this.before = null;
+    // Every anchor follows the corners that were touched, or the map that was just checked by eye after the headset recentred.
+    if (this.touched || this.recentred) this.anchors.rebase(this.house, this.align);
+    this.touched = this.before = null; this.recentred = false;
     const back = this.resume; this.resume = null;
     if (back) { this.screen = back; if (back.name === 'play') this.play(); } else this.go('home');
     this.save();
@@ -172,6 +172,7 @@ export class App {
       return;
     }
     if (!this.aligned || ['align', 'alignWarn', 'confirm'].includes(s)) return;
+    if (this.anchors.refresh(this.house, this.align)) { this.save(); return; }
     if (est) {
       const { d, yaw } = disagreement(this.align, est, this.headRef);
       if (d > 0.5) {

@@ -300,7 +300,7 @@ export function parseHouse(data) {
       ...(THEMES.includes(r.theme) ? { theme: r.theme } : {}),
       id: id(r.id), name: String(r.name || 'Room').slice(0, 30), corners, height: num(r.height ?? DEFAULT_CEILING), ref,
       anchor: k && typeof k.handle === 'string'
-        ? { handle: k.handle, pose: { x: num(k.pose?.x), y: num(k.pose?.y), z: num(k.pose?.z), yaw: num(k.pose?.yaw) } } : null,
+        ? { handle: k.handle, pose: { x: num(k.pose?.x), y: num(k.pose?.y), z: num(k.pose?.z), yaw: num(k.pose?.yaw) }, ...(k.stale ? { stale: true } : {}) } : null,
     };
   });
   const known = (v) => (house.rooms.some((r) => r.id === v) ? v : null);
