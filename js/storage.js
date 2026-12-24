@@ -16,6 +16,17 @@ export function salvage(data) {
   return parseHouse(out);
 }
 
+/** Progress in the games goes into the backup file too, so that it survives a new headset or a new web address. */
+export const PROGRESS = ['palace.save', 'heist.save', 'duel.save', 'asylum.best', 'asylum.settings'];
+export function progress() { const out = {}; for (const k of PROGRESS) try { const v = localStorage.getItem(k); if (v) out[k] = JSON.parse(v); } catch { /* unreadable: left out */ } return out; }
+/** Only what the games themselves save, and only when it has the right shape. */
+export function readProgress(data) {
+  const out = {}, from = data?.progress; if (!from || typeof from !== 'object') return out;
+  for (const k of PROGRESS) { const v = Object.hasOwn(from, k) ? from[k] : null; if (k === 'asylum.best' ? Number.isFinite(v) && v > 0 : v && typeof v === 'object' && !Array.isArray(v) && (k === 'asylum.settings' || Number.isFinite(v.v))) out[k] = v; }
+  return out;
+}
+export function putProgress(p) { try { for (const [k, v] of Object.entries(p)) localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+
 /** The second home of the map. Every call fails quietly: it is only a safety net. */
 const vault = {
   open: () => new Promise((ok, no) => { const q = indexedDB.open('asylum-maps', 1); q.onupgradeneeded = () => q.result.createObjectStore('maps'); q.onsuccess = () => ok(q.result); q.onerror = q.onblocked = () => no(q.error); }),
@@ -69,10 +80,10 @@ export class Store {
   }
 
   exportFile(house) {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(house, null, 1)], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([JSON.stringify({ ...house, progress: progress() }, null, 1)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `asylum-house-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `house-of-worlds-backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }
@@ -81,6 +92,6 @@ export class Store {
     if (file.size > 2e6) throw new Error('That file is too big to be a house map.');
     let data;
     try { data = JSON.parse(await file.text()); } catch { throw new Error('That file is not valid JSON.'); }
-    return parseHouse(data);
+    return { house: parseHouse(data), progress: readProgress(data) };
   }
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { App } from './app.js';
-import { Store, worth } from './storage.js';
+import { progress, putProgress, Store, worth } from './storage.js';
 import { XRInput } from './input-xr.js';
 import { DesktopInput } from './input-desktop.js';
 import { sampleHouse } from './sample-house.js';
@@ -77,6 +77,8 @@ app.onSaved = () => { if (!renderer.xr.isPresenting) listRooms(); };
 const status = (text, bad = false, where = 'status') => { $(where).textContent = text; $(where).className = bad ? 'bad' : ''; };
 const note = (text) => { $('note').textContent = text; $('note').hidden = false; }; // on the home screen itself
 
+try { const told = sessionStorage.getItem('loaded'); if (told) { sessionStorage.removeItem('loaded'); note(told); } } catch { /* not critical */ }
+
 /** An older copy of the map that holds more than this one. */
 let older = null;
 async function look() {
@@ -90,15 +92,17 @@ $('older').onclick = () => {
   app.house = older; app.save(); listRooms(); status(`Brought back ${older.rooms.length} rooms.`, false, 'mapstatus'); look();
   if (desktop) app.begin(null);
 };
-$('export').onclick = () => { store.exportFile(app.house); status('Backup saved to this device\'s Downloads. It is a plan of your home, so keep it private.', false, 'mapstatus'); };
+$('export').onclick = () => { store.exportFile(app.house); status('Backup saved to this device\'s Downloads, with your rooms and your progress in the games. It is a plan of your home, so keep it private.', false, 'mapstatus'); };
 $('import').onclick = () => $('file').click();
 $('file').onchange = async () => {
   const file = $('file').files[0]; $('file').value = '';
   if (!file) return;
   try {
-    const house = await store.importFile(file);
+    const { house, progress: old } = await store.importFile(file), games = Object.keys(old).filter((k) => k.endsWith('.save'));
     if (app.house.rooms.length && !confirm(`Replace the current map (${app.house.rooms.length} rooms) with this file (${house.rooms.length} rooms)?`)) return;
     app.house = house; app.save(); listRooms(); status(`Loaded ${house.rooms.length} rooms.`, false, 'mapstatus');
+    // The games read their progress when they open, so the page starts over once it has been put back
+    if (Object.keys(old).length && (!Object.keys(progress()).some((k) => games.includes(k)) || confirm('This file also holds progress in the games. Use it instead of the progress on this device?')) && putProgress(old)) { sessionStorage.setItem('loaded', `Loaded ${house.rooms.length} rooms and your progress in the games.`); location.reload(); return; }
     if (desktop) app.begin(null);
   } catch (e) { status(e.message, true, 'mapstatus'); }
 };

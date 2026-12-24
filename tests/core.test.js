@@ -294,6 +294,15 @@ test('the music follows the monster, and goes quiet before and after a fright', 
   s.time = 500; s.update(0.1, o); assert.ok(log.includes('rise') && log.includes('swell')); assert.ok(!log.includes('words')); d.patience = 0; s.update(0.1, o); assert.ok(log.includes('stop rise'));
   d.mode = 'away'; d.monster = null; d.safe = false; s.update(3, o); assert.ok(!log.includes('words')); d.safe = true; s.update(3, o); assert.ok(log.includes('words'));
 });
+test('the backup file carries the rooms and the progress in the games', async () => {
+  const { Store, progress, putProgress, readProgress } = await import('../js/storage.js'), kept = new Map(), before = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } });
+  try {
+    kept.set('palace.save', '{"v":2,"chapter":5,"dragon":{"name":"Pickle"}}'); kept.set('asylum.best', '412.5'); kept.set('heist.save', '{broken'); kept.set('other', '{"v":1}'); const p = progress(); assert.deepEqual(Object.keys(p), ['palace.save', 'asylum.best']);
+    const file = (o) => { const t = JSON.stringify(o); return { size: t.length, text: async () => t }; }, h = H.parseHouse(sampleHouse()), got = await new Store('t').importFile(file({ ...h, progress: p })); assert.deepEqual(got.house, h); assert.ok(!('progress' in got.house)); kept.clear(); assert.ok(putProgress(got.progress)); assert.deepEqual(progress(), p);
+    assert.deepEqual((await new Store('t').importFile(file(h))).progress, {}, 'older files still work'); assert.deepEqual(readProgress({ progress: { 'palace.save': [1], 'duel.save': 'x', evil: { v: 1 }, 'asylum.best': 'a', 'heist.save': { v: 1 } } }), { 'heist.save': { v: 1 } });
+  } finally { if (before === undefined) delete globalThis.localStorage; else Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: before }); }
+});
 test('the map has spare copies, and a broken or lost one comes back', async () => {
   const { Store, salvage, worth } = await import('../js/storage.js'), kept = new Map(), before = globalThis.localStorage;
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } });
