@@ -20,7 +20,7 @@ export class Contacts {
   /** Turns the weapon so that it stays on its own side of everything it touches. H: the Hero, right after his swing. floor: steel does not go into the ground. */
   hold(H, dt, floor) {
     const { swing, W } = H, dir = A.set(0, 1, 0).applyQuaternion(swing.q).clone(), want = H.aimed, off = Math.acos(clamp(dir.dot(want), -1, 1)); let turned = 0;
-    for (const c of this.list) { c.t += dt; c.done = c.t > 6; c.press = 0; }
+    for (const c of this.list) { c.t += dt; c.done = c.t > 6 || c.strain > (c.foe ? 0.26 : 0.10); c.slipped = c.done; c.press = 0; } if (this.list.some((c) => c.slipped)) swing.grip = Math.min(swing.grip, 0.25);
     for (let round = 0; round < 3; round++) for (const c of this.list) {
       if (c.done) continue; let P = c.where, l = c.l, gap;
       if (c.foe) {
@@ -31,7 +31,7 @@ export class Contacts {
     }
     if (floor && dir.y < 0) { const deep = -(H.p.y + dir.y * W.length) + 0.004; if (deep > 0 && H.p.y > 0.06) { this.lift(swing, dir, W.length, UP, deep); this.floored = deep; } else this.floored = 0; } else this.floored = 0;
     // How hard the hand still pushes: the angle between where it points and where the blade is held
-    const held = Math.acos(clamp(dir.dot(want), -1, 1)); for (const c of this.list) if (!c.done && turned > 0) { const way = want.clone().sub(dir).dot(c.n); c.press = clamp(-way / 0.7, 0, 1); if (held > 1.25) c.done = c.slipped = true; }
+    const held = Math.acos(clamp(dir.dot(want), -1, 1)); for (const c of this.list) if (!c.done && turned > 0) { const way = want.clone().sub(dir).dot(c.n); c.press = clamp(-way / 0.7, 0, 1); if (held > 0.30) c.strain = (c.strain || 0) + dt; /* your blade never stays behind for long: it goes where your hand is */ }
     const gone = this.list.filter((c) => c.done); this.list = this.list.filter((c) => !c.done); this.off = off; return gone;
   }
   /** Turns the blade about the hand until the point `l` along it has moved `d` along n, and stops what still drives it that way. */

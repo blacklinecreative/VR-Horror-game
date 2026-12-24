@@ -14,6 +14,12 @@ function between(d0, e0, d1, e1) {
   if (q[3] < 0) q = q.map((x) => -x); const s = Math.hypot(q[0], q[1], q[2]); return s < 1e-7 ? [0, 0, 0] : scale(q, 2 * Math.atan2(s, q[3]) / s);
 }
 
+/** One number that goes after another without ever jumping: neither its place nor its speed. */
+export class Soft {
+  constructor(x = 0) { this.x = x; this.v = 0; }
+  to(dt, goal, w) { const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n; for (let i = 0; i < n; i++) { this.v += ((goal - this.x) * w * w - 2 * w * this.v) * h; this.x += this.v * h; } return this.x; }
+}
+
 /** Arms, weapon and chest with momentum. hand: where the main hand is. dir and edge: how the weapon lies. twist and lean: of the chest. */
 export class Motion {
   constructor(g) { this.hand = [...g.hand]; this.dir = unit(g.dir); this.edge = this.square(g.edge || [0, -0.3, 1]); this.twist = g.twist; this.lean = g.lean; this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.tv = this.lv = 0; }
@@ -22,7 +28,7 @@ export class Motion {
   get dv() { return cross(this.w, this.dir); }
   /** Goes after a pose. pace: how quickly, in radians a second. A blade with two edges takes the nearer one. most: top speeds of hand and weapon. */
   follow(dt, to, pace, most = [3.4, 13]) {
-    const n = Math.max(1, Math.ceil(dt * 150)), h = dt / n; if (pace > 12) { const k = 1 - Math.exp(-dt * 42), g = this.goal || { hand: this.hand, dir: this.dir }; this.goal = { hand: add(g.hand, sub(to.hand, g.hand), k), dir: slerp(g.dir, unit(to.dir), k) }; to = { ...to, ...this.goal }; } else this.goal = null; // where to parry can change at once, an arm cannot
+    const n = Math.max(1, Math.ceil(dt * 150)), h = dt / n; if (pace > 12) { const k = 1 - Math.exp(-dt * 30), g = this.goal || { hand: this.hand, dir: this.dir }; this.goal = { hand: add(g.hand, sub(to.hand, g.hand), k), dir: slerp(g.dir, unit(to.dir), k) }; to = { ...to, ...this.goal }; } else this.goal = null; // where to parry can change at once, an arm cannot
     const d = unit(to.dir), K = pace * pace, C = 2 * pace * 0.92, side = to.edge ? null : 1; let e = to.edge || this.edge; if (!side && dot(e, this.edge) < 0) e = scale(e, -1);
     for (let i = 0; i < n; i++) {
       this.v = add(this.v, add(scale(sub(to.hand, this.hand), K), this.v, -C), h); let l = len(this.v); if (l > most[0]) this.v = scale(this.v, 1 - (1 - most[0] / l) * Math.min(1, h * 30)); this.hand = add(this.hand, this.v, h);
@@ -35,7 +41,7 @@ export class Motion {
   /** Goes exactly where a strike says, and remembers how fast that was. */
   ride(dt, p) { const h = Math.max(dt, 1e-4), dir = unit(p.dir), was = this.dir, e0 = this.edge; this.v = scale(sub(p.hand, this.hand), 1 / h); this.tv = (p.twist - this.twist) / h; this.lv = (p.lean - this.lean) / h; this.hand = [...p.hand]; this.dir = dir; this.edge = this.square(p.edge); this.w = scale(between(was, e0, this.dir, this.edge), 1 / h); this.twist = p.twist; this.lean = p.lean; }
   /** Steel stops it: it springs back the way it came. */
-  recoil(k = 0.3, push = null) { this.w = scale(this.w, -k); this.v = scale(this.v, -k * 0.6); const l = len(this.w); if (l > 11) this.w = scale(this.w, 11 / l); const s = len(this.v); if (s > 2.2) this.v = scale(this.v, 2.2 / s); this.tv *= -0.2; this.lv *= -0.2; if (push) this.v = add(this.v, push); }
+  recoil(k = 0.3, push = null, most = 6) { this.w = scale(this.w, -k); this.v = scale(this.v, -k * 0.6); const l = len(this.w); if (l > most) this.w = scale(this.w, most / l); const s = len(this.v); if (s > 1.4) this.v = scale(this.v, 1.4 / s); this.tv *= -0.2; this.lv *= -0.2; if (push) this.v = add(this.v, push); }
 }
 
 /** A guard that is alive: the point draws small circles, now and then it reaches out to test the other one. t: seconds, id: makes everybody different. */

@@ -370,3 +370,13 @@ test('after a corner check no other room pulls the map away again', async () => 
   // An anchor that never turned up is still known as old after the map was saved and loaded
   const h = H.parseHouse(JSON.parse(JSON.stringify(sampleHouse()))); h.rooms[0].anchor = { handle: 'x', pose: at(1, 1, 1), stale: true }; assert.equal(H.parseHouse(JSON.parse(JSON.stringify(h))).rooms[0].anchor.stale, true);
 });
+
+test('duel: he keeps his distance, warns before a blow, and nothing about him jumps', async () => {
+  const { Brain, LEVELS, WEAPONS } = await import('../js/duel-moves.js'), { Soft } = await import('../js/duel-motion.js'), dt = 1 / 72; let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (const w of ['shard', 'longsword', 'sword', 'spear', 'halberd']) for (const L of LEVELS) {
+    const b = new Brain(L, w, rnd), len = WEAPONS[w].length, hit = b.distance({ len }); assert.ok(hit >= 1.5 && hit <= 2.3); if (w === 'shard') assert.ok(hit > 1.9); let gap = 3, away = 0, blows = 0, act = 0;
+    for (let t = 0; t < 60; t += dt) { const o = b.step(dt, { gap, len, threat: null, turn: true, open: false }); gap += Math.max(-1.05 * dt, Math.min(0.62 * dt, o.want - gap)); assert.ok(gap > hit - 0.1); if (gap > hit + 0.35) away += dt; if (o.begin) { blows++; assert.ok(o.times[0] >= 0.5, 'time to see it coming'); act = o.times[0] + o.times[1] + o.times[2]; } if (b.state === 'attack' && (act -= dt) <= 0) b.finished(); }
+    assert.ok(blows >= 8 && blows <= 32, `${w} ${L.id} ${blows}`); assert.ok(away > 9, `${w} ${L.id}: out of reach between two exchanges, ${away.toFixed(1)} s`);
+  }
+  const s = new Soft(); let x = 0, v = 0; for (let i = 0; i < 300; i++) { const y = s.to(dt, i % 100 < 50 ? 1 : 0, 14), u = (y - x) / dt; assert.ok(Math.abs(u - v) < 2.6); assert.ok(y > -0.01 && y < 1.01); x = y; v = u; }
+});

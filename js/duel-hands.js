@@ -15,16 +15,16 @@ const bend = (a, b, k) => { const q = new Q4().setFromUnitVectors(a, b); return 
 
 /** A thing that turns after the hand like something with weight: a spring on its direction. */
 export class Swing {
-  constructor() { this.q = new Q4(); this.w = new V3(); this.weak = 0; }
+  constructor() { this.q = new Q4(); this.w = new V3(); this.weak = 0; this.grip = 1; this.most = 22; }
   /** speed: how quickly it follows, in radians a second. A steady swing is followed without falling behind; only a sudden change shows the weight. */
   step(dt, to, speed) {
-    this.weak = Math.max(0, this.weak - dt); const k = this.weak > 0 ? speed * 0.28 : speed, n = Math.max(1, Math.ceil(dt * 300)), h = dt / n, r = new Q4(), a = new V3(), lead = new V3();
-    const T = this.to ||= to.clone(), own = this.own ||= new V3(); r.copy(T).invert().premultiply(to); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); { const s = Math.hypot(r.x, r.y, r.z), t = 2 * Math.atan2(s, r.w); lead.set(r.x, r.y, r.z).multiplyScalar(s > 1e-6 ? t / s / Math.max(dt, 0.004) : 0); if (lead.length() > 24) lead.setLength(24); own.lerp(lead, 0.6); T.copy(to); } lead.copy(own).multiplyScalar(this.weak > 0 ? 0 : clamp(speed / 60, 0.2, 0.9));
-    for (let i = 0; i < n; i++) { r.copy(this.q).invert().premultiply(to); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); const s = Math.hypot(r.x, r.y, r.z), t = 2 * Math.atan2(s, r.w); a.set(r.x, r.y, r.z).multiplyScalar(s > 1e-6 ? t / s : 2); this.w.addScaledVector(a, k * k * h).sub(lead).multiplyScalar(Math.exp(-1.7 * k * h)).add(lead); const l = this.w.length(); if (l > 60) this.w.multiplyScalar(60 / l); if (l > 1e-5) this.q.premultiply(r.setFromAxisAngle(a.copy(this.w).divideScalar(l), Math.min(l, 60) * h)).normalize(); }
+    this.weak = Math.max(0, this.weak - dt); this.grip = this.weak > 0 ? Math.min(this.grip, 0.12) : Math.min(1, this.grip + dt / 0.26); /* after a clash the hand takes the blade back smoothly, not with a jerk */ const firm = this.grip * this.grip * (3 - 2 * this.grip), k = speed * (0.22 + 0.78 * firm), n = Math.max(1, Math.ceil(dt * 300)), h = dt / n, r = new Q4(), a = new V3(), lead = new V3();
+    const T = this.to ||= to.clone(), own = this.own ||= new V3(); r.copy(T).invert().premultiply(to); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); { const s = Math.hypot(r.x, r.y, r.z), t = 2 * Math.atan2(s, r.w); lead.set(r.x, r.y, r.z).multiplyScalar(s > 1e-6 ? t / s / Math.max(dt, 0.004) : 0); if (lead.length() > 24) lead.setLength(24); own.lerp(lead, 0.6); T.copy(to); } lead.copy(own).multiplyScalar(firm * clamp(speed / 60, 0.2, 0.9));
+    for (let i = 0; i < n; i++) { r.copy(this.q).invert().premultiply(to); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); const s = Math.hypot(r.x, r.y, r.z), t = 2 * Math.atan2(s, r.w); a.set(r.x, r.y, r.z).multiplyScalar(s > 1e-6 ? t / s : 2); this.w.addScaledVector(a, k * k * h).sub(lead).multiplyScalar(Math.exp(-1.7 * k * h)).add(lead); const l = this.w.length(); if (l > this.most) this.w.multiplyScalar(this.most / l); if (l > 1e-5) this.q.premultiply(r.setFromAxisAngle(a.copy(this.w).divideScalar(l), Math.min(l, 60) * h)).normalize(); }
   }
   /** It ran into steel: it springs back, and for a moment the hand has little say. */
   bounce(k = 0.3, seconds = 0.15) { this.w.multiplyScalar(-k); this.weak = seconds; }
-  drag(k = 0.55) { this.w.multiplyScalar(k); this.weak = Math.max(this.weak, 0.05); }
+  drag(k = 0.55) { this.w.multiplyScalar(k); this.grip = Math.min(this.grip, 0.45); }
 }
 
 export class Hero {
@@ -56,12 +56,15 @@ export class Hero {
       // Two hands make a line, and that line is the weapon. Close together they say little, and then the wrist decides
       this.pair = (this.pair || 0) + ((this.both ? 1 : 0) - (this.pair || 0)) * (1 - Math.exp(-dt * 22)); const say = this.pair * clamp((L - 0.045) / 0.09, 0, 1) * clamp((near + 1) / 0.35, 0, 1); if (say > 0.002) d.copy(bend(d, dir, say));
     } else { this.both = false; this.pair = 0; this.squeezed = false; }
-    const to = frame(e, d), speed = W.swing[this.both ? 1 : 0]; if (this.fresh) { swing.q.copy(to); swing.w.set(0, 0, 0); swing.to = swing.own = null; this.p.copy(main.p); this.touch.clear(); } this.v.lerp(main.p.clone().sub(this.p).divideScalar(Math.max(dt, 0.004)), 0.65); this.p.copy(main.p); swing.step(dt, to, speed); this.aimed = new V3(0, 1, 0).applyQuaternion(to); this.gone = this.touch.hold(this, dt, this.id !== 'shard');
-    this.dir = new V3(0, 1, 0).applyQuaternion(swing.q); this.edge = new V3(1, 0, 0).applyQuaternion(swing.q); this.weapon.position.copy(this.p); this.weapon.quaternion.copy(swing.q); for (const s of this.samples) { s.was.copy(s.now); s.now.copy(this.p).addScaledVector(this.dir, s.l); if (this.fresh) s.was.copy(s.now); }
+    const to = frame(e, d), speed = W.swing[this.both ? 1 : 0]; swing.most = 27 - 3 * W.heft; if (this.fresh) { swing.q.copy(to); swing.w.set(0, 0, 0); swing.to = swing.own = null; this.p.copy(main.p); this.touch.clear(); } this.v.lerp(main.p.clone().sub(this.p).divideScalar(Math.max(dt, 0.004)), 0.65); this.p.copy(main.p); swing.step(dt, to, speed); this.aimed = new V3(0, 1, 0).applyQuaternion(to); this.gone = this.touch.hold(this, dt, this.id !== 'shard');
+    this.lie(); for (const s of this.samples) { s.was.copy(s.now); s.now.copy(this.p).addScaledVector(this.dir, s.l); if (this.fresh) s.was.copy(s.now); }
     this.a0 = this.fresh ? null : this.a; this.b0 = this.fresh ? null : this.b; this.a = this.p.clone().addScaledVector(this.dir, W.parry[0]); this.b = this.p.clone().addScaledVector(this.dir, W.length); this.tipV = this.at(W.length); const was = this.speed; this.speed = this.tipV.length(); if (this.speed > 3 && was <= 3) { this.cutId++; this.landed = false; this.C.on('swish', this, this.speed); } if (was > 3 && this.speed <= 3) this.idle = this.landed ? 9 : 0; this.fresh = false;
     if (this.form < 1) { this.form = Math.min(1, this.form + dt / 1.1); this.weapon.material.uniforms.uForm.value = this.form; } this.trail?.step(dt, this.p.clone().addScaledVector(this.dir, 0.35), this.b, this.id === 'shard' ? clamp((this.speed - 3.5) / 9, 0, 1) : 0);
     if (this.shield) { this.shield.visible = off.ok; if (off.ok) { const n = new V3(0, -1, 0).applyQuaternion(off.q), u = new V3(0, 0, -1).applyQuaternion(off.q), k = 1 - Math.exp(-dt * 26); this.shieldN = (this.shieldN || n.clone()).lerp(n, k).normalize(); this.shieldU = (this.shieldU || u.clone()).lerp(u, k); this.shieldU.addScaledVector(this.shieldN, -this.shieldU.dot(this.shieldN)).normalize(); this.shield.position.copy(off.p).addScaledVector(this.shieldN, 0.075); this.shield.quaternion.setFromRotationMatrix(M.makeBasis(this.shieldU.clone().cross(this.shieldN), this.shieldU, this.shieldN)); this.shield.normal = this.shieldN; } }
   }
+  lie() { const { swing } = this; this.dir = new V3(0, 1, 0).applyQuaternion(swing.q); this.edge = new V3(1, 0, 0).applyQuaternion(swing.q); this.weapon.position.copy(this.p); this.weapon.quaternion.copy(swing.q); }
+  /** It has just met something: it stops there at once, and is not seen inside it first. */
+  settle() { this.touch.hold(this, 0, this.id !== 'shard'); this.lie(); for (const s of this.samples) s.now.copy(this.p).addScaledVector(this.dir, s.l); this.a = this.p.clone().addScaledVector(this.dir, this.W.parry[0]); this.b = this.p.clone().addScaledVector(this.dir, this.W.length); }
   /** How fast the weapon moves `l` metres from the grip. */
   at(l) { return this.swing.w.clone().cross(this.dir.clone().multiplyScalar(l)).add(this.v); }
 
@@ -107,5 +110,16 @@ export class Trail {
   }
   clear(glow) { this.list.length = 0; if (glow) this.mesh.material.uniforms.uLight.value.set(...glow); this.mesh.visible = false; }
   step(dt, a, b, k) { for (const s of this.list) s.k *= Math.exp(-dt * 13); this.list.unshift({ a: a.clone(), b: b.clone(), m: a.clone().lerp(b, 0.8), k }); if (this.list.length > this.n) this.list.pop(); const P = this.mesh.geometry.attributes.position, G = this.mesh.geometry.attributes.glow; let top = 0; for (let i = 0; i < this.n; i++) { const s = this.list[Math.min(i, this.list.length - 1)], f = 1 - i / (this.n - 1); [s.a, s.m, s.b].forEach((v, j) => { P.setXYZ(i * 3 + j, v.x, v.y, v.z); G.setX(i * 3 + j, j === 1 ? s.k * f * 0.6 : 0); }); top = Math.max(top, s.k); } P.needsUpdate = G.needsUpdate = true; this.mesh.visible = top > 0.02; }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
+}
+
+/** Light round an opponent's blade, always turned towards you, so that you can see it even when it points straight at your eyes. It swells while he draws back: that is the warning. */
+export class Halo {
+  constructor() {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.Float32BufferAttribute([-1, 0, 1, 0, -1, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 1, 3, 2]);
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uTone: { value: new V3() }, uK: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: 'varying vec2 vUv; uniform vec3 uTone; uniform float uK; void main() { float x = abs( vUv.x ), y = vUv.y, k = ( pow( 1.0 - x, 2.0 ) * 0.75 + smoothstep( 0.30, 0.0, x ) * 0.45 ) * smoothstep( 0.0, 0.10, y ) * smoothstep( 1.0, 0.93, y ) * uK; gl_FragColor = vec4( uTone * k, k * 0.55 ); }' })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 12; this.mesh.visible = false;
+  }
+  /** a, b: grip and point; eye: yours; k: how strong. */
+  set(a, b, eye, tone, k) { this.mesh.visible = k > 0.02; if (!this.mesh.visible) return; const d = b.clone().sub(a), side = d.clone().cross(eye.clone().sub(a)), l = side.length(); if (l < 1e-4) return; side.multiplyScalar((0.055 + 0.075 * k) / l); const e = b.clone().addScaledVector(d, 0.05), P = this.mesh.geometry.attributes.position; [a.clone().sub(side), a.clone().add(side), e.clone().sub(side), e.clone().add(side)].forEach((v, i) => P.setXYZ(i, v.x, v.y, v.z)); P.needsUpdate = true; this.mesh.material.uniforms.uTone.value.set(...tone); this.mesh.material.uniforms.uK.value = k; }
   dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
