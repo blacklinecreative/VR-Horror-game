@@ -112,6 +112,8 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [Grunts - Male](https://freesound.org/people/Huminaatio/sounds/159388/) | Huminaatio | effort, hurt |
 | [swing blood splatter](https://freesound.org/people/minian89/sounds/195952/) | minian89 | flesh |
 | [Knife Sounds](https://freesound.org/people/EagleStealthTeam/sounds/209700/) | EagleStealthTeam | grind |
+| [Ice 10](https://freesound.org/people/JarredGibb/sounds/263910/) | JarredGibb | burn |
+| [Ice 6](https://freesound.org/people/JarredGibb/sounds/263918/) | JarredGibb | burn |
 | [Footsteps in Sand](https://freesound.org/people/kessir/sounds/264124/) | kessir | sand |
 | [Sword swing](https://freesound.org/people/Angrycrazii/sounds/277322/) | Angrycrazii | swing |
 | [sword-clash-01](https://freesound.org/people/Vehicle/sounds/319599/) | Vehicle | clash |
@@ -197,6 +199,7 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [body falling on rug](https://freesound.org/people/Futuretechman/sounds/514299/) | Futuretechman | fall |
 | [Sword , blade ring and scrape](https://freesound.org/people/Iridiuss/sounds/519413/) | Iridiuss | grind |
 | [arrow .hits target](https://freesound.org/people/cyoung510/sounds/521242/) | cyoung510 | stick |
+| [Fireball Woosh ](https://freesound.org/people/quedicemipez/sounds/522705/) | quedicemipez | burn |
 | [Blood Gore Slime Squish](https://freesound.org/people/EminYILDIRIM/sounds/535354/) | EminYILDIRIM | flesh |
 | [Bow Impact](https://freesound.org/people/EminYILDIRIM/sounds/536066/) | EminYILDIRIM | shield |
 | [war horn](https://freesound.org/people/adharca/sounds/539956/) | adharca | horn |
@@ -255,7 +258,6 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [Cello Section - tight pizzicato - C4 (pizzT C3 v2 RR2](https://freesound.org/people/Samulis/sounds/372753/) | Samulis | pizz |
 | [Glockenspiel - C5 (glock medium C5](https://freesound.org/people/Samulis/sounds/373364/) | Samulis | bell, glass |
 | [Pot of Water Boiling](https://freesound.org/people/axiologus/sounds/380828/) | axiologus | stew |
-| [Clock ticking](https://freesound.org/people/csnmedia/sounds/381175/) | csnmedia | clock |
 | [Wing Flap 1](https://freesound.org/people/_stubb/sounds/389634/) | _stubb | flap |
 | [FX 017 sword swing 3](https://freesound.org/people/d00121058/sounds/390775/) | d00121058 | whoosh |
 | [FX 016 sword swing 2](https://freesound.org/people/d00121058/sounds/390776/) | d00121058 | whoosh |

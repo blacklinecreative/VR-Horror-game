@@ -9,12 +9,12 @@ export function slerp(a, b, k) { const c = clamp(dot(a, b), -1, 1), t = Math.aco
 /** from and to: distances from the grip along the weapon. kind: edge cuts, point stabs, blunt only bruises.
  *  swing: how quickly the head of the weapon follows the hand, one-handed and two-handed. heft: weight that lands in a blow. */
 export const WEAPONS = {
-  shard: { name: 'Shardblade', line: 'As long as you are tall, and light as air. It cuts anything but Shardplate.', length: 1.46, tail: 0.33, heft: 1.7, swing: [27, 42], hands: 2, gap: 0.2, parts: [{ from: 0.18, to: 1.38, kind: 'edge', deep: 1.35 }, { from: 1.38, to: 1.46, kind: 'point', deep: 1.35 }], parry: [0.04, 1.15], reach: 1.05 },
-  sword: { name: 'Sword and shield', line: 'Quick, and the shield stops almost anything.', grip: [0, 0], length: 0.84, tail: 0.13, heft: 1.0, swing: [34, 42], hands: 1, shield: true, parts: [{ from: 0.12, to: 0.80, kind: 'edge' }, { from: 0.80, to: 0.84, kind: 'point' }], parry: [0.04, 0.6], reach: 0.70 },
-  longsword: { name: 'Longsword', line: 'Two hands, long reach, cuts and stabs. Use the grip button on both hands.', length: 1.06, tail: 0.28, heft: 1.35, swing: [24, 40], hands: 2, gap: 0.19, parts: [{ from: 0.16, to: 1.01, kind: 'edge' }, { from: 1.01, to: 1.06, kind: 'point' }], parry: [0.04, 0.75], reach: 0.88 },
-  spear: { name: 'Spear', line: 'Keeps him away. Stab with the point; the shaft can block.', length: 1.22, tail: 0.85, heft: 1.25, swing: [15, 32], hands: 2, gap: 0.55, lead: true, parts: [{ from: 1.0, to: 1.16, kind: 'edge', weak: 0.55 }, { from: 1.16, to: 1.22, kind: 'point' }, { from: 0.1, to: 0.98, kind: 'blunt' }], parry: [-0.6, 0.95], reach: 1.08 },
-  halberd: { name: 'Halberd', line: 'Slow and heavy. A full swing caves armour in.', length: 1.24, tail: 0.75, heft: 2.5, swing: [10, 25], hands: 2, gap: 0.5, lead: true, parts: [{ from: 0.86, to: 1.06, kind: 'edge', deep: 1.25 }, { from: 1.12, to: 1.24, kind: 'point' }, { from: 0.1, to: 0.84, kind: 'blunt' }], parry: [-0.5, 0.82], reach: 0.98 },
-  lance: { name: 'Lance', line: 'Very long and heavy. Tuck it under your arm and let him run onto it.', length: 2.0, tail: 0.8, heft: 3.0, swing: [7, 19], hands: 2, gap: 0.42, lead: true, parts: [{ from: 1.84, to: 2.0, kind: 'point', deep: 1.4 }, { from: 0.35, to: 1.82, kind: 'blunt' }], parry: [-0.5, 1.6], reach: 1.8 },
+  shard: { name: 'Shardblade', line: 'As long as you are tall, and light as air. It cuts anything but Shardplate.', length: 1.46, tail: 0.33, heft: 1.7, swing: [52, 66], hands: 2, gap: 0.2, parts: [{ from: 0.18, to: 1.38, kind: 'edge', deep: 1.35 }, { from: 1.38, to: 1.46, kind: 'point', deep: 1.35 }], parry: [0.04, 1.15], reach: 1.05 },
+  sword: { name: 'Sword and shield', line: 'Quick, and the shield stops almost anything.', grip: [0, 0], length: 0.84, tail: 0.13, heft: 1.0, swing: [46, 50], hands: 1, shield: true, parts: [{ from: 0.12, to: 0.80, kind: 'edge' }, { from: 0.80, to: 0.84, kind: 'point' }], parry: [0.04, 0.6], reach: 0.70 },
+  longsword: { name: 'Longsword', line: 'Two hands, long reach, cuts and stabs. Use the grip button on both hands.', length: 1.06, tail: 0.28, heft: 1.35, swing: [34, 52], hands: 2, gap: 0.19, parts: [{ from: 0.16, to: 1.01, kind: 'edge' }, { from: 1.01, to: 1.06, kind: 'point' }], parry: [0.04, 0.75], reach: 0.88 },
+  spear: { name: 'Spear', line: 'Keeps him away. Stab with the point; the shaft can block.', length: 1.22, tail: 0.85, heft: 1.25, swing: [22, 42], hands: 2, gap: 0.55, lead: true, parts: [{ from: 1.0, to: 1.16, kind: 'edge', weak: 0.55 }, { from: 1.16, to: 1.22, kind: 'point' }, { from: 0.1, to: 0.98, kind: 'blunt' }], parry: [-0.6, 0.95], reach: 1.08 },
+  halberd: { name: 'Halberd', line: 'Slow and heavy. A full swing caves armour in.', length: 1.24, tail: 0.75, heft: 2.5, swing: [14, 32], hands: 2, gap: 0.5, lead: true, parts: [{ from: 0.86, to: 1.06, kind: 'edge', deep: 1.25 }, { from: 1.12, to: 1.24, kind: 'point' }, { from: 0.1, to: 0.84, kind: 'blunt' }], parry: [-0.5, 0.82], reach: 0.98 },
+  lance: { name: 'Lance', line: 'Very long and heavy. Tuck it under your arm and let him run onto it.', length: 2.0, tail: 0.8, heft: 3.0, swing: [10, 24], hands: 2, gap: 0.42, lead: true, parts: [{ from: 1.84, to: 2.0, kind: 'point', deep: 1.4 }, { from: 0.35, to: 1.82, kind: 'blunt' }], parry: [-0.5, 1.6], reach: 1.8 },
   bow: { name: 'Bow', line: 'Reach over your shoulder for an arrow, set it on the string, pull and let go.', length: 0.72, tail: 0.72, heft: 0.5, swing: [40, 40], hands: 2, bow: true, parts: [{ from: -0.6, to: 0.6, kind: 'blunt' }], parry: [-0.6, 0.6], reach: 6 },
 };
 export const ARROW = { length: 0.76, heft: 0.068, speed: 30, parts: [{ from: 0.72, to: 0.76, kind: 'point' }] };
@@ -28,10 +28,10 @@ export const KIND = { SKIN: 0, CLOTH: 1, LEATHER: 2, MAIL: 3, PLATE: 4 };
 export function blow({ heft, part, speed, slide = 0, align = 1, kind, bone, wound = 0, seconds = 0 }) {
   const place = placeOf(bone), hard = heft * speed * speed * 0.5, blunt = hard * (part.kind === 'blunt' ? 1 : 0.55); let cut = 0, dent = 0, through = false;
   if (part.kind !== 'blunt') { const keen = align ** 2 * (part.deep || 1) * (part.weak || 1), power = part.kind === 'edge' ? hard * keen + Math.min(slide, 6) * 0.5 * align : heft * (speed * 3.5 + (speed > 12 ? speed * speed * 0.35 : 0)) * keen;
-    const need = [1.2, 2.6, 4, part.kind === 'point' ? 9 : 48, part.kind === 'point' ? 34 : 88][kind] ?? 3; if (power > need) { cut = Math.min(1.4, (power - need) / 42); through = cut > 0.12; } }
+    const need = ([1.2, 2.6, 4, part.kind === 'point' ? 9 : 48, part.kind === 'point' ? 34 : 88][kind] ?? 3) * (bone === 'neck_01' && kind === KIND.MAIL ? 0.5 : 1); if (power > need) { cut = Math.min(1.4, (power - need) / 42); through = cut > 0.12; } }
   if (kind === KIND.PLATE) dent = clamp((blunt * (part.deep ? 1.5 : 1.2) - 1.2) / 26, 0, 1);
   const bruise = clamp((blunt - 2.5) / 30, 0, 1) * [1, 0.85, 0.85, 0.65, 0.42][kind]; let damage = (cut * 34 + bruise * 15) * place.worth; if (cut > 0 && wound > 0) damage *= 1 + 0.9 * wound; // an open wound is the best place to hit again
-  return { cut, dent, bruise, damage: Math.min(damage, 95), through, hard, stagger: clamp(blunt / 26 + cut * 0.5, 0, 1.5), sever: part.kind === 'edge' && !!place.limb && kind !== KIND.PLATE && cut * (place.limb === 'leg' ? 0.8 : 1) * (part.deep || 1) > (kind === KIND.MAIL ? 0.62 : 0.5) + place.thick * 2.2 - wound * 0.25, neck: part.kind === 'edge' && bone === 'neck_01' && kind !== KIND.PLATE && cut > 0.75, place: place.name };
+  return { cut, dent, bruise, damage: Math.min(damage, 95), through, hard, stagger: clamp(blunt / 26 + cut * 0.5, 0, 1.5), sever: part.kind === 'edge' && !!place.limb && kind !== KIND.PLATE && cut * (place.limb === 'leg' ? 0.8 : 1) * (part.deep || 1) > (kind === KIND.MAIL ? 0.62 : 0.5) + place.thick * 2.2 - wound * 0.25, neck: part.kind === 'edge' && bone === 'neck_01' && kind !== KIND.PLATE && cut > 0.35, place: place.name };
 }
 /** Speed of a blade's edge meeting a body, sorted into "into it", "along it" and how well the edge leads. */
 export function meet(velocity, normal, blade, edge, kind) { const v = len(velocity), d = v ? unit(velocity) : [0, 0, 0], into = Math.max(0, -dot(velocity, normal)); if (kind === 'point') return { speed: Math.max(0, dot(velocity, blade)), slide: 0, align: clamp(dot(d, blade), 0, 1) }; const flat = Math.abs(dot(d, cross(blade, edge))); return { speed: into * 0.7 + v * 0.3, slide: Math.abs(dot(velocity, blade)), align: clamp(1.12 - flat * 1.1, 0, 1) }; }
@@ -42,7 +42,7 @@ export function meet(velocity, normal, blade, edge, kind) { const v = len(veloci
 export const SECTIONS = { helm: 'Helm', chest: 'Breastplate', skirt: 'Belt plate', shoulder_l: 'Left shoulder', shoulder_r: 'Right shoulder', arm_l: 'Left arm', arm_r: 'Right arm', thigh_l: 'Left thigh', thigh_r: 'Right thigh', shin_l: 'Left shin', shin_r: 'Right shin' };
 export function sectionOf(bone) { const s = bone.match(/_([lr])$/)?.[1], b = bone.replace(/_[lr]$/, ''); return { head: 'helm', neck_01: 'helm', spine_03: 'chest', spine_02: 'chest', spine_01: 'skirt', pelvis: 'skirt', clavicle: `shoulder_${s}`, upperarm: `shoulder_${s}`, lowerarm: `arm_${s}`, hand: `arm_${s}`, thigh: `thigh_${s}`, calf: `shin_${s}`, foot: `shin_${s}` }[b] || 'chest'; }
 export class Plate {
-  constructor(strength = 1) { this.of = strength; this.left = Object.fromEntries(Object.keys(SECTIONS).map((k) => [k, { helm: 2.4, chest: 3.2, skirt: 2.8 }[k] ? { helm: 2.4, chest: 3.2, skirt: 2.8 }[k] * strength : 2.5 * strength])); this.full = { ...this.left }; }
+  constructor(strength = 1) { this.of = strength; this.left = Object.fromEntries(Object.keys(SECTIONS).map((k) => [k, { helm: 1.7, chest: 3.2, skirt: 2.8 }[k] ? { helm: 1.7, chest: 3.2, skirt: 2.8 }[k] * strength : 2.5 * strength])); this.full = { ...this.left }; }
   has(bone) { return this.left[sectionOf(bone)] > 0; }
   /** hard: the weight of the blow (see blow()). Returns what became of the piece: 'none', 'scar', 'crack' or 'shatter'. */
   hit(bone, hard) { const k = sectionOf(bone); if (this.left[k] <= 0) return { section: k, state: 'none', left: 0 }; const cost = hard < 6 ? 0 : clamp(0.45 + hard / 90, 0.5, 1.35); if (!cost) return { section: k, state: 'glance', left: this.left[k] / this.full[k] }; this.left[k] = Math.max(0, this.left[k] - cost); if (this.left[k] < 0.12) this.left[k] = 0; const part = this.left[k] / this.full[k]; return { section: k, state: part === 0 ? 'shatter' : part < 0.70 ? 'crack' : 'scar', left: part }; }
@@ -54,9 +54,10 @@ export class Plate {
 
 /** Guards of the old fencing books. hand: where the main hand is, dir: where the weapon points, twist and lean: of the chest. */
 export const GUARDS = {
-  // hurt: the point drops and the hand sinks to the hip. one: what is left when only one arm is.
-  hurt: { hand: [-0.27, 0.98, 0.26], dir: [0.10, -0.42, 0.90], twist: -0.35, lean: 0.20 }, one: { hand: [-0.24, 1.17, 0.38], dir: [0.20, 0.66, 0.72], twist: -0.55, lean: 0.12 }, oneHigh: { hand: [-0.32, 1.56, 0.10], dir: [0.04, 0.80, -0.55], twist: -0.45, lean: 0.08 },
-  plough: { hand: [-0.16, 1.10, 0.36], dir: [0.16, 0.62, 0.77], twist: -0.35, lean: 0.10 }, roof: { hand: [-0.27, 1.52, 0.14], dir: [0.05, 0.86, -0.42], twist: -0.55, lean: 0.06 }, ox: { hand: [-0.24, 1.66, 0.20], dir: [0.22, -0.10, 0.96], twist: -0.5, lean: 0.10 }, fool: { hand: [-0.10, 0.98, 0.34], dir: [0.14, -0.48, 0.86], twist: -0.2, lean: 0.14 }, tail: { hand: [-0.34, 1.02, -0.04], dir: [-0.25, -0.45, -0.82], twist: -0.85, lean: 0.12 }, long: { hand: [-0.10, 1.26, 0.52], dir: [0.10, 0.12, 0.98], twist: -0.15, lean: 0.08 },
+  // hurt: thrown off balance, but the blade stays between him and you. one: what is left when only one arm is.
+  hurt: { hand: [-0.25, 1.10, 0.30], dir: [0.24, 0.50, 0.83], twist: -0.30, lean: 0.17 }, one: { hand: [-0.24, 1.17, 0.38], dir: [0.20, 0.66, 0.72], twist: -0.55, lean: 0.12 }, oneHigh: { hand: [-0.32, 1.56, 0.10], dir: [0.04, 0.80, -0.55], twist: -0.45, lean: 0.08 },
+  plough: { hand: [-0.16, 1.10, 0.36], dir: [0.16, 0.62, 0.77], twist: -0.35, lean: 0.10 }, roof: { hand: [-0.27, 1.52, 0.14], dir: [0.05, 0.86, -0.42], twist: -0.55, lean: 0.06 }, ox: { hand: [-0.24, 1.66, 0.20], dir: [0.22, -0.10, 0.96], twist: -0.5, lean: 0.10 }, fool: { hand: [-0.10, 0.98, 0.34], dir: [0.14, -0.48, 0.86], twist: -0.2, lean: 0.14 }, tail: { hand: [-0.34, 1.02, -0.04], dir: [-0.25, -0.45, -0.82], twist: -0.85, lean: 0.12 }, long: { hand: [-0.10, 1.22, 0.46], dir: [0.10, 0.40, 0.91], twist: -0.15, lean: 0.08 },
+  roofLeft: { hand: [0.12, 1.50, 0.22], dir: [-0.10, 0.88, -0.36], twist: 0.40, lean: 0.06 }, ploughLeft: { hand: [0.06, 1.10, 0.38], dir: [-0.20, 0.64, 0.74], twist: 0.22, lean: 0.10 },
   shield: { hand: [-0.34, 1.12, 0.20], dir: [0.16, 0.80, 0.52], twist: 0.35, lean: 0.12 }, high: { hand: [-0.32, 1.56, 0.02], dir: [-0.05, 0.72, -0.60], twist: 0.2, lean: 0.08 }, pike: { hand: [-0.28, 1.12, 0.05], dir: [0.20, 0.16, 0.96], twist: -0.75, lean: 0.12 }, pikeHigh: { hand: [-0.26, 1.46, 0.02], dir: [0.18, -0.02, 0.98], twist: -0.75, lean: 0.08 }, bow: { hand: [0.12, 1.42, 0.55], dir: [0.0, 0.99, 0.05], twist: -1.0, lean: 0.0 },
 };
 /** Strikes. start: the wind-up. aim: which part is attacked. travel: which way the head of the weapon moves as it lands (+x is the fighter's left). */
@@ -76,31 +77,54 @@ export const STRIKES = {
   sweep: { name: 'Sweep', start: { hand: [-0.40, 1.24, -0.06], dir: [-0.88, 0.18, -0.40], twist: -1.0, lean: 0.05 }, travel: [0.99, -0.05, 0.1], aim: 'ribs', end: { hand: [0.30, 1.12, 0.26], dir: [0.92, -0.05, 0.38], twist: 0.7, lean: 0.12 } },
 };
 export const STYLES = {
-  sword: { guards: ['shield', 'high'], strikes: ['wrath', 'crown', 'middle', 'wrathLeft', 'leg', 'thrust', 'under'], pace: 1 }, longsword: { guards: ['plough', 'roof', 'ox', 'fool', 'tail', 'long'], strikes: ['wrath', 'wrathLeft', 'crown', 'middle', 'middleLeft', 'under', 'underLeft', 'across', 'leg', 'thrust', 'thrustHigh'], pace: 1.05 },
-  shard: { guards: ['roof', 'plough', 'tail', 'ox', 'long'], strikes: ['wrath', 'wrathLeft', 'middle', 'middleLeft', 'across', 'under', 'underLeft', 'crown', 'leg', 'thrust', 'thrustHigh'], pace: 1.12 },
-  spear: { guards: ['pike', 'pikeHigh'], strikes: ['thrust', 'thrustHigh', 'thrustLow', 'thrust', 'sweep'], pace: 0.95 }, halberd: { guards: ['pike', 'roof', 'tail'], strikes: ['crown', 'wrath', 'sweep', 'thrust', 'leg'], pace: 1.3 }, lance: { guards: ['pike'], strikes: ['thrust', 'thrustHigh', 'thrustLow'], pace: 1.25 }, bow: { guards: ['bow'], strikes: [], pace: 1 },
+  sword: { guards: ['shield', 'high'], strikes: ['wrath', 'crown', 'middle', 'wrathLeft', 'leg', 'thrust', 'under'], pace: 1 }, longsword: { guards: ['plough', 'roof', 'ploughLeft', 'ox', 'roofLeft', 'long'], strikes: ['wrath', 'wrathLeft', 'crown', 'middle', 'middleLeft', 'under', 'underLeft', 'across', 'leg', 'thrust', 'thrustHigh'], pace: 1.05 },
+  shard: { guards: ['roof', 'plough', 'roofLeft', 'ploughLeft', 'ox', 'long'], strikes: ['wrath', 'wrathLeft', 'middle', 'middleLeft', 'across', 'under', 'underLeft', 'crown', 'leg', 'thrust', 'thrustHigh'], pace: 1.12 },
+  spear: { guards: ['pike', 'pikeHigh'], strikes: ['thrust', 'thrustHigh', 'thrustLow', 'thrust', 'sweep'], pace: 0.95 }, halberd: { guards: ['pike', 'roof'], strikes: ['crown', 'wrath', 'sweep', 'thrust', 'leg'], pace: 1.3 }, lance: { guards: ['pike'], strikes: ['thrust', 'thrustHigh', 'thrustLow'], pace: 1.25 }, bow: { guards: ['bow'], strikes: [], pace: 1 },
 };
 
 /** What each strike goes for, against where the other one's head and body are. `t`: { head, chest, hip, side } in the attacker's space; side points to their left. */
 export function target(aim, t, travel = [0, -1, 0]) { const s = travel[0] > 0 ? -1 : 1, lat = (k) => add([0, 0, 0], [s, 0, 0], k); return { head: add(t.head, lat(0.06)), crown: add(t.head, [0, 0.08, 0]), temple: add(t.head, lat(0.08)), ribs: add(mix(t.chest, t.hip, 0.4), lat(0.13)), arms: add(mix(t.chest, t.hip, 0.35), add(lat(0.22), [0, 0, -0.14])), thigh: add(t.hip, add(lat(0.13), [0, -0.30, 0])), chest: t.chest }[aim] || t.chest; }
 
-/** One strike as a path through the air. at(k), k from 0 to 1 over wind-up, blow and follow-through, returns { hand, dir, edge, twist, lean }. */
+/** A curve through points at given moments, with a given speed in each. */
+const curve = (p0, m0, p1, m1, T, u) => { const a = u * u, b = a * u, k0 = 2 * b - 3 * a + 1, k1 = (b - 2 * a + u) * T, k2 = 3 * a - 2 * b, k3 = (b - a) * T; return p0.map((x, i) => x * k0 + m0[i] * k1 + p1[i] * k2 + m1[i] * k3); };
+const NONE = { hand: [0, 0, 0], dir: [0, 0, 0], twist: 0, lean: 0 };
+
+/** One strike as a path through the air: from where the weapon is, back into the wind-up, round over the side it comes from, through
+ *  the target and out at the other end. The speed never drops to nothing on the way. at(s) returns { hand, dir, edge, twist, lean, phase }.
+ *  from: { hand, dir, edge, twist, lean }, vel: how fast each of these is moving when the strike begins. */
 export class Strike {
-  constructor(id, weapon, from, goal, times) { const S = STRIKES[id]; this.id = id; this.S = S; this.w = weapon; this.t = times; this.from = from; this.goal = goal; this.total = times[0] + times[1] + times[2]; this.aimAt(goal); }
-  aimAt(goal) { const { S, w } = this; this.goal = goal; const shoulder = [-0.16, 1.48, 0.06], out = sub(goal, shoulder);
-    if (S.thrust) { const d = unit(sub(goal, [-0.14, clamp(goal[1], 1.0, 1.5), 0.05])), hand = sub(goal, d.map((x) => x * (w.length - 0.06))), off = sub(hand, shoulder), L = len(off); this.hit = { hand: L > 0.62 ? add(shoulder, unit(off), 0.62) : hand, dir: d }; this.edge = [0, -1, 0]; return; }
+  constructor(id, weapon, from, goal, times, vel = NONE) { const S = STRIKES[id]; this.id = id; this.S = S; this.w = weapon; this.t = times; this.from = { edge: [0, -0.3, 1], ...from }; this.vel = vel; this.goal = goal; this.total = times[0] + times[1] + times[2]; const d = unit(from.dir), e = add(this.from.edge, d, -dot(this.from.edge, d)); this.flat0 = unit(cross(d, len(e) > 0.05 ? unit(e) : [d[1], d[2], d[0]])); this.aimAt(goal); }
+  aimAt(goal) {
+    const { S, w } = this; this.goal = goal; const shoulder = [-0.16, 1.48, 0.06], out = sub(goal, shoulder);
+    if (S.thrust) { const d = unit(sub(goal, [-0.14, clamp(goal[1], 1.0, 1.5), 0.05])), hand = sub(goal, d.map((x) => x * (w.length - 0.06))), off = sub(hand, shoulder), L = len(off); this.hit = { hand: L > 0.62 ? add(shoulder, unit(off), 0.62) : hand, dir: d }; this.edge = [0, -1, 0]; this.flat = unit(cross(d, this.edge)); return this.plan(); }
     // The head of the weapon trails the hand a little as it lands, and the hand sits behind the line of the cut
-    const v = unit(S.travel), sweet = w.length * (w.heft > 2 ? 0.93 : 0.74), flat = unit([out[0], out[1] * 0.75, out[2]]); let d = unit(add(add(flat, v, -0.30), [0, 0.10, 0])); let hand = sub(goal, d.map((x) => x * sweet)); const off = sub(hand, shoulder), L = len(off); if (L > 0.60) hand = add(shoulder, unit(off), 0.60); if (hand[2] < 0.24) { hand[2] = 0.24; d = unit(sub(goal, hand)); } this.hit = { hand, dir: d }; this.edge = unit(add(v, d, -dot(v, d))); }
-  /** Seconds from the start; phase: 0 wind-up, 1 blow, 2 recovery. */
+    const v = unit(S.travel), sweet = w.length * (w.heft > 2 ? 0.93 : 0.74), flat = unit([out[0], out[1] * 0.75, out[2]]); let d = unit(add(add(flat, v, -0.30), [0, 0.10, 0])); let hand = sub(goal, d.map((x) => x * sweet)); const off = sub(hand, shoulder), L = len(off); if (L > 0.60) hand = add(shoulder, unit(off), 0.60); if (hand[2] < 0.24) { hand[2] = 0.24; d = unit(sub(goal, hand)); }
+    this.hit = { hand, dir: d }; this.edge = unit(add(v, d, -dot(v, d))); this.flat = unit(cross(d, this.edge)); this.plan();
+  }
+  /** Lays out the points it goes through, and how fast. */
+  plan() {
+    const { S, hit, from } = this, [a, b, c] = this.t, pose = (g) => [...g.hand, ...unit(g.dir), g.twist, g.lean], tw = S.thrust ? 0.25 : S.end.twist * 0.55, K = [[0, pose(from)], [a, pose(S.start)]];
+    if (!S.thrust) { const h = add(mix(S.start.hand, hit.hand, 0.46), unit(S.travel), -0.05); K.push([a + b * 0.56, pose({ hand: h, dir: this.via(), twist: S.start.twist + (tw - S.start.twist) * 0.62, lean: S.start.lean + (0.2 - S.start.lean) * 0.5 })]); }
+    K.push([a + b, pose({ hand: hit.hand, dir: hit.dir, twist: tw, lean: 0.2 })], [a + b + c, pose(S.end)]); const last = K[K.length - 1];
+    // Where the weapon has to turn a long way round, it goes round the outside
+    for (let i = K.length - 2; i >= 0; i--) { const A = K[i], B = K[i + 1], d0 = A[1].slice(3, 6), d1 = B[1].slice(3, 6); if (dot(d0, d1) > 0.1) continue; const m = A[1].map((x, k) => (x + B[1][k]) / 2), side = Math.sign(i ? A[1][0] : B[1][0]) || -1, d = unit(add(slerp(d0, d1, 0.5), [side * 0.55, 0.30, 0])); m.splice(3, 3, ...d); K.splice(i + 1, 0, [(A[0] + B[0]) / 2, m]); }
+    const slope = (i) => K[i + 1][1].map((x, k) => (x - K[i][1][k]) / (K[i + 1][0] - K[i][0])), M = K.map((k, i) => { if (i === 0) return slope(0).map((x) => x * 0.12); if (k === last) return slope(i - 1).map((x) => x * 0.38); const A = slope(i - 1), B = slope(i), t0 = k[0] - K[i - 1][0], t1 = K[i + 1][0] - k[0];
+      if (Math.abs(k[0] - a) < 1e-6) { // over the top: slow, but moving, in a small loop to the outside, as an arm does when it turns back
+        const v = A.map((x, n) => x * 0.16 + B[n] * (S.thrust ? 0.16 : 0.24)), d = k[1].slice(3, 6), out = [Math.sign(k[1][0]) || -1, -0.35, 0]; let L = unit(cross(d, B.slice(3, 6))); if (dot(L, out) < 0) L = L.map((x) => -x); for (const n of [0, 1, 2]) { v[3 + n] += L[n] * (S.thrust ? 0.45 : 1.15); v[n] += L[n] * 0.16; } return v; }
+      if (S.thrust && Math.abs(k[0] - a - b) < 1e-6) return A.map((x) => x * 0.9); return A.map((x, n) => (x * t1 + B[n] * t0) / (t0 + t1)); });
+    this.K = K; this.M = M;
+  }
+  /** Seconds from the start; phase: 0 wind-up, 1 blow, 2 follow-through. */
   at(s) {
-    const [a, b, c] = this.t, { S, hit, from } = this;
-    if (s < a) { const k = smooth(s / a); return { hand: mix(from.hand, S.start.hand, k), dir: slerp(from.dir, S.start.dir, k), edge: this.edge, twist: from.twist + (S.start.twist - from.twist) * k, lean: from.lean + (S.start.lean - from.lean) * k, phase: 0 }; }
-    if (s < a + b) { const u = (s - a) / b, k = u * u * (1.6 - 0.6 * u), h = Math.min(1, u ** 1.35 * 1.06); const via = S.thrust ? null : this.via(); const dir = via ? (k < 0.5 ? slerp(S.start.dir, via, k * 2) : slerp(via, hit.dir, k * 2 - 1)) : slerp(S.start.dir, hit.dir, Math.min(1, k * 1.6)); return { hand: mix(S.start.hand, hit.hand, h), dir, edge: this.edge, twist: S.start.twist + ((S.thrust ? 0.25 : S.end.twist * 0.55) - S.start.twist) * h, lean: S.start.lean + (0.2 - S.start.lean) * h, phase: 1 }; }
-    const u = clamp((s - a - b) / c, 0, 1), k = S.thrust ? smooth(u * 1.2) : 1 - (1 - u) ** 2.6; const tw = S.thrust ? 0.25 : S.end.twist * 0.55; return { hand: mix(hit.hand, S.end.hand, k), dir: slerp(hit.dir, S.end.dir, k), edge: this.edge, twist: tw + (S.end.twist - tw) * k, lean: 0.2 + (S.end.lean - 0.2) * k, phase: 2 };
+    const { K, M, vel } = this, [a, b] = this.t, last = K[K.length - 1][0], x = clamp(s, 0, last); let i = 0; while (i < K.length - 2 && x >= K[i + 1][0]) i++; const T = K[i + 1][0] - K[i][0], p = curve(K[i][1], M[i], K[i + 1][1], M[i + 1], T, (x - K[i][0]) / T), go = x * Math.exp(-x * 9), dir = unit(add([p[3], p[4], p[5]], vel.dir, go)); // what was moving when it began runs out by itself
+    // The flat of the blade turns with the wrist during the wind-up; from then on the edge leads all the way round
+    let f = slerp(this.flat0, this.flat, smooth(x / (a * 0.92))); f = add(f, dir, -dot(f, dir)); const edge = len(f) > 0.05 ? cross(unit(f), dir) : this.edge; return { hand: add([p[0], p[1], p[2]], vel.hand, go), dir, edge, twist: p[6] + vel.twist * go, lean: p[7] + vel.lean * go, phase: s < a ? 0 : s < a + b ? 1 : 2 };
   }
   /** Halfway through a cut the weapon stands out to the side it comes from, so it travels in an arc and not straight through the fighter. */
   via() { const v = unit(this.S.travel), d = this.hit.dir; return unit(add(add([0, 0.25, 0], v, -1), d, 0.35)); }
 }
+/** Which strikes flow on from the end of another: a cut that ends on the left goes on from the left. */
+export function after(id, all) { const x = STRIKES[id]?.end.hand[0] || 0, y = STRIKES[id]?.end.hand[1] || 1.2, l = all.filter((k) => k !== id && len(sub(STRIKES[k].start.hand, [x, y + (y < 1.05 ? 0.25 : 0), 0.05])) < 0.58); return l.length ? l : all.filter((k) => k !== id); }
 
 // ---------- the opponent's mind ----------
 
@@ -110,10 +134,10 @@ export const SHARDBEARERS = [
   { name: 'The Highprince', plate: 1.15, blade: 0, look: { cloth: [0.035, 0.05, 0.14], steel: [0.09, 0.14, 0.34], trim: [1, 0.74, 0.32], glow: [0.40, 0.70, 1] } }, { name: 'The Black Shardbearer', plate: 1.35, blade: 2, look: { cloth: [0.17, 0.012, 0.018], steel: [0.085, 0.080, 0.095], trim: [0.95, 0.30, 0.16], glow: [1, 0.28, 0.16] } },
 ];
 export const LEVELS = [
-  { id: 'soldier', name: 'Man-at-arms', line: 'Strong but slow. You can see every blow coming.', wear: 'soldier', health: 80, see: 0.42, block: 0.42, wind: 0.78, blow: 0.27, rest: 0.85, wait: [1.5, 2.8], combo: 0.12, feint: 0, tire: 3, hurt: 0.7, size: 0.93, look: { cloth: [0.075, 0.07, 0.065], steel: [0.7, 0.68, 0.66], trim: [0.6, 0.55, 0.5] } },
-  { id: 'sergeant', name: 'Sergeant', line: 'Blocks more, and follows one blow with another.', wear: 'sergeant', health: 95, see: 0.33, block: 0.58, wind: 0.62, blow: 0.24, rest: 0.68, wait: [1.1, 2.2], combo: 0.3, feint: 0.05, tire: 4, hurt: 0.85, size: 0.94, look: { cloth: [0.10, 0.045, 0.03], steel: [0.55, 0.54, 0.54], trim: [0.7, 0.55, 0.35] } },
-  { id: 'knight', name: 'Knight', line: 'Full plate. Find the gaps, or hit hard enough to matter.', wear: 'knight', health: 105, see: 0.22, block: 0.76, wind: 0.50, blow: 0.21, rest: 0.55, wait: [0.8, 1.8], combo: 0.45, feint: 0.15, tire: 5, hurt: 1, size: 0.95, look: { cloth: [0.045, 0.05, 0.07], steel: [0.62, 0.63, 0.68], trim: [0.7, 0.55, 0.35] } },
-  { id: 'champion', name: 'The Black Champion', line: 'Fast, patient and cruel. Nobody has beaten him.', wear: 'champion', health: 120, see: 0.13, block: 0.92, wind: 0.40, blow: 0.18, rest: 0.44, wait: [0.6, 1.5], combo: 0.6, feint: 0.28, tire: 7, hurt: 1.15, size: 0.97, look: { cloth: [0.20, 0.018, 0.022], steel: [0.30, 0.30, 0.33], trim: [1, 0.62, 0.22] } },
+  { id: 'soldier', name: 'Man-at-arms', line: 'Strong but slow. You can see every blow coming.', wear: 'soldier', health: 80, see: 0.42, block: 0.42, wind: 0.78, blow: 0.37, rest: 0.85, wait: [1.5, 2.8], combo: 0.22, feint: 0, tire: 3, hurt: 0.7, size: 0.93, look: { cloth: [0.075, 0.07, 0.065], steel: [0.7, 0.68, 0.66], trim: [0.6, 0.55, 0.5] } },
+  { id: 'sergeant', name: 'Sergeant', line: 'Blocks more, and follows one blow with another.', wear: 'sergeant', health: 95, see: 0.33, block: 0.58, wind: 0.62, blow: 0.34, rest: 0.68, wait: [1.1, 2.2], combo: 0.4, feint: 0.05, tire: 4, hurt: 0.85, size: 0.94, look: { cloth: [0.10, 0.045, 0.03], steel: [0.55, 0.54, 0.54], trim: [0.7, 0.55, 0.35] } },
+  { id: 'knight', name: 'Knight', line: 'Full plate. Find the gaps, or hit hard enough to matter.', wear: 'knight', health: 105, see: 0.22, block: 0.76, wind: 0.50, blow: 0.30, rest: 0.55, wait: [0.8, 1.8], combo: 0.55, feint: 0.15, tire: 5, hurt: 1, size: 0.95, look: { cloth: [0.045, 0.05, 0.07], steel: [0.62, 0.63, 0.68], trim: [0.7, 0.55, 0.35] } },
+  { id: 'champion', name: 'The Black Champion', line: 'Fast, patient and cruel. Nobody has beaten him.', wear: 'champion', health: 120, see: 0.13, block: 0.92, wind: 0.40, blow: 0.27, rest: 0.44, wait: [0.6, 1.5], combo: 0.68, feint: 0.28, tire: 7, hurt: 1.15, size: 0.97, look: { cloth: [0.20, 0.018, 0.022], steel: [0.30, 0.30, 0.33], trim: [1, 0.62, 0.22] } },
 ];
 
 /** Decides; the body carries it out. `sense` each frame: { gap: metres between the two, reach: of the other's weapon, threat: null or { eta, id }, turn: allowed to attack, open: the other has just missed }. */
@@ -123,7 +147,7 @@ export class Brain {
   /** How far away he likes to stand. Never so far that the player would have to lunge. */
   distance(reach) { const own = 0.42 + WEAPONS[this.w].reach, his = 0.46 + reach; if (this.w === 'bow') return 4.5; return clamp(Math.min(own + 0.12, his + 0.1), 1.15, 2.1); }
   /** How hard a blow has to be to make him forget what he was doing. The good ones grit their teeth and swing anyway. */
-  get grit() { return 0.2 + this.L.block * 0.42; }
+  get grit() { return 0.28 + this.L.block * 0.5; }
   hurt(stagger) { if (stagger > this.grit) { this.stun = Math.max(this.stun, 0.22 + stagger * 0.42); this.state = 'stunned'; this.t = 0; } }
   /** His blow was stopped: he is open for a moment. */
   stopped(hard = 0.5) { this.state = 'stunned'; this.stun = (0.34 + 0.34 * hard) * (1.35 - this.L.block * 0.6); this.t = 0; }
@@ -133,24 +157,27 @@ export class Brain {
     const best = this.distance(sense.reach); this.far = sense.gap > 0.5 + sense.reach ? this.far + dt : 0; let want = best + (this.state === 'guard' && !sense.turn ? 0.35 : 0); if (this.far > 2.5) want = Math.min(want, 0.38 + sense.reach); // comes closer, so nobody has to run after him
     if (this.state === 'stunned') { this.stun -= dt; out.act = 'stunned'; out.back = 0.25; if (this.stun <= 0) { this.state = 'guard'; this.wait = 0.15 + this.r() * 0.5; this.t = 0; } return { ...out, want: want + 0.1, orbit: 0 }; }
     // Somebody swings at him: seen after a while, and then perhaps parried
-    const T = sense.threat; if (T && this.state !== 'attack') { if (this.seen?.id !== T.id) { const tired = this.tired / (L.tire + 1); this.seen = { id: T.id, t: 0, will: this.r() < L.block * (1 - tired * 0.45) * (this.state === 'recover' ? 0.25 + L.block * 0.6 : 1), late: L.see * (0.7 + this.r() * 0.6) }; } this.seen.t += dt; if (this.seen.will && this.seen.t > this.seen.late * 0.55) { this.state = 'parry'; this.t = 0; } } else if (!T) this.seen = null;
+    /* still drawing back: a good one breaks off and saves himself */ const T = sense.threat; if (T && (this.state !== 'attack' || sense.winding)) { if (this.seen?.id !== T.id) { const tired = this.tired / (L.tire + 1); this.seen = { id: T.id, t: 0, will: this.r() < L.block * (1 - tired * 0.45) * (this.state === 'recover' ? 0.45 + L.block * 0.5 : this.state === 'attack' ? 0.35 + L.block * 0.5 : 1), late: L.see * (0.7 + this.r() * 0.6) }; } this.seen.t += dt; if (this.seen.will && this.seen.t > this.seen.late * 0.3) { this.state = 'parry'; this.t = 0; } } else if (!T) this.seen = null;
     if (this.state === 'parry') { out.act = 'parry'; if (!T && this.t > 0.28) { this.state = 'guard'; this.t = 0; this.wait = (0.15 + this.r() * 0.7) * (1.5 - L.block); } return { ...out, want, orbit: 0 }; }
     if (this.state === 'riposte') { if (this.t > 0.16 && sense.turn && this.answer) { this.answer = false; return this.strike(sense, 0.72, want); } if (this.t > 0.16) { this.state = 'guard'; this.wait = 0.4 + this.r() * 0.7; this.t = 0; } return { act: 'parry', want, orbit: 0 }; }
     if (this.state === 'attack') return { act: 'attack', want: Math.max(0.95, best - 0.12), orbit: 0 };
-    if (this.state === 'recover') { if (this.t > this.rest) { if (sense.turn && this.r() < L.combo && this.chain < 3) return this.strike(sense, 0.78, want, true); this.chain = 0; this.state = 'guard'; this.t = 0; this.wait = L.wait[0] + this.r() * (L.wait[1] - L.wait[0]); } return { act: 'recover', want: best + 0.18, orbit: 0 }; }
+    if (this.state === 'recover') { if (this.flows && sense.turn) { this.flows = false; return this.strike(sense, 0.8, want, true); } if (this.t > this.rest) { this.chain = 0; this.state = 'guard'; this.t = 0; this.wait = L.wait[0] + this.r() * (L.wait[1] - L.wait[0]); } return { act: 'recover', want: best + 0.18, orbit: 0 }; }
     this.wait -= dt * (sense.open ? 2.2 : 1); if (this.wait <= 0 && sense.turn && sense.gap < best + 0.35 && this.style.strikes.length) return this.strike(sense, 1, want);
     return { act: 'guard', guard: this.guard, want, orbit: this.orbit };
   }
-  strike(sense, quick, want, chained = false) { const { L } = this; this.state = 'attack'; this.t = 0; this.chain = chained ? (this.chain || 0) + 1 : 0; const p = this.style.pace, all = this.style.strikes, id = this.pick(all.filter((k) => k !== this.last).length ? all.filter((k) => k !== this.last) : all); this.last = id; const feint = this.r() < L.feint && all.length > 3; return { act: 'attack', begin: id, feint: feint ? this.pick(all.filter((k) => k !== id)) : null, times: [L.wind * p * quick, L.blow * p, 0.30 * p], want: Math.max(0.95, want - 0.15), orbit: 0 }; }
-  finished() { this.state = 'recover'; this.t = 0; this.rest = this.L.rest * (0.7 + this.r() * 0.6) * this.style.pace; }
+  strike(sense, quick, want, chained = false) { const { L } = this; this.state = 'attack'; this.t = 0; this.chain = chained ? (this.chain || 0) + 1 : 0; const p = this.style.pace, all = this.style.strikes, rest = all.filter((k) => k !== this.last), id = this.pick(chained ? after(this.last, all) : rest.length ? rest : all); this.last = id; const feint = this.r() < L.feint && all.length > 3; return { act: 'attack', begin: id, feint: feint ? this.pick(all.filter((k) => k !== id)) : null, times: [L.wind * p * quick, L.blow * p, 0.40 * p], want: Math.max(0.95, want - 0.15), orbit: 0 }; }
+  finished() { this.state = 'recover'; this.t = 0; this.flows = (this.chain || 0) < 3 && this.r() < this.L.combo; this.rest = this.L.rest * (0.7 + this.r() * 0.6) * this.style.pace; }
 }
 
 /** Where to hold a weapon or a shield against a blade that is coming in. All in the defender's space. a, b: the incoming blade from grip to tip, v: how its tip moves. */
-export function parry(weapon, a, b, v, shield = false) {
+/** keep: remembers for the length of one parry whether it is made over the head or beside the body, and on which side, so that it does not change its mind. */
+export function parry(weapon, a, b, v, shield = false, keep = {}) {
   const tip = add(b, v, 0.05), mid = mix(a, tip, 0.72), side = clamp(mid[0], -0.42, 0.42), high = clamp(mid[1], 0.75, 1.95), inc = unit(sub(b, a));
   if (shield) return { p: [clamp(side, -0.18, 0.42), clamp(high - 0.02, 0.85, 1.72), 0.44], n: unit([side * 0.7, high > 1.5 ? 0.45 : 0, 1]) };
-  let d = cross(inc, [0, 0, 1]); if (len(d) < 0.25) d = [0, 1, 0]; d = unit(add(d, [0, 0, 0.22])); if (Math.abs(v[1]) > Math.abs(v[0]) * 1.2 && v[1] < 0) { d = unit([side > 0 ? 0.9 : -0.9, 0.38, 0.30]); const s = weapon.length * 0.42, p = [side, high + 0.02, 0.42]; return { hand: [clamp(p[0] - d[0] * s, -0.5, 0.42), clamp(p[1] - d[1] * s, 0.9, 1.85), 0.34], dir: d, edge: [0, 1, 0] }; }
-  if (d[1] < 0 && high > 1.0) d = d.map((x) => -x); if (high < 1.0) d = unit([d[0] * 0.3, -0.9, 0.35]); const s = weapon.length * 0.42, p = [side, high, 0.42]; return { hand: [clamp(p[0] - d[0] * s, -0.45, 0.42), clamp(p[1] - d[1] * s, 0.86, 1.8), 0.34], dir: d, edge: unit([Math.sign(side || 1), 0, 0.5]) };
+  keep.how ??= Math.abs(v[1]) > Math.abs(v[0]) * 1.2 && v[1] < 0 ? 'over' : high < 1.0 ? 'low' : 'beside'; keep.side ??= side > 0 ? 1 : -1; const s = weapon.length * 0.42, p = [side, high + 0.02, 0.42];
+  if (keep.how === 'over') { const d = unit([keep.side * 0.9, 0.38, 0.30]); return { hand: [clamp(p[0] - d[0] * s, -0.5, 0.42), clamp(p[1] - d[1] * s, 0.9, 1.85), 0.34], dir: d, edge: [0, 1, 0] }; }
+  let d = [inc[1], -inc[0], 0]; if (len(d) < 0.25) d = [0, 1, 0]; if (d[1] < 0) d = [-d[0], -d[1], 0]; d = unit(d); d = keep.how === 'low' ? unit([d[0] * 0.3, -0.9, 0.35]) : unit([clamp(d[0], -0.75, 0.75), Math.max(d[1], 0.45), 0.24]);
+  return { hand: [clamp(p[0] - d[0] * s, -0.45, 0.42), clamp(p[1] - d[1] * s, 0.86, 1.8), 0.34], dir: d, edge: unit([keep.side, 0, 0.5]) };
 }
 
 /** Closest points of two segments: { d, s, t } with s and t from 0 to 1. */

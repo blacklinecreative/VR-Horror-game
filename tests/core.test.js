@@ -326,6 +326,18 @@ test('every cut and thrust of an opponent goes through somebody who just stands 
     assert.ok(best < 0.2, `${id} with the ${k} misses by ${best.toFixed(2)} m`);
   }
 });
+test('a swing never freezes: it is always on its way, and flows into the next one', async () => {
+  const { STRIKES, Strike, GUARDS, STYLES, WEAPONS, after, vec } = await import('../js/duel-moves.js'), { Motion, alive } = await import('../js/duel-motion.js'), L = 1.46, tip = (q) => vec.add(q.hand, q.dir, L);
+  for (const g of ['plough', 'roof', 'roofLeft', 'ox']) for (const id of Object.keys(STRIKES)) { const m = new Motion(GUARDS[g]), S = new Strike(id, WEAPONS.shard, { hand: m.hand, dir: m.dir, edge: m.edge, twist: m.twist, lean: m.lean }, [0, 1.6, 1.5], [0.6, 0.34, 0.42]); let was = tip(S.at(0)), v0 = null, still = 0; for (let t = 0.01; t < S.total; t += 0.01) { const p = tip(S.at(t)), v = vec.sub(p, was).map((x) => x * 100); if (vec.len(v) < 0.12 && t > 0.1 && t < 0.94) still++; if (v0) assert.ok(vec.len(vec.sub(v, v0)) < 3.2, `${id} from ${g} jerks at ${t.toFixed(2)}`); v0 = v; was = p; } assert.ok(still <= 2, `${id} from ${g} stands still for ${still} hundredths`); }
+  // Taken over in the middle of a movement: the speed goes on
+  const m = new Motion(GUARDS.roof); for (let i = 0; i < 12; i++) m.follow(1 / 72, GUARDS.ploughLeft, 6); const S = new Strike('wrath', WEAPONS.shard, { hand: [...m.hand], dir: [...m.dir], edge: [...m.edge], twist: m.twist, lean: m.lean }, [0, 1.6, 1.5], [0.6, 0.34, 0.42], { hand: m.v, dir: m.dv, twist: m.tv, lean: m.lv }), v = vec.sub(S.at(0.002).hand, S.at(0).hand).map((x) => x * 500); assert.ok(vec.len(vec.sub(v, m.v)) < 0.25 && vec.len(m.v) > 0.2);
+  for (const id of STYLES.shard.strikes) for (const n of after(id, STYLES.shard.strikes)) assert.notEqual(n, id); assert.ok(after('wrath', STYLES.shard.strikes).every((k) => STRIKES[k].start.hand[0] > -0.3)); // ends on the left, goes on from the left
+  // A guard breathes, and the point is never on the ground in front of him
+  let far = 0, old = null; for (let t = 0; t < 4; t += 0.05) { const a = alive(GUARDS.plough, t); if (old) far += vec.len(vec.sub(tip(a), old)); old = tip(a); } assert.ok(far > 0.6); for (const s of ['shard', 'longsword', 'sword']) for (const g of STYLES[s].guards) assert.ok(GUARDS[g].dir[1] > -0.2, g); assert.ok(GUARDS.hurt.dir[1] > 0.3);
+});
+test('Shardblade or steel: the setting is kept, and the blade cuts to its very end', async () => {
+  const src = fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'); assert.match(src, /cuts: 'soul'/); assert.match(src, /next\('cuts', \['soul', 'sever'\]\)/); assert.match(src, /s\.part\.kind === 'point' && Math\.abs\(v\.dot\(H\.dir\)\)/); assert.doesNotMatch(src, /\/\/[^\n]*this\.status\.card\.follow/);
+});
 test('opponents never run', async () => { const src = fs.readFileSync(new URL('../js/duel-foe.js', import.meta.url), 'utf8'); assert.ok(+src.match(/WALK = ([\d.]+)/)[1] <= 1.1); });
 
 test('after a corner check no other room pulls the map away again', async () => {

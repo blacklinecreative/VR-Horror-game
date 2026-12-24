@@ -56,6 +56,7 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `tools/clouds.html`, `tools/bake_heights.py` | Make the sea of clouds below the palace, and prepare the ceiling paintings |
 | `js/security.js` | Guards, cameras, spotlights and lasers as pure maths, tested on their own |
 | `js/heist-data.js`, `js/heist-steps.js` | The jobs as plain lists, and every kind of thing a job can ask |
+| `js/duel-motion.js` | How an opponent's arms move: every movement has momentum and flows into the next |
 | `js/duel-touch.js` | Blades that bind and press, footprints and drag marks in the sand, and breath |
 | `js/duel-hands.js`, `js/duel-foe.js`, `js/duel-moves.js` | The player's body and the weight of a weapon, the opponent's body, and the sword forms, blows, plate and decisions |
 | `js/duel-body.js`, `js/duel-gear.js`, `js/duel-gore.js`, `js/duel-place.js`, `js/duel-view.js` | What the duel draws: armoured fighters, blades, blood and light, the arenas, and what you see when hurt |
