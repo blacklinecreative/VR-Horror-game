@@ -275,3 +275,22 @@ test('files lead from room to room, the last one says where the key is, and pick
     const p = k.places.nav.nodes[key.stand].p, seen = []; for (let i = 0; i < 14; i++) seen.push(...tick(k, 0.1, p, key.room, key)); assert.ok(seen.some((x) => x.type === 'key') && k.g.won); assert.deepEqual(k.g.update(0.1, still(p, key.room)), []);
   }
 });
+
+test('every recording is there, given away freely, and credited', async () => {
+  const { TAKES, LOOPS } = await import('../js/sound-list.js'), { ROOMS, FAR } = await import('../js/score.js'), src = JSON.parse(fs.readFileSync(new URL('../tools/sounds.json', import.meta.url))), credits = fs.readFileSync(new URL('../SOUNDS.md', import.meta.url), 'utf8');
+  const there = new Set(fs.readdirSync(new URL('../assets/sound/', import.meta.url))), need = [...Object.entries(TAKES).flatMap(([n, k]) => Array.from({ length: k }, (_, i) => `${n}${i + 1}.ogg`)), ...Object.keys(LOOPS).map((n) => `${n}.ogg`)];
+  for (const f of need) assert.ok(there.delete(f), f); assert.equal(there.size, 0, `not used: ${[...there]}`);
+  for (const [id, s] of Object.entries(src)) assert.equal(s.license, 'CC0-1.0', id); for (const m of credits.matchAll(/sounds\/(\d+)\//g)) assert.ok(src[m[1]]);
+  for (const l of Object.values(ROOMS)) for (const [n] of l) assert.ok(LOOPS[n], n); for (const l of Object.values(FAR)) for (const n of l) assert.ok(TAKES[n], n);
+  const looks = fs.readFileSync(new URL('../js/asylum.js', import.meta.url), 'utf8').match(/^  (\w+): \{ above/gm).map((l) => l.trim().split(':')[0]); for (const k of looks) assert.ok(ROOMS[k] && FAR[k], k);
+});
+
+test('the music follows the monster, and goes quiet before and after a fright', async () => {
+  const { mix, Score } = await import('../js/score.js'), away = { mode: 'away', armed: false, d: 99, tension: 0.5, key: false, quiet: 0 }, sum = (m) => m.bed + m.hunt + m.dread + m.close;
+  const calm = mix(away), far = mix({ ...away, mode: 'stalk', d: 8 }), near = mix({ ...away, mode: 'stalk', d: 1.2 }); assert.equal(calm.dread, 0); assert.equal(calm.close, 0); assert.ok(far.dread > 0 && far.close === 0); assert.ok(near.dread > far.dread && near.close > 0.35);
+  assert.ok(sum(mix({ ...away, armed: true })) < 0.15); assert.equal(sum(mix({ ...away, quiet: 1 })), 0); assert.ok(mix({ ...away, key: true }).hunt > 0.3); for (const m of [calm, far, near]) assert.ok(sum(m) < 1.8);
+  // The rising sound begins behind the player and stops the moment they turn round; nobody whispers while something is near or near a wall
+  const log = [], sound = { play: (n) => { log.push(n); return { stop: () => log.push(`stop ${n}`) }; }, layer() {} }, s = new Score(sound, () => 0.4), d = { mode: 'stalk', monster: { p: [0, 1], node: 0 }, open: () => true, patience: 1, limit: 5, tension: 0, safe: true }, e = { p: [0, 0], y: 1.6, look: [0, 0, -1], room: 'a' }, o = { d, e, room: 'a', look: 'ward', lamp: [0, 2, 0], at: (p, y) => [p[0], y, p[1]] };
+  s.time = 500; s.update(0.1, o); assert.ok(log.includes('rise') && log.includes('swell')); assert.ok(!log.includes('words')); d.patience = 0; s.update(0.1, o); assert.ok(log.includes('stop rise'));
+  d.mode = 'away'; d.monster = null; d.safe = false; s.update(3, o); assert.ok(!log.includes('words')); d.safe = true; s.update(3, o); assert.ok(log.includes('words'));
+});

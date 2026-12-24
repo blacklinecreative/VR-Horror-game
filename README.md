@@ -78,3 +78,7 @@ Run locally with `python3 -m http.server`, then open `http://localhost:8000/?des
 - Paintings: public domain images from the Art Institute of Chicago and The Metropolitan Museum of Art open access collections. Ceiling paintings by Giovanni Battista Tiepolo, from The Met.
 - The clouds below the palace are computed by `tools/clouds.html`; the skies above them are Poly Haven photographs.
 - [Three.js](https://threejs.org), MIT. Fonts carry their own licences in `assets/fonts/`.
+
+## Sounds
+
+The asylum plays real recordings from Freesound, all of them CC0. `SOUNDS.md` lists who recorded what. `tools/bake_sounds.py` cuts them. The music follows the monster (`js/score.js`): low while it is away, building as it closes in, silent just before and after a fright. The heartbeat that warns about walls is separate and always works.

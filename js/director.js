@@ -25,6 +25,9 @@ export class Director {
   }
   get tension() { return Math.min(1, this.time / 600 + this.leaks * 0.08 + this.pages * 0.07); }
 
+  /** How long it stands right behind the player before it strikes. */
+  get limit() { return between(6, 3.5, this.tension); }
+
   safeSpot(p) {
     const c = clearance(this.shape, p);
     return !c.outside && c.d >= SAFE && c.hazard >= SAFE && !this.openings.some((o) => toSegment(p, o) < SAFE);
@@ -100,7 +103,7 @@ export class Director {
     const hold = this.safe ? CLOSE : WAIT, pace = between(...PACE, this.tension) * dt;
     if (near > hold + 0.05) this.step(m, Math.min(pace, near - hold), e, out, 1);
     else if (near < hold - 0.3) this.step(m, pace, e, out, -1);
-    else if (this.safe) { this.patience += dt; if (this.patience > between(6, 3.5, this.tension)) return this.hit(out); }
+    else if (this.safe) { this.patience += dt; if (this.patience > this.limit) return this.hit(out); }
     else { m.took = (m.took || 0) + 2 * dt; this.hurt(2 * dt); if (m.took > 14) return this.vanish(out, this.pause()); if (this.time > (this.drained || 0)) { this.drained = this.time + 1.6; out.push({ type: 'drain', p: m.p }); } } // near a wall it only drains, without a fright
     if (this.time > this.breath && near < 8) { this.breath = this.time + (near < 2.6 ? 2.6 : 3.6); out.push({ type: 'breath', ...this.heard(e, m.p, m.node) }); }
   }
@@ -157,7 +160,7 @@ export class Director {
     const pick = (l) => l[Math.floor(this.random() * l.length)];
     if (this.time > this.nextNoise) {
       this.nextNoise = this.time + between(13, 6, this.tension) + this.random() * 9;
-      const away = this.nav.nodes.map((n, k) => k).filter((k) => this.nav.nodes[k].room && this.nav.nodes[k].room !== e.room && Number.isFinite(this.map.d[k])), k = away.length ? pick(away) : this.home; if (k >= 0) out.push({ type: 'noise', name: pick(['drip', 'drip', 'knock', 'clang', 'scrape', 'creak', 'moan', 'whisper', 'steps']), ...this.heard(e, this.nav.nodes[k].p, k) });
+      const away = this.nav.nodes.map((n, k) => k).filter((k) => this.nav.nodes[k].room && this.nav.nodes[k].room !== e.room && Number.isFinite(this.map.d[k])), k = away.length ? pick(away) : this.home; if (k >= 0) out.push({ type: 'noise', name: pick(['drip', 'drip', 'knock', 'clang', 'scrape', 'creak', 'moan', 'whisper', 'steps']), room: this.nav.nodes[k].room, ...this.heard(e, this.nav.nodes[k].p, k) });
     }
     if (this.time > this.nextShadow) {
       this.nextShadow = this.time + between(50, 26, this.tension) + this.random() * 25;

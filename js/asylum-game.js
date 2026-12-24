@@ -10,7 +10,7 @@ const clock = (t) => `${Math.floor(t / 60)} min ${Math.floor(t % 60)} s`;
 export class Game {
   constructor(app) {
     this.id = 'asylum'; this.name = 'the asylum'; this.title = 'The asylum'; this.app = app; this.fog = new THREE.FogExp2(0x070a08, 0.12);
-    this.surfaces = new Surfaces(app.renderer); this.surfaces.ready.then(() => { app.dirty = true; });
+    app.sound.record(true); this.surfaces = new Surfaces(app.renderer); this.surfaces.ready.then(() => { app.dirty = true; });
     this.world = new Asylum(this.surfaces); this.torch = new Flashlight(this.surfaces, app.settings.hand); this.round = new Round(app, this);
     this.extras = [this.torch.group, this.torch.dust, ...this.round.extras];
   }
@@ -37,7 +37,7 @@ export class Game {
     const { app } = this; app.menuOpen = true;
     if (how !== 'won') { app.go('dead'); return; }
     const t = this.round.goal.time; let best = null; try { best = +localStorage.getItem('asylum.best') || null; if (!best || t < best) localStorage.setItem('asylum.best', String(t)); } catch { /* not critical */ }
-    app.go('won', { time: t, best }); app.sound.play('unlock', null, { gain: 0.9 }); this.cheer = wall + 4500;
+    app.go('won', { time: t, best }); app.sound.play('unlock', null, { gain: 0.95, must: true }); this.cheer = wall + 7500;
   }
 
   screen(s, b, { map }) {
@@ -49,5 +49,5 @@ export class Game {
     return null;
   }
 
-  dispose() { this.surfaces.dispose(); this.world.rooms.forEach((e) => this.world.drop(e.group)); }
+  dispose() { this.app.sound.record(false); this.surfaces.dispose(); this.world.rooms.forEach((e) => this.world.drop(e.group)); }
 }

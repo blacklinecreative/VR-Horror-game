@@ -1,0 +1,150 @@
+"""Cuts the asylum's sounds out of real recordings from Freesound and writes assets/sound/, js/sound-list.js and SOUNDS.md.
+
+The recordings come from the published dataset benjamin-paine/freesound-laion-640k on Hugging Face (never from the site itself).
+Needs: numpy, scipy, requests, ffmpeg with libopus.   python3 tools/bake_sounds.py CACHE_FOLDER
+Every line below says which recording, which seconds of it, and what is done to it.
+"""
+import concurrent.futures as cf, json, os, subprocess, sys, time
+import numpy as np
+from scipy.signal import butter, istft, sosfiltfilt, stft
+
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); OUT = f'{ROOT}/assets/sound'; SR = 48000
+SOURCES = {int(k): v for k, v in json.load(open(f'{HERE}/sounds.json')).items()}
+
+# name: (loudness of its loudest moment in dB, [(recording, from, to, {hp, lp, dn: noise removal 0-1, rate, out: fade at the end})])
+HITS = {
+    # --- the patient ---
+    'breath': (-19, [(240867, .95, 4.1, {}), (240867, 4.75, 7.5, {}), (353663, 3.6, 7.4, {'dn': .6}), (353663, 11.7, 15.6, {'dn': .6}), (353663, 20.3, 24.6, {'dn': .6}), (353663, 28.9, 32.6, {'dn': .6})]),
+    'near': (-16, [(353147, .35, 3.2, {}), (353663, 7.6, 10.6, {'dn': .6, 'rate': .88}), (240867, 8.9, 11.35, {'rate': .85})]),
+    'step': (-19, [(505836, a, a + .52, {'dn': .7, 'hp': 45}) for a in (3.98, 4.46, 5.02, 5.93, 6.98, 7.5)]),
+    'steps': (-20, [(362777, .55, 4.2, {}), (362777, 6.6, 10.2, {}), (612694, 5.6, 9.2, {'dn': .5}), (505836, 3.9, 7.9, {'dn': .6})]),
+    'scream': (-10, [(435651, .05, 2.24, {}), (567892, .05, 2.2, {}), (333832, 0, 4.0, {}), (580320, .1, 4.6, {})]),
+    'moan': (-18, [(362678, 15, 17.6, {}), (362678, 19.6, 23, {}), (362678, 23.4, 26.2, {}), (362678, 26.6, 30, {}), (362678, 30.4, 35.6, {}), (399163, 0, 4.6, {})]),
+    'flee': (-13, [(245222, .55, 4.2, {'dn': .4}), (245429, .2, 6.6, {}), (267177, 0, 8.6, {})]),
+    'hurt': (-11, [(504626, 0, 1.55, {}), (369324, 5.2, 6.6, {'hp': 40}), (369324, 20.1, 21.8, {'hp': 40})]),
+    # --- voices ---
+    'whisper': (-20, [(143902, .6, 8.8, {}), (193811, 1.5, 7.2, {}), (193811, 7.2, 12.4, {}), (193811, 12.2, 16.8, {}), (515239, 0, 9.6, {}), (515239, 11.2, 19.6, {}), (175944, 0, 7.4, {}), (175944, 11.6, 23.2, {})]),
+    'words': (-18, [(332822, .4, 9, {}), (332822, 11.2, 20.2, {}), (332822, 21.8, 30.4, {}), (273060, 0, 10.2, {}), (273060, 9.8, 19.6, {})]),
+    'cry': (-22, [(482806, .8, 10, {'dn': .5}), (482806, 14, 21.6, {'dn': .5}), (359154, 2.6, 10.2, {}), (359154, 7.6, 15, {}), (368388, 1.6, 8.6, {'dn': .5})]),
+    'giggle': (-21, [(365632, .25, 2.45, {'dn': .5}), (365632, 2.55, 4.8, {'dn': .5}), (616088, 0, 2.5, {}), (616086, 1.05, 3.3, {}), (367493, 1.1, 1.72, {'dn': .5}), (86991, 1.6, 4.5, {})]),
+    'hum': (-23, [(193938, 0, 6.6, {'dn': .5}), (193938, 7.6, 13.6, {'dn': .5}), (193938, 21.4, 33, {'dn': .5}), (555630, 4, 8.9, {}), (218034, 6.9, 20, {'dn': .4})]),
+    # --- the building ---
+    'creak': (-20, [(590149, .1, 4.4, {}), (590152, 0, 2.5, {}), (590156, 0, 3, {}), (590153, 0, 2.2, {'dn': .4}), (393796, .3, 2.5, {}), (393796, 4.65, 7.3, {}), (393801, 0, 6.3, {})]),
+    'slam': (-13, [(440260, .08, 2, {}), (440265, .08, 2.4, {}), (440261, .05, 1.36, {})]),
+    'knock': (-17, [(347585, 0, 1.1, {}), (506105, .15, 1.48, {}), (452793, .62, 2.2, {'dn': .4}), (615427, .4, 2.2, {})]),
+    'clang': (-18, [(147058, 3.6, 7.4, {}), (147058, 18.6, 25, {}), (147058, 25.4, 29.2, {}), (507469, 1.6, 5.4, {}), (507469, 7.3, 11.2, {}), (396561, .2, 4.4, {})]),
+    'drip': (-25, [(162116, 5.55, 7.2, {}), (162116, 8.55, 9.8, {}), (162116, 12.35, 14.2, {}), (162116, 19.95, 21.6, {}), (162116, 24.9, 26.4, {}), (162116, 33.2, 34.8, {})]),
+    'scrape': (-20, [(104361, 4, 9.2, {'dn': .5}), (104361, 10.6, 13.4, {'dn': .5}), (482226, 6.6, 10.4, {'dn': .4}), (482226, 13.4, 17.4, {'dn': .4})]),
+    'pipes': (-21, [(625616, .8, 3.2, {'dn': .4}), (625616, 8.6, 11.8, {'dn': .4}), (172411, .5, 7, {}), (172411, 17, 23, {}), (380005, 1.5, 7.6, {'dn': .3})]),
+    'chain': (-13, [(486285, 7, 9.35, {}), (368465, 1.8, 6.4, {}), (486285, 3, 5.6, {})]),
+    'rattle': (-15, [(274766, .1, 2.2, {}), (274766, 5.2, 8.1, {}), (274766, 11, 13.7, {}), (274766, 14.9, 18, {}), (274766, 21.9, 24.8, {}), (274766, 27.4, 30.2, {})]),
+    'burst': (-11, [(104352, .42, 2.95, {}), (104352, 2.95, 6, {}), (587442, 2.88, 4.6, {}), (587442, 5, 7.3, {}), (326044, .55, 2, {})]),
+    'nail': (-14, [(540139, a, a + .56, {}) for a in (.27, .97, 1.57, 2.13, 2.68, 3.24)]),
+    'jingle': (-22, [(493242, 0, 1.6, {}), (493242, 2.0, 3.7, {}), (467197, .3, 1.9, {}), (467197, 3.2, 5, {}), (467197, 5.7, 7.5, {})]),
+    'rustle': (-24, [(449127, 0, .75, {}), (449127, 1.5, 2.1, {}), (449127, 3.1, 3.9, {}), (449127, 4.7, 5.45, {}), (181774, .35, 2.5, {}), (181774, 2.7, 4.45, {})]),
+    'page': (-20, [(59879, .1, 1.8, {'dn': .3}), (59880, 0, 1.35, {'dn': .3}), (181774, .35, 2.5, {})]),
+    'click': (-18, [(410359, 0, .14, {}), (370890, .02, .3, {}), (508071, 0, .2, {})]),
+    'flicker': (-24, [(574100, 1.7, 5, {'dn': .4}), (574100, 7.4, 9.8, {'dn': .4}), (457438, .55, 2.8, {'dn': .3})]),
+    'unlock': (-16, [(407305, 1.9, 9.4, {'dn': .4})]),
+    # --- music: single moments ---
+    'sting': (-11, [(341668, 0, 2.65, {}), (578363, .08, 4.4, {}), (222517, 0, 6, {}), (271945, 0, 1.8, {}), (567539, .8, 6.4, {})]),
+    'swell': (-18, [(491274, 0, 16.5, {}), (491275, 0, 16.6, {}), (491276, 0, 16.6, {})]),
+    'rise': (-15, [(231562, 5.6, 13.35, {'cut': 1})]),
+}
+# name: (average loudness, recording, from, seconds, channels, {}) - they repeat without a seam
+LOOPS = {
+    'bed': (-25, 595856, 6, 44, 2, {}), 'dread': (-22, 465858, 19, 44, 2, {}), 'close': (-20, 39632, 19, 36, 2, {'hp': 90}), 'hunt': (-22, 570725, 6, 29, 2, {}),
+    'boiler': (-27, 460780, 4, 24, 1, {}), 'fridge': (-29, 370935, 4, 20, 1, {}), 'buzz': (-32, 518099, 26, 18, 1, {'hp': 80}), 'wind': (-27, 440962, 6, 26, 1, {'lp': 4200}), 'static': (-33, 620124, 11, 4.5, 1, {'hp': 150}),
+    'musicbox': (-28, 546072, 13.4, 24.2, 1, {'dn': .5, 'gap': 1}), 'musicbox2': (-28, 385953, 6.8, 43, 1, {'dn': .5, 'gap': 1}),
+}
+API = 'https://datasets-server.huggingface.co/rows?dataset=benjamin-paine%2Ffreesound-laion-640k&config=default&length=1'
+
+
+def fetch(i, cache):
+    p = f'{cache}/{i}.flac'
+    if os.path.exists(p): return
+    import requests
+    for k in range(8):
+        try:
+            r = requests.get(f"{API}&split={SOURCES[i]['split']}&offset={SOURCES[i]['row']}", timeout=40)
+            if r.status_code == 200:
+                row = r.json()['rows'][0]['row']; assert row['freesound_id'] == i; b = requests.get(row['audio'][0]['src'], timeout=60)
+                if b.status_code == 200: open(p, 'wb').write(b.content); return
+        except requests.RequestException: pass
+        time.sleep(2 * (k + 1))
+    raise SystemExit(f'could not fetch {i}')
+
+
+def load(cache, i, a, b, ch, rate=1):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', f'{cache}/{i}.flac', '-af', f'atrim={a}:{b},asetpts=PTS-STARTPTS' + (f',aresample={SR},asetrate={int(SR * rate)}' if rate != 1 else ''), '-ac', str(ch), '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).reshape(-1, ch).T.astype(np.float64)
+
+
+def clean(x, o):
+    """Rumble out, and hiss turned down wherever it is not covered by the sound itself."""
+    x = sosfiltfilt(butter(2, o.get('hp', 32), 'high', fs=SR, output='sos'), x)
+    if o.get('lp'): x = sosfiltfilt(butter(4, o['lp'], 'low', fs=SR, output='sos'), x)
+    if o.get('dn'):
+        _, _, Z = stft(x, SR, nperseg=1024, noverlap=768); m = np.abs(Z); floor = np.percentile(m, 12, axis=-1, keepdims=True) * 1.9; g = np.clip((m - floor * o['dn'] * 1.6) / (m + 1e-9), 1 - o['dn'] * .92, 1)
+        k = np.ones(5) / 5; g = np.apply_along_axis(lambda v: np.convolve(v, k, 'same'), -1, g); _, y = istft(Z * g, SR, nperseg=1024, noverlap=768); x = y[:, :x.shape[1]]
+    return x
+
+
+def weigh(x):
+    """Loudness in dB of every 50 ms, the way an ear hears it: little bass, a bit more bite."""
+    y = sosfiltfilt(butter(1, 110, 'high', fs=SR, output='sos'), x); y = y + .45 * sosfiltfilt(butter(1, 1800, 'high', fs=SR, output='sos'), x); n = 2400
+    y = np.pad(y, ((0, 0), (0, -y.shape[1] % n))); return 10 * np.log10((y.reshape(len(y), -1, n) ** 2).mean((0, 2)) + 1e-10)
+
+
+def gain(x, want, l):
+    """To the wanted loudness, but never with so much bass underneath that it would push everything else down."""
+    return x * 10 ** (min(want - l, want + 6 - 10 * np.log10(np.sort((np.pad(x, ((0, 0), (0, -x.shape[1] % 2400))).reshape(len(x), -1, 2400) ** 2).mean((0, 2)))[-4:].mean() + 1e-10)) / 20)
+
+
+def limit(x, top=.82):
+    """Rounds off peaks softly instead of clipping them."""
+    k = .7 * top; a = np.abs(x); return np.where(a > k, np.sign(x) * (k + (top - k) * np.tanh((a - k) / (top - k))), x)
+
+
+def hit(cache, i, a, b, o, want):
+    x = clean(load(cache, i, a, b, 1, o.get('rate', 1)), o); l = weigh(x); live = np.where(l > l.max() - 46)[0]
+    s = max(0, live[0] * 2400 - 240) if a > 0 else 0; e = x.shape[1] if o.get('cut') else min(x.shape[1], (live[-1] + 2) * 2400); x = x[:, s:e]
+    top = np.sort(weigh(x))[-4:]; x = gain(x, want, 10 * np.log10((10 ** (top / 10)).mean())); n = x.shape[1]; q = min(n // 4, 288)
+    # Starts at the very beginning of the sound, ends in a fade in proportion to its length
+    x[:, :q] *= np.linspace(0, 1, q); z = 96 if o.get('cut') else int(min(n * .3, SR * .5)); x[:, -z:] *= np.cos(np.linspace(0, np.pi / 2, z)) ** 1.5; return limit(x)
+
+
+def loop(cache, i, a, s, ch, o, want):
+    """The end runs over into the beginning; a little is repeated on both sides so that the turn never falls on an edge."""
+    over = .02 if o.get('gap') else 3.; x = clean(load(cache, i, a, a + s + over, ch), o); n, k = int(s * SR), int(over * SR); f = np.linspace(0, np.pi / 2, k); y = x[:, :n].copy()
+    if o.get('gap'): y[:, :k] *= np.sin(f); y[:, -k * 20:] *= np.linspace(1, 0, k * 20)
+    else: y[:, :k] = y[:, :k] * np.sin(f) + x[:, n:n + k] * np.cos(f)
+    l = weigh(y); y = gain(y, want, 10 * np.log10((10 ** (l / 10)).mean())); e = SR // 4; return limit(np.concatenate([y[:, -e:], y, y[:, :e]], 1))
+
+
+def write(name, x, rate):
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(len(x)), '-i', '-', '-c:a', 'libopus', '-b:a', f'{rate}k', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', f'{OUT}/{name}.ogg'], input=x.T.astype(np.float32).tobytes(), check=True)
+
+
+def main(cache):
+    os.makedirs(cache, exist_ok=True); os.makedirs(OUT, exist_ok=True); used = sorted({v[0] for _, l in HITS.values() for v in l} | {l[1] for l in LOOPS.values()})
+    with cf.ThreadPoolExecutor(6) as ex:
+        list(ex.map(lambda i: fetch(i, cache), used)); jobs = []
+        for name, (want, l) in HITS.items():
+            for k, (i, a, b, o) in enumerate(l): jobs.append(ex.submit(lambda n, *q: write(n, hit(cache, *q), 72), f'{name}{k + 1}', i, a, b, o, want))
+        for name, (want, i, a, s, ch, o) in LOOPS.items(): jobs.append(ex.submit(lambda n, r, *q: write(n, loop(cache, *q), r), name, 96 if ch == 2 else 56, i, a, s, ch, o, want))
+        for j in jobs: j.result()
+    with open(f'{ROOT}/js/sound-list.js', 'w') as f:
+        f.write('// Made by tools/bake_sounds.py. How many takes there are of each sound, and how long each loop runs in seconds.\n')
+        f.write('export const TAKES = { ' + ', '.join(f'{k}: {len(l)}' for k, (_, l) in HITS.items()) + ' };\n'); f.write('export const LOOPS = { ' + ', '.join(f'{k}: {l[3]}' for k, l in LOOPS.items()) + ' };\n')
+    roles = {}
+    for n, (_, l) in HITS.items():
+        for v in l: roles.setdefault(v[0], []).append(n)
+    for n, l in LOOPS.items(): roles.setdefault(l[1], []).append(n)
+    with open(f'{ROOT}/SOUNDS.md', 'w') as f:
+        f.write('# Sounds\n\nThe Haunted Asylum uses real recordings from [Freesound](https://freesound.org), cut and levelled by `tools/bake_sounds.py`. All of them are CC0: their makers gave them away for any use. Thank you to everyone here.\n\n| Recording | By | Used for |\n|---|---|---|\n')
+        for i in used: s = SOURCES[i]; f.write(f"| [{s['title'].strip().rstrip('.').replace('|', '/')}](https://freesound.org/people/{s['user'].replace(' ', '%20')}/sounds/{i}/) | {s['user']} | {', '.join(dict.fromkeys(roles[i]))} |\n")
+    print(len(used), 'recordings,', sum(len(l) for _, l in HITS.values()) + len(LOOPS), 'files,', sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) // 1024, 'KB')
+
+
+if __name__ == '__main__': main(sys.argv[1])

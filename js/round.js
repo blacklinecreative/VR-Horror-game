@@ -7,15 +7,16 @@ import { Props } from './props.js';
 import { applyRigid } from './geom.js';
 import { HealthBar } from './torch.js';
 import { Monster } from './monster.js';
+import { Score } from './score.js';
 
 export class Round {
   constructor(app, { surfaces, world }) {
     this.app = app; this.monster = new Monster(surfaces); this.health = new HealthBar(); world.root.add(this.monster.group);
-    this.shadow = shadow(); this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), new THREE.MeshPhongMaterial({ color: 0x2b2926, specular: 0x222222 })); this.rope.visible = false; world.root.add(this.shadow, this.rope); this.props = new Props(surfaces, world.root); this.note = new Note(); this.extras = [this.health.mesh, ...this.note.meshes]; this.goal = null; this.now = 0; this.slide = null; this.dim = 1; this.key = null; this.director = null; this.swing = 0; this.flash = 0;
+    this.shadow = shadow(); this.rope = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), new THREE.MeshPhongMaterial({ color: 0x2b2926, specular: 0x222222 })); this.rope.visible = false; world.root.add(this.shadow, this.rope); this.props = new Props(surfaces, world.root); this.note = new Note(); this.extras = [this.health.mesh, ...this.note.meshes]; this.goal = null; this.now = 0; this.slide = null; this.dim = 1; this.key = null; this.director = null; this.swing = 0; this.flash = 0; this.score = new Score(app.sound);
   }
 
   /** A fresh start: full health, full battery, nothing in the house yet. */
-  start(house) { const { places } = this.app.asylum; this.director = new Director(house, Math.random, places.nav); this.goal = new Goal(house, places, this.director); if (this.built !== places) { this.props.build(places); this.built = places; } this.note.close(); this.said = false; this.key = this.app.asylum.key; this.monster.hide(); this.shadow.visible = false; this.slide = null; this.dim = 1; const t = this.app.torch; t.battery.charge = 1; t.battery.flat = false; t.on = true; }
+  start(house) { const { places } = this.app.asylum; this.director = new Director(house, Math.random, places.nav); this.goal = new Goal(house, places, this.director); if (this.built !== places) { this.props.build(places); this.built = places; } this.score.reset(); this.note.close(); this.said = false; this.key = this.app.asylum.key; this.monster.hide(); this.shadow.visible = false; this.slide = null; this.dim = 1; const t = this.app.torch; t.battery.charge = 1; t.battery.flat = false; t.on = true; }
   /** Carries on after a pause; starts again only when there is no round for this map. */
   resume(house) { if (!this.director || this.key !== this.app.asylum.key || this.director.dead) this.start(house); this.grace = 1.5; }
 
@@ -27,14 +28,15 @@ export class Round {
     if (inp.point.ok) { const o = app.toHouse(inp.point.origin.toArray()), v = turn(inp.point.dir.x, inp.point.dir.z); e.aim = { p: [o[0], o[2]], y: o[1], dir: [v[0], inp.point.dir.y, v[1]] }; if (app.torch.on) e.torch = e.aim; }
     if (this.note.reading) { if (Math.hypot(e.p[0] - this.from[0], e.p[1] - this.from[1]) > 0.8) this.closePage(); this.draw(dt, seconds, d); return null; } // everything waits while reading
     if (!this.said) { this.said = true; this.note.say(this.goal.vents.length ? 'Find the patient files. They lead to the key.' : 'Find the files, then the key.', 7, seconds); }
-    if (app.torch.drain(dt) === 'died') { app.sound.play('dying', null, { gain: 0.5 }); inp.pulse(0.5, 160); app.dirty = true; }
+    if (app.torch.drain(dt) === 'died') { app.sound.play('dying', null, { gain: 0.35 }); app.sound.play('flicker', null, { gain: 0.8 }); inp.pulse(0.5, 160); app.dirty = true; }
     if (!this.grace) { for (const x of d.update(dt, e)) this.happen(x, d); for (const x of this.goal.update(dt, e)) this.happen(x, d); this.touchOff(dt); }
-    app.sound.ambience(0.25 + 0.4 * d.tension);
+    const R = app.asylum.rooms.get(e.room), lamp = R && [R.lamp.x, R.lamp.z]; if (this.cornerOf !== e.room) { this.cornerOf = e.room; const C = this.director.house.rooms.find((k) => k.id === e.room)?.corners, far = C && [...C].sort((a, b) => Math.hypot(b[0] - e.p[0], b[1] - e.p[1]) - Math.hypot(a[0] - e.p[0], a[1] - e.p[1]))[0]; this.corner = far && lamp ? [far[0] + (lamp[0] - far[0]) * 0.2, far[1] + (lamp[1] - far[1]) * 0.2] : null; }
+    this.score.update(dt, { d, e, room: e.room, look: R?.look, lamp: lamp ? this.place(lamp, R.lamp.y) : null, corner: this.corner, key: !!this.goal.key, at: (p, y) => this.place(p, y) }); app.sound.ambience((0.12 + 0.2 * d.tension) * (this.score.quiet > 0 ? 0 : 1));
     const t = this.goal.focus?.target; this.held = t ? 0.6 : Math.max(0, (this.held || 0) - dt); this.aiming = this.held > 0; // the tag would cover what is being aimed at
     this.draw(dt, seconds, d); return this.goal.won ? 'won' : d.dead ? 'dead' : null;
   }
 
-  closePage() { this.note.close(); this.grace = 1; this.app.sound.play('rustle', null, { gain: 0.4 }); if (this.goal.key) this.note.say('The key is on the floor. Listen for it.', 6, this.now); }
+  closePage() { this.note.close(); this.grace = 1; this.app.sound.play('page', null, { gain: 0.5 }); this.score.swell(0.5); if (this.goal.key) this.note.say('The key is on the floor. Listen for it.', 6, this.now); }
   /** A soft buzz that quickens while something is being sealed or picked up; a tremble when a vent nearby is about to give. */
   touchOff(dt) {
     const { input } = this.app, { focus: f, active: a } = this.goal; this.buzz = (this.buzz || 0) - dt; if (this.buzz > 0) return;
@@ -50,24 +52,24 @@ export class Round {
     const { sound, input } = this.app, at = (name, y, o = {}) => sound.play(name, this.place(x.p, y), { d: x.d, doors: x.doors, ...o }), both = (k, ms) => { input.pulse(k, ms); input.pulse(k, ms, 'menu'); };
     switch (x.type) {
       case 'step': at('step', 0.1, { gain: 0.8, rate: 0.9 + Math.random() * 0.2 }); break;
-      case 'breath': at('breath', 1.6, { gain: 0.75, rate: 0.92 + Math.random() * 0.12 }); if (x.d < 1.9 && !x.doors) both(0.18, 90); break; // close behind: a faint tremble in the hands
-      case 'noise': at(x.name, x.name === 'steps' ? 0.1 : 1, { gain: x.name === 'whisper' ? 0.8 : 0.6, rate: 0.9 + Math.random() * 0.2 }); break;
-      case 'creak': at('creak', 1, { gain: 0.5, rate: 0.85 + Math.random() * 0.3 }); break;
+      case 'breath': at(x.d < 2.7 && !x.doors ? 'near' : 'breath', 1.6, { gain: x.d < 2.7 ? 1 : 0.95, rate: 0.88 + Math.random() * 0.1 }); if (x.d < 1.9 && !x.doors) both(0.18, 90); break; // close behind: a faint tremble in the hands
+      case 'noise': { if (d.prop || this.score.quiet > 0) break; const n = this.score.far(this.app.asylum.rooms.get(x.room)?.look) || x.name; at(n, n === 'steps' ? 0.1 : n === 'pipes' ? 2.4 : 1.1, { gain: 1, rate: 0.93 + Math.random() * 0.12 }); break; } // while a fright waits, the house is silent
+      case 'creak': at('creak', 1, { gain: 0.6, rate: 0.85 + Math.random() * 0.25 }); break;
       case 'shadow': this.slide = { a: x.a, b: x.b, to: x.to, t: 0 }; sound.play('whisper', this.place(x.a), { gain: 0.35, d: 2, rate: 0.8 }); break;
       case 'drain': sound.play('whisper', this.place(x.p, 1.6), { gain: 0.7, d: 1.4 }); both(0.3, 120); break;
-      case 'scare': if (x.kind === 'hang') { sound.play('chain', this.place(x.p, 2), { gain: 1 }); this.swing = 1; } else sound.play('scream', this.place(x.p, 1.7), { gain: x.kind === 'monster' ? 0.95 : 0.6 }); sound.play('sting', null, { gain: 0.75 }); both(0.9, 350); break;
-      case 'hit': sound.play('scream', this.place(x.p, 1.6), { gain: 0.95 }); sound.play('hurt', null, { gain: 0.9 }); both(1, 500); this.flash = 1; break;
-      case 'flee': at('moan', 1.6, { d: 2, gain: 0.9 }); both(0.4, 200); break;
+      case 'scare': if (x.kind === 'hang') { sound.play('chain', this.place(x.p, 2), { gain: 1, must: true }); this.swing = 1; } else sound.play('scream', this.place(x.p, 1.7), { gain: x.kind === 'monster' ? 0.95 : 0.7, must: true }); sound.play('sting', null, { gain: 0.8, must: true }); this.score.shock(x.kind === 'hang' ? 4 : 3); both(0.9, 350); break;
+      case 'hit': sound.play('scream', this.place(x.p, 1.6), { gain: 0.95, must: true }); sound.play('hurt', null, { gain: 0.9, must: true }); sound.play('sting', null, { gain: 0.5, must: true }); this.score.shock(); both(1, 500); this.flash = 1; break;
+      case 'flee': at('flee', 1.6, { d: 1.6, gain: 1, must: true }); this.score.shock(2); both(0.4, 200); break;
       case 'alarm': this.note.say(x.first ? 'A vent is rattling. Find it, stand about 3 feet away and aim at it for 3 seconds.' : `Vent rattling: ${this.roomName(x.room)}`, x.first ? 9 : 5, this.now, '#ffcf8a'); break;
       case 'rattle': at('rattle', x.y, { gain: x.late ? 1 : 0.75, rate: (x.late ? 1.12 : 0.95) + Math.random() * 0.1 }); break;
       case 'nail': sound.play('nail', this.place(x.p, x.y), { gain: 0.7, d: 1, rate: 0.94 + x.n * 0.05 }); input.pulse(0.7, 60); break;
       case 'sealed': this.note.say(x.close ? 'Sealed. Just in time.' : 'Sealed', 3, this.now); both(x.close ? 1 : 0.7, x.close ? 260 : 140); break;
-      case 'burst': at('burst', x.y, { gain: x.here ? 0.9 : 0.8 }); both(x.here ? 1 : 0.5, 300); this.note.say(`Something got in: ${this.roomName(x.room)}`, 5, this.now, '#ff9a86'); break;
+      case 'burst': at('burst', x.y, { gain: 1, must: true }); both(x.here ? 1 : 0.5, 300); this.note.say(`Something got in: ${this.roomName(x.room)}`, 5, this.now, '#ff9a86'); break;
       case 'jingle': at('jingle', 0.05, { gain: 0.5 }); break;
       case 'rustle': at('rustle', x.y, { gain: 0.45 }); break;
-      case 'page': sound.play('rustle', this.place(x.p, x.y), { gain: 0.7, d: 0.8 }); input.pulse(0.6, 80); this.from = [...this.eye.p]; this.note.page(x.text, `File ${x.n} of ${x.of}. Pull the trigger to put it away.`); break;
-      case 'key': sound.play('jingle', null, { gain: 0.8 }); both(0.8, 300); break;
-      case 'vanish': sound.play('dying', null, { gain: 0.25, rate: 0.7 }); break;
+      case 'page': sound.play('page', this.place(x.p, x.y), { gain: 0.7, d: 0.8 }); input.pulse(0.6, 80); this.from = [...this.eye.p]; this.note.page(x.text, `File ${x.n} of ${x.of}. Pull the trigger to put it away.`); break;
+      case 'key': sound.play('jingle', null, { gain: 1 }); both(0.8, 300); break;
+      case 'vanish': sound.play('flicker', this.eye.room && this.app.asylum.rooms.get(this.eye.room) ? this.place([this.app.asylum.rooms.get(this.eye.room).lamp.x, this.app.asylum.rooms.get(this.eye.room).lamp.z], 2.3) : null, { gain: 0.9, d: 1.5 }); break;
     }
   }
 

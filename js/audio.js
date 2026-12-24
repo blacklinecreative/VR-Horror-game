@@ -1,5 +1,6 @@
-// Plays the generated sounds from real places around the player.
+// Plays sounds from real places around the player: recordings where a world has them, generated ones everywhere else.
 import { CORE, echo, NAMES, RATE, synth } from './synth.js';
+import { Takes } from './takes.js';
 
 export class Sound {
   constructor() {
@@ -10,6 +11,9 @@ export class Sound {
   work() { const n = this.todo.shift(); this.done = !n; if (n) { this.data[n] = this.data[n] || synth(n); setTimeout(() => this.work(), 15); } }
   /** The palace and the heist have many more sounds; they are made once one of those is picked. */
   more() { if (this.asked) return; this.asked = true; const idle = this.done; this.todo.push(...NAMES.filter((n) => !CORE.includes(n))); if (idle) this.work(); }
+
+  /** Switches the recordings on (the asylum) or off. Until one has arrived, or if it never does, its generated sound is used. */
+  record(on) { if (on && !this.takes) { this.takes = new Takes(); this.takes.load(); } else if (!on && this.takes) { for (const k of Object.keys(this.layers || {})) this.cut(k); this.takes.stop(); this.takes = null; } }
 
   /** Browsers only allow sound after a tap or click, so call this from one. */
   unlock() {
@@ -23,13 +27,14 @@ export class Sound {
 
   wire() {
     const { ctx } = this, limit = ctx.createDynamicsCompressor(); // keeps the loudest scream at a level that cannot hurt
-    limit.threshold.value = -12; limit.ratio.value = 14; limit.attack.value = 0.002; limit.release.value = 0.15; limit.connect(ctx.destination);
+    limit.threshold.value = -12; limit.ratio.value = 14; limit.attack.value = 0.002; limit.release.value = 0.15; const out = ctx.createGain(); out.gain.value = 0.88; limit.connect(out).connect(ctx.destination);
     this.master = ctx.createGain(); this.master.gain.value = 0; this.master.connect(limit);
     const room = ctx.createConvolver(), parts = echo(ctx.sampleRate), b = ctx.createBuffer(2, parts[0].length, ctx.sampleRate); parts.forEach((p, i) => b.copyToChannel(p, i)); room.buffer = b;
     this.wet = ctx.createGain(); this.wet.gain.value = 0.55; this.wet.connect(room).connect(this.master);
     this.hum = ctx.createGain(); this.hum.gain.value = 0; this.hum.connect(this.master);
   }
   buffer(name) {
+    if (this.takes) { const t = this.takes.pick(name); if (t) return t; name = STAND_IN[name] ?? name; }
     if (this.buffers[name]) return this.buffers[name];
     const a = this.data[name]; if (!a) return null; // still being made: skip rather than stall the picture
     const b = this.ctx.createBuffer(1, a.length, RATE); b.copyToChannel(a, 0); return (this.buffers[name] = b);
@@ -53,17 +58,35 @@ export class Sound {
     else { l.setPosition(...v.slice(0, 3)); l.setOrientation(...v.slice(3)); }
   }
 
-  /** `at` = [x, y, z] or null for "in your head". `d` metres and `doors` in between make it fainter and duller. */
-  play(name, at = null, { gain = 1, d = 0, doors = 0, rate = 1, delay = 0 } = {}) {
-    if (!this.live || this.voices > 9) return false; const b = this.buffer(name); if (!b) return false;
+  spot(at) { const p = this.ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; this.move(p, at); return p; }
+  move(p, at) { if (p.positionX) { p.positionX.value = at[0]; p.positionY.value = at[1]; p.positionZ.value = at[2]; } else p.setPosition(...at); }
+
+  /**
+   * `at` = [x, y, z] or null for "in your head". `d` metres and `doors` in between make it fainter and duller. `from`: seconds to skip.
+   * `must`: plays even when a lot is going on. Returns { stop(seconds), seconds } or false.
+   */
+  play(name, at = null, { gain = 1, d = 0, doors = 0, rate = 1, delay = 0, from = 0, must = false } = {}) {
+    if (!this.live || (!must && this.voices > (this.takes ? 13 : 9))) return false; const b = this.buffer(name); if (!b) return false;
     const { ctx } = this, s = ctx.createBufferSource(), g = ctx.createGain(), near = at ? Math.min(1, 1.3 / Math.max(0.6, d)) : 1, loud = gain * near * 0.72 ** doors;
     s.buffer = b; s.playbackRate.value = rate; g.gain.value = loud; let out = s;
     if (doors || d > 3) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(320, 9000 * 0.42 ** doors * Math.min(1, 4 / Math.max(1, d))); out = out.connect(f); }
-    out.connect(g);
-    if (at) { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.rolloffFactor = 0; if (p.positionX) { p.positionX.value = at[0]; p.positionY.value = at[1]; p.positionZ.value = at[2]; } else p.setPosition(...at); g.connect(p).connect(this.master); } else g.connect(this.master);
+    out.connect(g); if (at) g.connect(this.spot(at)).connect(this.master); else g.connect(this.master);
     const w = ctx.createGain(); w.gain.value = 0.25 + Math.min(0.6, d * 0.06 + doors * 0.15); g.connect(w).connect(this.wet);
-    this.voices++; s.onended = () => { this.voices--; }; s.start(ctx.currentTime + delay); this.lastPlayed = name; return true;
+    this.voices++; s.onended = () => { this.voices--; g.disconnect(); w.disconnect(); }; s.start(ctx.currentTime + delay, Math.min(from, b.duration - 0.05)); this.lastPlayed = name;
+    return { seconds: (b.duration - from) / rate, stop: (t = 0.2) => { try { g.gain.setTargetAtTime(0, ctx.currentTime, t / 3); s.stop(ctx.currentTime + t * 1.6); } catch { /* it had ended */ } } };
   }
+
+  /** A loop that is always there at some loudness: music and rooms. `at` gives it a place. `lag`: seconds to get to a new loudness. */
+  layer(name, gain, { at = null, lag = 1.5 } = {}) {
+    if (!this.live || !this.takes) return; const all = this.layers = this.layers || {}, { ctx } = this, t = ctx.currentTime; let k = all[name];
+    if (!k) {
+      if (gain < 0.004) return; const b = this.takes.loop(name); if (!b) return; k = all[name] = { s: ctx.createBufferSource(), g: ctx.createGain(), p: at && this.spot(at), gain: 0, idle: 0 };
+      k.s.buffer = b; k.s.loop = true; k.s.loopStart = 0.25; k.s.loopEnd = b.duration - 0.25; k.g.gain.value = 0; const out = k.s.connect(k.g); (k.p ? out.connect(k.p) : out).connect(this.master); k.s.start(t, 0.25 + (name === 'musicbox' || name === 'musicbox2' ? 0 : Math.random() * (b.duration - 1)));
+    }
+    if (at && k.p) this.move(k.p, at); if (Math.abs(gain - k.gain) > 0.008 || (gain === 0 && k.gain)) { k.gain = gain; k.g.gain.cancelScheduledValues(t); k.g.gain.setTargetAtTime(gain, t, lag / 3); }
+    if (gain > 0) k.idle = t; else if (t - k.idle > 6) this.cut(name); // costs nothing while it is silent
+  }
+  cut(name) { const k = this.layers?.[name]; if (!k) return; delete this.layers[name]; try { k.s.stop(); } catch { /* never started */ } k.g.disconnect(); }
 
   /** A sound that goes on for as long as it is called every frame, such as a spell being held. Fades out by itself. */
   keep(name, gain, rate = 1) {
@@ -95,3 +118,6 @@ export class Sound {
     return true;
   }
 }
+
+/** Which generated sound helps out while a recording is on its way. Empty: rather nothing. */
+const STAND_IN = { near: 'breath', words: 'whisper', cry: 'moan', giggle: 'whisper', hum: 'moan', slam: 'clang', pipes: 'scrape', flee: 'moan', flicker: 'dying', page: 'rustle', swell: '', rise: '' };
