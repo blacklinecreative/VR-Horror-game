@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { App } from './app.js';
-import { Store } from './storage.js';
+import { Store, worth } from './storage.js';
 import { XRInput } from './input-xr.js';
 import { DesktopInput } from './input-desktop.js';
 import { sampleHouse } from './sample-house.js';
@@ -77,6 +77,19 @@ app.onSaved = () => { if (!renderer.xr.isPresenting) listRooms(); };
 const status = (text, bad = false, where = 'status') => { $(where).textContent = text; $(where).className = bad ? 'bad' : ''; };
 const note = (text) => { $('note').textContent = text; $('note').hidden = false; }; // on the home screen itself
 
+/** An older copy of the map that holds more than this one. */
+let older = null;
+async function look() {
+  const old = await store.rescue(), h = app.house; older = old && worth(old) > worth(h) ? old : null;
+  // Nothing was ever saved here, or it is gone: put the copy back without asking.
+  if (older && !h.rooms.length && !store.found && !renderer.xr.isPresenting) { app.house = older; older = null; app.save(); listRooms(); note(`Your map was missing, so the spare copy was put back: ${app.house.rooms.length} rooms.`); }
+  $('older').hidden = !older; if (older) $('older').textContent = `Bring back an older map (${older.rooms.length} room${older.rooms.length > 1 ? 's' : ''})`;
+}
+$('older').onclick = () => {
+  if (!older || (app.house.rooms.length && !confirm(`Replace the current map (${app.house.rooms.length} rooms) with the older one (${older.rooms.length} rooms)?`))) return;
+  app.house = older; app.save(); listRooms(); status(`Brought back ${older.rooms.length} rooms.`, false, 'mapstatus'); look();
+  if (desktop) app.begin(null);
+};
 $('export').onclick = () => { store.exportFile(app.house); status('Backup saved to this device\'s Downloads. It is a plan of your home, so keep it private.', false, 'mapstatus'); };
 $('import').onclick = () => $('file').click();
 $('file').onchange = async () => {
@@ -100,6 +113,7 @@ $('wide').onchange = () => { settings.wide = $('wide').checked; saveSettings(); 
 
 $('play').addEventListener('click', () => load(chosen()));
 $('enter').onclick = async () => {
+  store.protect();
   load(chosen());
   app.sound.unlock(); // sound needs a click, and this is the last one before the headset takes over
   $('enter').disabled = true; status('Starting...');
@@ -128,7 +142,7 @@ $('enter').onclick = async () => {
     status(`Could not start: ${e.message || e.name}. Allow the passthrough and spatial data prompts, then try again.`, true); gate();
   }
 };
-renderer.xr.addEventListener('sessionend', () => { app.end(); resize(); listRooms(); checks.forEach((c) => { c.checked = false; }); gate(); status('Session ended. Your map is saved.'); });
+renderer.xr.addEventListener('sessionend', () => { app.end(); resize(); listRooms(); look(); checks.forEach((c) => { c.checked = false; }); gate(); status(app.house.rooms.length ? `Session ended. Your map is saved: ${app.house.rooms.length} room${app.house.rooms.length > 1 ? 's' : ''}.` : 'Session ended.'); });
 
 // ---------- desktop ----------
 
@@ -174,7 +188,7 @@ if (desktop) {
   };
   start();
 } else {
-  listRooms();
+  listRooms(); if (app.house.rooms.length) app.save(); look(); store.protect(); // saving once makes the spare copies of a map from before they existed
   if (store.error) { note(store.error); status(store.error, true, 'mapstatus'); }
   (async () => {
     try { supported = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); } catch { supported = false; }
