@@ -51,7 +51,7 @@ export class Status {
 
 /** A line of words low in view. */
 export class Line {
-  constructor() { this.card = new Card(0.72, 0.17, 1100, 1.25, 0.30, 885); this.end = 0; }
+  constructor() { this.card = new Card(0.62, 0.146, 1100, 1.35, 0.52, 885); this.end = 0; }
   say(t, text, seconds = 4, colour = '#ffe9b8') { const { g, cv, tex } = this.card, W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); g.font = `700 50px ${FONT}`; const lines = wrap(g, text, W - 110), h = lines.length * 64 + 34, y = (H - h) / 2, w = Math.max(...lines.map((l) => g.measureText(l).width)) + 90; g.fillStyle = 'rgba(8,6,12,.74)'; g.beginPath(); g.roundRect((W - w) / 2, y, w, h, 30); g.fill(); g.fillStyle = colour; g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach((l, i) => g.fillText(l, W / 2, y + 17 + 64 * (i + 0.5))); tex.needsUpdate = true; this.end = t + seconds; }
   update(dt, t, head, look, show) { this.card.want = show && t < this.end ? 1 : 0; this.card.follow(dt, head, look); }
 }

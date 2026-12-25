@@ -1,12 +1,15 @@
 // Weapons: how they look. Every weapon has its grip at 0, points along +y and has its (main) edge along +x.
 import * as THREE from 'three';
 import { SUN } from './duel-body.js';
+import { CAST, DARK as UNSEEN } from './duel-shade.js';
+import { BOARD } from './duel-shield.js';
 
 const V3 = THREE.Vector3, TAU = Math.PI * 2;
 const VERT = /* glsl */`attribute vec3 col; attribute vec2 mat; varying vec2 vUv; varying vec3 vPos, vNor, vEye, vCol, vOwn; varying vec2 vMat; uniform mat4 uToHouse; uniform float uBend; void main() { vec3 p = position; vec4 w = modelMatrix * vec4( p, 1.0 ); vOwn = position; vUv = uv; vCol = col; vMat = mat; vPos = ( uToHouse * w ).xyz; vNor = mat3( uToHouse ) * mat3( modelMatrix ) * normal; vEye = ( uToHouse * vec4( cameraPosition, 1.0 ) ).xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const FRAG = /* glsl */`
   varying vec2 vUv; varying vec3 vPos, vNor, vEye, vCol, vOwn; varying vec2 vMat; uniform samplerCube uEnv; uniform sampler2D map, bumps; uniform vec3 uDye; uniform vec2 uBlood; uniform float uGlow, uForm, uTime; uniform vec3 uLight, uSteelTint; uniform float uStyle;
   ${SUN}
+  ${CAST}
   float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
   float soft( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash( i ), hash( i + vec2( 1, 0 ) ), f.x ), mix( hash( i + vec2( 0, 1 ) ), hash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
   float ring( vec2 p, vec2 c, float r, float w ) { return smoothstep( w, w * 0.35, abs( length( p - c ) - r ) ); }
@@ -33,8 +36,8 @@ const FRAG = /* glsl */`
     else { float s = soft( vec2( vOwn.y * 9.0, g * 260.0 ) ); base *= 0.72 + 0.5 * s; }
     #endif
     float bn = soft( vec2( vOwn.y * 30.0, g * 45.0 ) ) * 0.6 + soft( vec2( vOwn.y * 90.0, g * 150.0 ) ) * 0.4, wet = uBlood.x > 0.0 ? smoothstep( 0.62 - uBlood.x * 0.5, 0.72 - uBlood.x * 0.45, bn * smoothstep( uBlood.y - 0.10, uBlood.y + 0.18, vOwn.y ) ) : 0.0; base = mix( base, vec3( 0.13, 0.003, 0.004 ), wet * 0.95 ); metal *= 1.0 - wet * 0.9; gloss = mix( gloss, 0.85, wet );
-    float nv = clamp( dot( N, V ), 0.0, 1.0 ), sun = sunlit( vPos ), nl = dot( N, uSunDir ); vec3 light = uSun * sun * max( 0.0, nl ) + mix( uSkyDown, uSkyUp, N.y * 0.5 + 0.5 ) + fires( vPos, N ), H = normalize( uSunDir + V ); float power = exp2( 2.0 + gloss * 9.0 ), shine = pow( max( 0.0, dot( N, H ) ), power ) * ( power + 8.0 ) * 0.035 * step( 0.0, nl ); vec3 f0 = mix( vec3( 0.04 ), base, metal ), F = f0 + ( max( vec3( gloss * gloss ), f0 ) - f0 ) * pow( 1.0 - nv, 5.0 );
-    vec3 env = textureLod( uEnv, reflect( - V, N ), ( 1.0 - gloss ) * 6.0 ).rgb; if ( uStyle >= 0.0 && metal > 0.5 ) env = mix( env, vec3( lum( env ) ), shard ? 0.80 : 0.60 ) * ( ( shard ? 0.36 : 0.20 ) + ( shard ? 1.15 : 0.85 ) * smoothstep( - 0.25, 0.75, reflect( - V, N ).y ) ) + lip * uSkyUp * 0.55; if ( shard ) { env = env / ( 0.75 + 0.85 * lum( env ) ) * ( vMat.y > 0.955 ? 0.95 : 0.36 + 0.34 * smoothstep( 0.55, 0.0, abs( reflect( - V, N ).y - 0.35 ) ) ); F = mix( F, f0, vMat.y > 0.955 ? 0.3 : 0.75 ); env += lip * 0.5; }
+    float nv = clamp( dot( N, V ), 0.0, 1.0 ), shut = dot( N, uSunDir ) > 0.0 ? reaches( vPos, N, 0.006 ) : 0.0, sun = sunlit( vPos ) * shut, nl = dot( N, uSunDir ); vec3 light = uSun * sun * max( 0.0, nl ) + mix( uSkyDown, uSkyUp, N.y * 0.5 + 0.5 ) + fires( vPos, N ), H = normalize( uSunDir + V ); float power = exp2( 2.0 + gloss * 9.0 ), shine = pow( max( 0.0, dot( N, H ) ), power ) * ( power + 8.0 ) * 0.035 * step( 0.0, nl ); vec3 f0 = mix( vec3( 0.04 ), base, metal ), F = f0 + ( max( vec3( gloss * gloss ), f0 ) - f0 ) * pow( 1.0 - nv, 5.0 );
+    vec3 env = textureLod( uEnv, reflect( - V, N ), ( 1.0 - gloss ) * 6.0 ).rgb; if ( uStyle < 0.0 && metal > 0.5 ) env = mix( env, vec3( lum( env ) ), 0.72 ) * ( 0.62 + 0.75 * smoothstep( - 0.6, 0.8, reflect( - V, N ).y ) ); if ( uStyle >= 0.0 && metal > 0.5 ) env = mix( env, vec3( lum( env ) ), shard ? 0.80 : 0.60 ) * ( ( shard ? 0.36 : 0.20 ) + ( shard ? 1.15 : 0.85 ) * smoothstep( - 0.25, 0.75, reflect( - V, N ).y ) ) + lip * uSkyUp * 0.55; if ( shard ) { env = env / ( 0.75 + 0.85 * lum( env ) ) * ( vMat.y > 0.955 ? 0.95 : 0.36 + 0.34 * smoothstep( 0.55, 0.0, abs( reflect( - V, N ).y - 0.35 ) ) ); F = mix( F, f0, vMat.y > 0.955 ? 0.3 : 0.75 ); env += lip * 0.5; }
     vec3 c = base * light * ( 1.0 - metal ) + ( env * mix( 0.5, 1.15, metal ) + uSun * sun * shine ) * F + base * metal * light * 0.14 + vec3( 1.0, 0.78, 0.35 ) * uGlow * ( 0.25 + pow( 1.0 - nv, 2.0 ) ) ;
     vec3 own = film( c, away ), hot = mix( vec3( 1.0, 0.20, 0.02 ), vec3( 1.0, 0.86, 0.55 ), forge ) * forge * 1.3 + uLight * ( smoothstep( 1.55, 1.85, vMat.x ) * ( 0.35 + 0.9 * pow( nv, 3.0 ) ) + halo + lit * ( 0.95 + 0.35 * sin( vOwn.y * 9.0 - uTime * 3.0 ) ) ) * ( 1.0 - wet * 0.85 );
     gl_FragColor = vec4( own * ( 1.0 - 0.6 * min( 1.0, lit + forge ) ) + hot * ( 1.0 - 0.3 * own ), 1.0 );
@@ -125,10 +128,10 @@ const MAKE = {
 
 export class Armoury {
   /** kite: the scanned shield: [{ geometry, map, bumps }]. */
-  constructor(shared, kite) { this.shared = shared; this.kite = kite; this.shapes = {}; this.all = []; this.from = { value: new THREE.Matrix4() };
-    // The shadow a weapon throws on the ground, joined to the one of whoever holds it
-    this.dark = new THREE.ShaderMaterial({ vertexShader: 'uniform mat4 uToHouse, uFromHouse; uniform vec3 uSunDir; void main() { vec4 w = uToHouse * modelMatrix * vec4( position, 1.0 ); w.xyz -= uSunDir * ( max( 0.0, w.y ) / uSunDir.y ); w.y = 0.006; gl_Position = projectionMatrix * viewMatrix * uFromHouse * w; }', fragmentShader: 'void main() { gl_FragColor = vec4( 0.0, 0.0, 0.0, 0.5 ); }', transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uToHouse: shared.uToHouse, uSunDir: shared.uSunDir, uFromHouse: this.from }, stencilWrite: true, stencilRef: 7, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp }); this.all.push(this.dark); }
-  shade(m) { const s = new THREE.Mesh(m.geometry, this.dark); s.frustumCulled = false; s.renderOrder = 2; m.add(s); return m; }
+  constructor(shared, kite) { this.shared = shared; this.kite = kite; this.shapes = {}; this.all = [];
+    // What a weapon looks like to the sun
+    this.dark = new THREE.ShaderMaterial({ vertexShader: 'uniform mat4 uToHouse, uShadeM; void main() { gl_Position = uShadeM * uToHouse * modelMatrix * vec4( position, 1.0 ); }', fragmentShader: 'void main() { gl_FragColor = vec4( 1.0 ); }', side: THREE.DoubleSide, uniforms: { uToHouse: shared.uToHouse, uShadeM: shared.uShadeM } }); this.all.push(this.dark); }
+  shade(m) { const s = new THREE.Mesh(m.geometry, this.dark); s.frustumCulled = false; s.layers.set(UNSEEN); m.add(s); return m; }
   shape(n) { if (this.shapes[n]) return this.shapes[n]; const f = new Forge(), k = /^shard(\d)$/.exec(n); if (k) { BLADES[+k[1]].make(f); } else MAKE[n](f); return (this.shapes[n] = f.geometry()); }
   scanned(part, dye = [1, 1, 1]) { const m = this.material(); m.defines = { SCANNED: '' }; Object.assign(m.uniforms, { map: { value: part.map }, bumps: { value: part.bumps }, uDye: { value: new V3(...dye) } }); return m; }
   material(shared = this.shared) { const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { ...shared, uBlood: { value: new THREE.Vector2(0, 0.4) }, uGlow: { value: 0 }, uForm: { value: 1 }, uTime: { value: 0 }, uLight: { value: new V3(0.35, 0.6, 0.9) }, uSteelTint: { value: new V3(1, 1, 1) }, uStyle: { value: -1 }, uBend: { value: 0 } } }); this.all.push(m); return m; }
@@ -136,6 +139,6 @@ export class Armoury {
   weapon(n, blade = 0, light = null) { if (n === 'shard') n = `shard${blade}`; const m = new THREE.Mesh(this.shape(n), this.material()), B = n.startsWith('shard') && BLADES[blade]; if (B) { const U = m.material.uniforms; U.uLight.value.set(...B.glow); U.uSteelTint.value.set(...B.tint); U.uStyle.value = B.style; m.glow = B.glow; } else if (light) { m.material.uniforms.uLight.value.set(...light); m.material.uniforms.uSteelTint.value.set(...light.map((x) => 0.82 + 0.3 * x)); m.glow = light; } m.frustumCulled = false; m.name = n; this.shade(m); if (n === 'bow') { m.string = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3)), new THREE.LineBasicMaterial({ color: 0xd8cfb8, fog: false })); m.string.frustumCulled = false; m.add(m.string); this.pull(m, null); } return m; }
   /** The string of a bow: straight, or pulled to a point in the bow's own space. */
   pull(bow, p) { const a = bow.string.geometry.attributes.position; a.setXYZ(0, 0, 0.715, -0.119); a.setXYZ(1, p ? p.x : 0, p ? p.y : 0, p ? p.z : -0.119); a.setXYZ(2, 0, -0.715, -0.119); a.needsUpdate = true; }
-  shield(dye) { const g = new THREE.Group(), box = new THREE.Box3(); g.mats = this.kite.map((k) => { const m = new THREE.Mesh(k.geometry, this.scanned(k, dye)); m.frustumCulled = false; g.add(m); box.expandByObject(m); this.shade(m); return m.material; }); const c = box.getCenter(new V3()); for (const m of g.children) m.position.sub(c); g.name = 'shield'; return g; }
+  shield(dye) { const g = new THREE.Group(), box = new THREE.Box3(); g.mats = (this.boards ||= this.kite.map((k) => ({ ...k, geometry: k.geometry.clone().scale(...BOARD) }))).map((k) => { const m = new THREE.Mesh(k.geometry, this.scanned(k, dye)); m.frustumCulled = false; g.add(m); box.expandByObject(m); this.shade(m); return m.material; }); const c = box.getCenter(new V3()); for (const m of g.children) m.position.sub(c); g.name = 'shield'; return g; }
   dispose() { for (const g of Object.values(this.shapes)) g.dispose(); for (const m of this.all) m.dispose(); }
 }

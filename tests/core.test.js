@@ -437,3 +437,16 @@ test('the siege grows, never floods a small room and always offers something new
   const none = stats(), all = stats(have); assert.ok(all.damage > none.damage && all.charge < none.charge && all.balls === 3 && all.ward > none.ward && all.chill < 1 && all.chill > 0.2 && BLESSINGS.length > 12); assert.ok(worth(100, 5) > worth(100, 1) && purse(9000) === 100);
   const list = [{ at: [0.3, 1.5, -3], r: 0.2 }, { at: [2, 1.5, -3], r: 0.2 }]; assert.equal(pickOut([0, 1.5, 0], [0, 0, -1], list), list[0]); assert.equal(pickOut([0, 1.5, 0], [0, 0, 1], list), null);
 });
+
+test('his own sword never goes through his own shield', async () => {
+  const { apart, Board, frame, HOLDS, open, rim, swept } = await import('../js/duel-shield.js'), { STRIKES, STYLES, Strike, WEAPONS, GUARDS, vec } = await import('../js/duel-moves.js'), { add, unit, len, sub } = vec;
+  assert.ok(rim(0, 0) < -0.15 && rim(0.4, 0) > 0.1 && rim(0, 0.6) > 0.05);
+  const F = frame([0.2, 1.2, 0.4], [0, 0, 1], 0); assert.equal(apart(F, [0.2, 1.2, 0], [0.2, 1.2, 1]), 0); assert.ok(Math.abs(apart(F, [0.1, 1, 0.5], [0.3, 1.3, 0.5]) - 0.1) < 1e-6);
+  assert.ok(swept(F, [0.1, 1.2, 0.3], [0.3, 1.2, 0.3], F, [0.1, 1.2, 0.5], [0.3, 1.2, 0.5]) && !swept(F, [0.9, 1.2, 0.3], [1.3, 1.2, 0.3], F, [0.9, 1.2, 0.5], [1.3, 1.2, 0.5]));
+  let bad = 0, all = 0; for (const w of ['sword', 'axe', 'mace']) for (const id of STYLES[w].strikes) {
+    const W = WEAPONS[w], G = GUARDS.shield, B = new Board(), N = new Strike(id, W, { hand: G.hand, dir: unit(G.dir), twist: G.twist, lean: G.lean }, id === 'leg' ? [0, 0.75, 1.5] : [0, 1.55, 1.5], [0.8, 0.36, 0.46]), lines = (q) => { const d = unit(q.dir); return [[add(q.hand, d, -W.tail), add(q.hand, d, W.length)]]; }; let v = 0, was = [...B.p];
+    for (let s = 0; s < N.total; s += 1 / 72) { B.step(1 / 72, open(id, N.t, s), 13, [0, 0.03, 0.06, 0.1, 0.15, 0.21].map((t) => ({ t, lines: lines(N.at(Math.min(s + t, N.total))) }))); B.yield(lines(N.at(s))); all++; for (const [a, b] of lines(N.at(s))) if (apart(B.frame(), a, b, 14) === 0) bad++; v = Math.max(v, len(sub(B.p, was)) * 72); was = [...B.p]; assert.ok(B.p.every(Number.isFinite)); }
+    assert.ok(v < 14, `${w} ${id} ${v}`); }
+  assert.ok(bad / all < 0.01, `${bad} of ${all}`);
+  const B = new Board(); for (let i = 0; i < 72; i++) B.step(1 / 72, HOLDS.guard, 8); const at = [...B.p]; B.hit([0.1, 0.2], [0, -0.3, -1], 1); let most = 0; for (let i = 0; i < 144; i++) { B.step(1 / 72, HOLDS.guard, 8); most = Math.max(most, len(sub(B.p, at))); } assert.ok(most > 0.03 && len(sub(B.p, at)) < 0.01);
+});

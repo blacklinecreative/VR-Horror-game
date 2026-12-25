@@ -49,6 +49,7 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/asylum-game.js`, `js/palace-game.js`, `js/heist-game.js`, `js/duel-game.js` | One file per world: its flow, menus and what is remembered |
 | `js/stage.js` | Shared by the palace and the heist: aiming, choices, speech, captions, the way to the next hall |
 | `js/palace-data.js`, `js/palace-steps.js` | The story and quests as plain lists, and every kind of thing a quest can ask |
+| `js/duel-shield.js`, `js/duel-shade.js` | The Duel: the shield as a solid board that his own sword has to go round, and the shadows the sun throws |
 | `js/palace-siege.js`, `js/palace-foes.js`, `js/palace-powers.js`, `js/siege-fx.js` | The Siege: the run and both hands, the enemies, waves and blessings as plain lists, fire and portals |
 | `js/xr-hands.js` | Turns tracked bare hands into what a controller gives |
 | `js/palace-look.js`, `js/halls.js`, `js/shell.js`, `js/scenery.js` | The nine halls, built to fit the real rooms |

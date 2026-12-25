@@ -1,6 +1,7 @@
 // Where the duel happens: a colosseum full of people, a fighting pit at night, and a place in the clouds to pick a weapon.
 // The real room is in there too: furniture stands as crates of the same size, and real walls light up when a hand gets near.
 import * as THREE from 'three';
+import { CAST } from './duel-shade.js';
 import { dist } from './geom.js';
 import { furnitureParts } from './house.js';
 import { SUN } from './duel-body.js';
@@ -34,13 +35,14 @@ const VERT = /* glsl */`attribute vec3 col; varying vec3 vPos, vNor, vEye, vCol;
 const FRAG = /* glsl */`
   varying vec3 vPos, vNor, vEye, vCol; varying vec2 vUv; uniform sampler2D map, bumps; uniform vec3 uTint; uniform float uGloss, uSand, uBump, uSway;
   ${SUN}
+  ${CAST}
   float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
   float soft( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash( i ), hash( i + vec2( 1, 0 ) ), f.x ), mix( hash( i + vec2( 0, 1 ) ), hash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
   void main() {
     vec3 G = normalize( vNor ), V = normalize( vEye - vPos ); float away = length( vEye - vPos ); if ( dot( G, V ) < 0.0 ) G = - G; vec2 uv = vUv; vec3 base = texture2D( map, uv ).rgb, b = texture2D( bumps, uv ).xyz; vec2 far = vPos.xz + vPos.y * 0.7;
     if ( uSand > 0.5 ) { vec2 u2 = mat2( 0.8, 0.6, - 0.6, 0.8 ) * uv * 0.43 + 0.37; float k = smoothstep( 0.35, 0.65, soft( far * 0.55 ) ); base = mix( base, texture2D( map, u2 ).rgb, k ); b = mix( b, texture2D( bumps, u2 ).xyz, k ); base *= 0.82 + 0.3 * soft( far * 0.23 + 4.0 ) + 0.10 * soft( far * 1.7 ); } else base *= 0.80 + 0.36 * soft( far * 0.6 + vPos.y );
     base *= uTint * vCol; vec3 q0 = dFdx( vPos ), q1 = dFdy( vPos ), a0 = cross( q1, G ), a1 = cross( G, q0 ); vec2 s0 = dFdx( vUv ), s1 = dFdy( vUv ); vec3 T = a0 * s0.x + a1 * s1.x, B = a0 * s0.y + a1 * s1.y; float m = inversesqrt( max( max( dot( T, T ), dot( B, B ) ), 1e-14 ) ); vec2 k = ( b.xy * 2.0 - 1.0 ) * uBump * exp( - away * 0.05 ); vec3 N = normalize( T * m * k.x + B * m * k.y + G * sqrt( max( 0.05, 1.0 - dot( k, k ) ) ) );
-    float ao = clamp( lum( vCol ) * 1.2, 0.0, 1.0 ), sun = sunlit( vPos ); vec3 light = uSun * sun * max( 0.0, dot( N, uSunDir ) ) * smoothstep( - 0.05, 0.1, dot( G, uSunDir ) ) + ( mix( uSkyDown, uSkyUp, N.y * 0.5 + 0.5 ) + fires( vPos, N ) );
+    float ao = clamp( lum( vCol ) * 1.2, 0.0, 1.0 ), shut = reaches( vPos, G, 0.014 ), sun = sunlit( vPos ) * shut; vec3 light = uSun * sun * max( 0.0, dot( N, uSunDir ) ) * smoothstep( - 0.05, 0.1, dot( G, uSunDir ) ) + ( mix( uSkyDown, uSkyUp, N.y * 0.5 + 0.5 ) + fires( vPos, N ) ) * ( 0.66 + 0.34 * shut );
     vec3 H = normalize( uSunDir + V ); float gloss = b.z * uGloss, power = exp2( 2.0 + gloss * 8.0 ); vec3 c = base * light + uSun * sun * pow( max( 0.0, dot( N, H ) ), power ) * ( power + 8.0 ) * 0.0016 * step( 0.0, dot( G, uSunDir ) ) * gloss;
     gl_FragColor = vec4( film( c, away ), 1.0 );
     #include <colorspace_fragment>
@@ -59,7 +61,8 @@ const CROWD_V = /* glsl */`
 const CROWD_F = /* glsl */`
   varying vec2 vUv; varying vec3 vPos, vDye, vEye; varying float vSun; uniform sampler2D map; ${SUN}
   void main() { vec4 t = texture2D( map, vUv ); if ( t.a < 0.5 ) discard; vec3 c = t.rgb / max( 0.4, t.a ); float hi = max( c.r, max( c.g, c.b ) ), grey = 1.0 - smoothstep( 0.06, 0.16, ( hi - min( c.r, min( c.g, c.b ) ) ) / max( hi, 0.02 ) ), cloth = grey * smoothstep( 0.10, 0.22, hi ); c = mix( c, vDye * hi * 1.25, cloth ); vec3 N = normalize( vec3( uMid.x, vPos.y, uMid.z ) - vPos ); float low = smoothstep( 0.0, 0.5, fract( vUv.y * 3.0 ) + 0.18 );
-    gl_FragColor = vec4( film( c * ( uSun * vSun + ( uSkyUp * 0.7 + uSkyDown * 0.3 ) + fires( vPos, N ) ) * low, length( vEye - vPos ) ), 1.0 );
+    c = mix( vec3( lum( c ) ) * vec3( 1.06, 1.0, 0.90 ), c, 0.45 ); c = c * ( uSun * vSun * 0.46 + ( uSkyUp * 0.7 + uSkyDown * 0.3 ) * 0.66 + fires( vPos, N ) ) * low; c = mix( c, ( uSkyUp * 0.5 + uSkyDown * 0.5 ) * 0.55, 0.16 ); /* people far away in the dust and the heat: no bright colours, no hard contrast */
+    gl_FragColor = vec4( film( c, length( vEye - vPos ) ), 1.0 );
     #include <colorspace_fragment>
   }`;
 const DYES = [[0.52, 0.12, 0.09], [0.60, 0.42, 0.16], [0.22, 0.26, 0.40], [0.38, 0.28, 0.18], [0.62, 0.56, 0.44], [0.20, 0.30, 0.18], [0.35, 0.16, 0.26], [0.46, 0.34, 0.24], [0.16, 0.15, 0.17], [0.66, 0.58, 0.38]];
@@ -127,8 +130,8 @@ export class Place {
   /** Puts one of the places around `mid` (house frame) and lights it. */
   show(name, mid, yaw = 0) {
     const L = LOOKS[name], U = this.u; let s = this.sets[name]; if (!s) { s = this.sets[name] = { arena: () => this.colosseum(), pit: () => this.den(), heaven: () => this.clouds() }[name](); s.group = new THREE.Group(); s.group.add(...s.kit.meshes(this.mats)); s.kit = null; this.root.add(s.group); }
-    for (const [k, v] of Object.entries(this.sets)) v.group.visible = k === name; this.now = name; this.mid = [...mid]; this.yaw = yaw; this.set = s; s.group.position.set(mid[0], 0, mid[1]); s.group.rotation.y = yaw; this.dome.position.set(mid[0], 1.4, mid[1]); this.dome.material.uniforms.map.value = this.pics.skies[L.sky]; this.dome.material.uniforms.uLift.value = L.dome;
-    U.uSunDir.value.set(...SUNS[name]).normalize(); U.uSun.value.set(...L.sun); U.uSkyUp.value.set(...L.up); U.uSkyDown.value.set(...L.down); U.uFog.value.set(...L.fog); U.uFogK.value = L.k; U.uExposure.value = L.exposure; U.uRim.value.set(...L.rim); U.uMid.value.set(mid[0], 0, mid[1]);
+    for (const [k, v] of Object.entries(this.sets)) v.group.visible = k === name; this.now = name; this.mid = [...mid]; this.yaw = yaw; this.set = s; s.group.position.set(mid[0], 0, mid[1]); s.group.rotation.y = yaw; this.dome.position.set(mid[0], 1.4, mid[1]); /* the sky is turned until the sun stands behind you and to one side: whoever comes out of the gate has the light on him */ const S0 = SUNS[name], turn = name === 'arena' ? yaw + Math.PI + 0.75 - Math.atan2(S0[0], S0[2]) : 0, sc = Math.cos(turn), ss = Math.sin(turn); this.dome.rotation.y = turn; this.dome.material.uniforms.map.value = this.pics.skies[L.sky]; this.dome.material.uniforms.uLift.value = L.dome;
+    U.uSunDir.value.set(S0[0] * sc + S0[2] * ss, S0[1], S0[2] * sc - S0[0] * ss).normalize(); U.uSun.value.set(...L.sun); U.uSkyUp.value.set(...L.up); U.uSkyDown.value.set(...L.down); U.uFog.value.set(...L.fog); U.uFogK.value = L.k; U.uExposure.value = L.exposure; U.uRim.value.set(...L.rim); U.uMid.value.set(mid[0], 0, mid[1]);
     if (s.rows.length) { if (this.crowd.mesh) this.root.remove(this.crowd.mesh); this.root.add(this.crowd.seat(s.rows, mid)); } if (this.crowd.mesh) this.crowd.mesh.visible = !!s.rows.length;
     this.lights = (s.torches || []).map(([x, y, z]) => [mid[0] + x * Math.cos(yaw) + z * Math.sin(yaw), y, mid[1] - x * Math.sin(yaw) + z * Math.cos(yaw)]); this.flames.visible = !!this.lights.length; if (this.lights.length) { const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(0.34, 0.62).translate(0, 0.26, 0); g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setIndex(q.index); g.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(this.lights.flat()), 3)); g.instanceCount = this.lights.length; this.flames.geometry.dispose(); this.flames.geometry = g; this.root.add(this.flames); }
     this.fire = L.fire; this.flicker(0); this.capture(mid); return s;
