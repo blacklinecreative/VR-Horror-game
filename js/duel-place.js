@@ -1,7 +1,7 @@
 // Where the duel happens: a colosseum full of people, a fighting pit at night, and a place in the clouds to pick a weapon.
 // The real room is in there too: furniture stands as crates of the same size, and real walls light up when a hand gets near.
 import * as THREE from 'three';
-import { CAST } from './duel-shade.js';
+import { CAST, NOISE } from './duel-shade.js';
 import { dist } from './geom.js';
 import { furnitureParts } from './house.js';
 import { SUN } from './duel-body.js';
@@ -36,8 +36,7 @@ const FRAG = /* glsl */`
   varying vec3 vPos, vNor, vEye, vCol; varying vec2 vUv; uniform sampler2D map, bumps; uniform vec3 uTint; uniform float uGloss, uSand, uBump, uSway;
   ${SUN}
   ${CAST}
-  float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
-  float soft( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash( i ), hash( i + vec2( 1, 0 ) ), f.x ), mix( hash( i + vec2( 0, 1 ) ), hash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+  ${NOISE}
   void main() {
     vec3 G = normalize( vNor ), V = normalize( vEye - vPos ); float away = length( vEye - vPos ); if ( dot( G, V ) < 0.0 ) G = - G; vec2 uv = vUv; vec3 base = texture2D( map, uv ).rgb, b = texture2D( bumps, uv ).xyz; vec2 far = vPos.xz + vPos.y * 0.7;
     if ( uSand > 0.5 ) { vec2 u2 = mat2( 0.8, 0.6, - 0.6, 0.8 ) * uv * 0.43 + 0.37; float k = smoothstep( 0.35, 0.65, soft( far * 0.55 ) ); base = mix( base, texture2D( map, u2 ).rgb, k ); b = mix( b, texture2D( bumps, u2 ).xyz, k ); base *= 0.82 + 0.3 * soft( far * 0.23 + 4.0 ) + 0.10 * soft( far * 1.7 ); } else base *= 0.80 + 0.36 * soft( far * 0.6 + vPos.y );
@@ -84,7 +83,7 @@ export class Crowd {
       k++; const a = (i + (rnd(k + 0.3) - 0.5) * 0.45) / n * TAU, q = r + (rnd(k + 0.7) - 0.5) * 0.10; if (rnd(k) < skip) continue; if (aisles) { const s = TAU / aisles, d = ((a / s - shift) % 1 + 1.5) % 1 - 0.5; if (Math.abs(d) * s * r < 0.78) continue; } if (gone.some(([b, w]) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) * r < w)) continue;
       let p = Math.floor(rnd(k + 0.11) * 12); if (p === last) p = (p + 5) % 12; last = p; put(Math.sin(a) * q, y, Math.cos(a) * q, [p, rnd(k + 0.21), 0.10 + (0.12 + rnd(k + 0.31)) * (1 - hot), 0.95 + rnd(k + 0.41) * 0.12], tone(DYES, k + 0.51, k + 0.61), tone(LINEN, k + 0.71, k + 0.81)); } }
     for (const p of guests) put(p.x, p.y, p.z, [p.who, rnd(p.x + p.who), 9, 1.02], p.dye, p.dye2); // lords do not jump up
-    for (const [n, a, s] of [['at', at, 3], ['who', who, 4], ['dye', dye, 3], ['dye2', dye2, 3]]) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), s)); g.instanceCount = who.length / 4; this.count = g.instanceCount; this.mesh?.geometry.dispose(); if (this.mesh) this.mesh.geometry = g; else { this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; } return this.mesh;
+    for (const [n, a, s] of [['at', at, 3], ['who', who, 4], ['dye', dye, 3], ['dye2', dye2, 3]]) g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), s)); g.instanceCount = who.length / 4; this.count = g.instanceCount; this.mesh?.geometry.dispose(); if (this.mesh) this.mesh.geometry = g; else { this.mesh = new THREE.Mesh(g, this.material); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; /* after the walls: nobody is painted who is then hidden */ } return this.mesh;
   }
   cheer(v) { this.u.uCheer.value = Math.max(this.u.uCheer.value, Math.min(1.1, v)); }
   update(dt) { const u = this.u; u.uTime.value += dt; u.uCheer.value += (this.want - u.uCheer.value) * Math.min(1, dt * 0.35); u.uFromHouse.value.copy(u.uToHouse.value).invert(); }

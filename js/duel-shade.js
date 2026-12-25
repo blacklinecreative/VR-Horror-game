@@ -10,8 +10,16 @@ export const CAST = /* glsl */`
     vec4 q = uShadeM * vec4( p + n * 0.016, 1.0 ); if ( max( abs( q.x ), max( abs( q.y ), abs( q.z ) ) ) > 0.985 ) return 1.0; vec3 s = q.xyz * 0.5 + 0.5; float r = soft * uShadeR;
     return 0.25 * ( texture( uShade, s + vec3( - 0.4, 1.0, 0.0 ) * r ) + texture( uShade, s + vec3( 1.0, 0.4, 0.0 ) * r ) + texture( uShade, s + vec3( 0.4, - 1.0, 0.0 ) * r ) + texture( uShade, s + vec3( - 1.0, - 0.4, 0.0 ) * r ) );
   }`;
+/** Chance out of a picture: one look at it costs a tenth of what working it out does, and these shaders ask for it dozens of times for every dot. */
+export const NOISE = /* glsl */`
+  uniform highp sampler2D uNoise;
+  float hash( vec2 p ) { return texelFetch( uNoise, ivec2( floor( p ) ) & 255, 0 ).r; }
+  vec2 hash2( vec2 p ) { return texelFetch( uNoise, ivec2( floor( p ) ) & 255, 0 ).rg; }
+  float soft( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return texture( uNoise, ( i + f + 0.5 ) / 256.0 ).r; }`;
+let grains = null;
+const noise = () => { if (grains) return grains; const a = new Uint8Array(256 * 256 * 2); let s = 20077; for (let i = 0; i < a.length; i++) { s = (s * 16807) % 2147483647; a[i] = (s >> 8) & 255; } grains = new THREE.DataTexture(a, 256, 256, THREE.RGFormat, THREE.UnsignedByteType); grains.wrapS = grains.wrapT = THREE.RepeatWrapping; grains.minFilter = grains.magFilter = THREE.LinearFilter; grains.needsUpdate = true; return grains; };
 /** The uniforms that go with it, to be shared with everything that is lit. */
-export const shadeUniforms = () => ({ uShade: { value: null }, uShadeM: { value: new THREE.Matrix4() }, uShadeR: { value: 0.2 } });
+export const shadeUniforms = () => ({ uShade: { value: null }, uShadeM: { value: new THREE.Matrix4() }, uShadeR: { value: 0.2 }, uNoise: { value: noise() } });
 /** Only what is on this layer throws a shadow, and nothing on it is ever seen. */
 export const DARK = 5;
 

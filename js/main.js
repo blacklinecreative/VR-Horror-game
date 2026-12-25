@@ -14,7 +14,7 @@ const $ = (id) => document.getElementById(id);
 const desktop = new URLSearchParams(location.search).get('desktop') === '1';
 
 const settings = { hand: 'right', wide: false };
-try { const s = JSON.parse(localStorage.getItem('asylum.settings')); if (s?.hand === 'left') settings.hand = 'left'; settings.wide = s?.wide === true; if ([0, 1, 2].includes(s?.detail)) settings.detail = s.detail; settings.nearFurniture = s?.nearFurniture === true; if (s?.sharp === false) settings.sharp = false; } catch { /* use defaults */ }
+try { const s = JSON.parse(localStorage.getItem('asylum.settings')); if (s?.hand === 'left') settings.hand = 'left'; settings.wide = s?.wide === true; if ([0, 1, 2].includes(s?.detail)) settings.detail = s.detail; if ([0, 1, 2].includes(s?.detailDuel)) settings.detailDuel = s.detailDuel; settings.nearFurniture = s?.nearFurniture === true; if (s?.sharp === false) settings.sharp = false; } catch { /* use defaults */ }
 const saveSettings = () => { try { localStorage.setItem('asylum.settings', JSON.stringify(settings)); } catch { /* not critical */ } };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' });

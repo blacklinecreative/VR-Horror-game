@@ -246,7 +246,7 @@ export class App {
     if (this.game?.id === mode.id || this.coming === mode.id) return this.game; this.coming = mode.id;
     let made; try { made = await mode.load(); } catch (e) { this.coming = null; throw e; } if (this.coming !== mode.id) return this.game; // another one was picked meanwhile
     if (this.game) { this.world.remove(this.game.world.root); this.scene.remove(...this.game.extras); this.game.dispose?.(); }
-    this.game = new made.Game(this); this.coming = null; this.world.add(this.game.world.root); if (this.game.extras.length) this.scene.add(...this.game.extras); this.scene.fog = this.game.fog ?? null; this.game.setDetail(this.detail); this.dirty = true; return this.game;
+    this.game = new made.Game(this); this.coming = null; this.world.add(this.game.world.root); if (this.game.extras.length) this.scene.add(...this.game.extras); this.scene.fog = this.game.fog ?? null; this.setDetail(this.settings[this.slot] ?? 2); return this.game;
   }
   get asylum() { return this.game?.world; }
   get round() { return this.game?.round; }
@@ -272,6 +272,8 @@ export class App {
   }
   /** 2 high, 1 medium, 0 low. */
   setDetail(n) { this.detail = n; this.game?.setDetail(n); this.dirty = true; }
+  /** The duel is heavier than the rest: what it needs does not take anything away from the other worlds. */
+  get slot() { return this.game?.id === 'duel' ? 'detailDuel' : 'detail'; }
 
   /** Smoothness comes first: if the headset cannot keep up for five seconds in a row, detail steps down and stays down. */
   keepSmooth() {
@@ -279,8 +281,10 @@ export class App {
     if (this.desktop || this.picked || !this.detail || !this.world.visible || !this.game?.loaded) { this.slow = 0; return; }
     this.slow = this.fps < rate * 0.88 ? this.slow + 1 : 0;
     // A sharper picture (Quest 3) is the first thing to go. It can only change at the next start, so detail steps down until then.
-    if (this.slow >= 5) { this.slow = 0; this.setDetail(this.detail - 1); if (this.sharp && this.settings.sharp !== false) this.settings.sharp = false; else this.settings.detail = this.detail; this.saveSettings(); }
+    if (this.slow >= (this.game.patience || 5)) { this.slow = 0; this.setDetail(this.detail - 1); if (this.sharp && this.settings.sharp !== false && this.slot === 'detail') this.settings.sharp = false; else this.settings[this.slot] = this.detail; this.saveSettings(); }
   }
+  /** Fewer dots, at once and without a new start, when a world asks for it. The headset stretches the picture back to full size. */
+  fit(frame) { const k = (this.game?.sharpness ?? 1) * (this.game?.sharpness && this.sharp ? 0.87 : 1); if (!frame || (k === 1 && !this.fitted)) return; const space = this.renderer.xr.getReferenceSpace?.(); try { for (const v of (space && frame.getViewerPose(space)?.views) || []) v.requestViewportScale?.(k); this.fitted = true; } catch { /* it stays as it is */ } }
   get playing() { return this.screen.name === 'play'; }
 
   /** The headset menu came up or the headset came off: pause instead of leaving the player blind. */
@@ -394,7 +398,7 @@ export class App {
     switch (s.name) {
       case 'play': return { title: this.lost ? 'You left the map' : G.title, text: this.lost ? 'This spot is not mapped, so you are seeing your real room. Walk back into a mapped room to carry on.' : `Frames per second: ${this.fps}   Draw calls: ${this.calls ?? '-'}\n${G.summary}\nX hides this menu.`,
         big: true, map: { ...map, focus: r0 }, buttons: [b('SHOW REAL ROOM', () => this.toggleRoom(), 'main'), ...G.buttons(b),
-          b(`Detail: ${['low', 'medium', 'high'][this.detail]}`, () => { this.picked = true; this.setDetail((this.detail + 2) % 3); this.settings.detail = this.detail; this.saveSettings(); }),
+          b(`Detail: ${['low', 'medium', 'high'][this.detail]}`, () => { this.picked = true; this.setDetail((this.detail + 2) % 3); this.settings[this.slot] = this.detail; this.saveSettings(); }),
           b(`Also warn near furniture: ${this.settings.nearFurniture ? 'on' : 'off'}`, () => { this.settings.nearFurniture = !this.settings.nearFurniture; this.shape = safetyShape(this.house, { furniture: this.settings.nearFurniture }); this.saveSettings(); }), leave] };
       case 'search': return { title: 'Finding your home', text: `Your ${n === 1 ? 'room is' : `${n} rooms are`} saved.\nLook slowly around the room so the headset can recognise it.`, buttons: [b('Touch two corners instead', () => this.startAlign())] };
       case 'align': {
@@ -543,6 +547,7 @@ B or Y shows my real room at any time.${this.settings.wide ? '\nWhole-house mode
   // ---------- frame ----------
 
   update(time, dt, frame) {
+    this.fit(frame);
     if (frame && this.wide?.state === 'starting') this.goWide(frame);
     const inp = this.input, actions = inp.update(frame);
     if (inp.hasHead) {

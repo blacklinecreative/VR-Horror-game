@@ -1,7 +1,7 @@
 // Weapons: how they look. Every weapon has its grip at 0, points along +y and has its (main) edge along +x.
 import * as THREE from 'three';
 import { SUN } from './duel-body.js';
-import { CAST, DARK as UNSEEN } from './duel-shade.js';
+import { CAST, DARK as UNSEEN, NOISE } from './duel-shade.js';
 import { BOARD } from './duel-shield.js';
 
 const V3 = THREE.Vector3, TAU = Math.PI * 2;
@@ -10,8 +10,7 @@ const FRAG = /* glsl */`
   varying vec2 vUv; varying vec3 vPos, vNor, vEye, vCol, vOwn; varying vec2 vMat; uniform samplerCube uEnv; uniform sampler2D map, bumps; uniform vec3 uDye; uniform vec2 uBlood; uniform float uGlow, uForm, uTime; uniform vec3 uLight, uSteelTint; uniform float uStyle;
   ${SUN}
   ${CAST}
-  float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
-  float soft( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash( i ), hash( i + vec2( 1, 0 ) ), f.x ), mix( hash( i + vec2( 0, 1 ) ), hash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+  ${NOISE}
   float ring( vec2 p, vec2 c, float r, float w ) { return smoothstep( w, w * 0.35, abs( length( p - c ) - r ) ); }
   float bar( vec2 p, vec2 a, vec2 b, float w ) { vec2 d = b - a; float h = clamp( dot( p - a, d ) / dot( d, d ), 0.0, 1.0 ); return smoothstep( w, w * 0.35, length( p - a - d * h ) ); }
   /** What is engraved in the hollow of a titan blade. x: metres from the middle of the hollow, y: along the blade. */
