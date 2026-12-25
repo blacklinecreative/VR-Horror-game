@@ -406,3 +406,11 @@ test('the best opponents take many blows, and nobody carries the same thing twic
   const hit = (id, part) => blow({ heft: WEAPONS[id].heft, part: WEAPONS[id].parts[part], speed: 9, align: 1, kind: KIND.PLATE, bone: 'spine_03' }); assert.ok(hit('mace', 0).dent > hit('sword', 0).dent && hit('mace', 0).cut === 0);
   const p = new Plate(L.steel); let n = 0; while (p.has('thigh_l') && n < 20) { p.hit('thigh_l', 60 * 0.6); n++; } assert.ok(n >= 3 && n <= 7, `${n} blows for a leg plate`);
 });
+
+test('the good opponents go through with their blows, mostly with swords', async () => {
+  const { Brain, LEVELS, armed, ARMS } = await import('../js/duel-moves.js'), dt = 1 / 72; let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  // The other one keeps hacking at him without a pause: how many blows does he finish in a minute?
+  const blows = (L) => { const b = new Brain(L, 'longsword', rnd); let left = 0, wind = 0, n = 0, t = 0; for (let i = 0; i < 72 * 60; i++) { t += dt; const near = t % 0.9 < 0.35, o = b.step(dt, { gap: 1.9, reach: 1.5, len: 1.4, threat: near ? { id: Math.floor(t / 0.9), eta: 0.35 - (t % 0.9) } : null, turn: true, open: false, winding: left > 0.8, drawn: false, left: Math.max(0, left - 0.4) }); if (o.begin) { left = o.times[0] + o.times[1] + o.times[2]; wind = 1; } if (o.act !== 'attack') wind = 0; if (wind && (left -= dt) <= 0) { n++; wind = 0; b.finished(); } if (near && b.state === 'parry' && t % 0.9 > 0.33) b.blocked(); } return n; }, all = LEVELS.map(blows);
+  assert.ok(all[3] > 25 && all[3] > all[0] && all[2] > all[0], all.join()); for (let i = 1; i < 4; i++) assert.ok(LEVELS[i].bite > LEVELS[i - 1].bite && LEVELS[i].nerve > LEVELS[i - 1].nerve && LEVELS[i].poise > LEVELS[i - 1].poise);
+  for (const titan of [true, false]) { let odd = 0; for (let i = 0; i < 600; i++) odd += ARMS.odd.includes(armed(titan, [], rnd)); assert.ok(odd > 50 && odd < 170, `${odd}`); }
+});

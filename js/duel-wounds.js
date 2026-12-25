@@ -8,9 +8,15 @@ const V3 = THREE.Vector3, UP = new V3(0, 1, 0), clamp = (x, a, b) => Math.max(a,
 export class Wounds {
   constructor() { this.list = []; }
   clear() { this.list.length = 0; }
-  /** Opens a wound in somebody. long, gap: half its length and half its width, in metres. */
-  open(body, rest, along, into, long, gap, quick = 9) { const w = body.pierce(rest, along, into, long * 0.7, 0.0008), o = { body, w, long, gap, quick }; this.list.push(o); return o; }
-  step(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i], k = 1 - Math.exp(-dt * o.quick); o.w.long += (o.long - o.w.long) * k; o.w.gap += (o.gap - o.w.gap) * k; o.body.cutOpen(o.w); if (!o.held && Math.abs(o.gap - o.w.gap) < 5e-5 && Math.abs(o.long - o.w.long) < 2e-4) this.list.splice(i, 1); } }
+  /** Opens a wound in somebody. long, gap: half its length and half its width, wall: its depth, in metres. */
+  open(body, rest, along, into, long, gap, quick = 9, wall = 0.034, bone = -1) { const w = body.pierce(rest, along, into, long * 0.7, 0.0008, wall * 0.5, bone), o = { body, w, long, gap, wall, quick }; w.o = o; this.list.push(o); return o; }
+  /** A cut into the same place goes deeper into the wound that is there. Returns how deep it is now, against the thickness of the limb (0 when it is not a limb). */
+  hack(body, bone, rest, along, into, long, gap, wall) {
+    const limb = body.limb(bone, rest), most = limb ? limb.r * 1.7 : 0.05, old = limb && body.holes.filter((w) => w && w.bone === bone && w.o && !w.o.held && w.into.dot(into) > 0.1 && Math.abs(w.rest.clone().sub(rest).dot(limb.n)) < 0.075).sort((a, b) => b.o.wall - a.o.wall)[0]; let o;
+    if (old) { o = old.o; const shift = rest.clone().sub(old.rest); shift.addScaledVector(old.into, -shift.dot(old.into)); old.rest.addScaledVector(shift, 0.25); o.wall = Math.min(most, o.wall + wall * 0.8); o.gap = Math.min(0.034, o.gap + gap * 0.6); o.long = Math.max(o.long, long, Math.min(0.13, o.wall * 1.5)); o.quick = 16; if (!this.list.includes(o)) this.list.push(o); } else o = this.open(body, rest, along, into, limb ? Math.max(long, limb.r * 0.95, Math.min(0.13, wall * 1.6)) : long, gap, 16, Math.min(most, wall), bone);
+    return limb ? o.wall / limb.r : 0;
+  }
+  step(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i], k = 1 - Math.exp(-dt * o.quick); o.w.long += (o.long - o.w.long) * k; o.w.gap += (o.gap - o.w.gap) * k; o.w.wall += (o.wall - o.w.wall) * k; o.body.cutOpen(o.w); if (!o.held && Math.abs(o.gap - o.w.gap) < 5e-5 && Math.abs(o.long - o.w.long) < 2e-4 && Math.abs(o.wall - o.w.wall) < 2e-4) this.list.splice(i, 1); } }
 }
 
 const VITAL = [[/head/, 0.075], [/neck/, 0.05], [/spine|clavicle/, 0.13]];
