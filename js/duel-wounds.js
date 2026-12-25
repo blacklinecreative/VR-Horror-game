@@ -14,12 +14,12 @@ export class Wounds {
   hack(body, bone, rest, along, into, long, gap, wall) {
     const limb = body.limb(bone, rest), most = limb ? limb.r * 1.7 : 0.05, old = limb && body.holes.filter((w) => w && w.bone === bone && w.o && !w.o.held && w.into.dot(into) > 0.1 && Math.abs(w.rest.clone().sub(rest).dot(limb.n)) < 0.075).sort((a, b) => b.o.wall - a.o.wall)[0]; let o;
     if (old) { o = old.o; const shift = rest.clone().sub(old.rest); shift.addScaledVector(old.into, -shift.dot(old.into)); old.rest.addScaledVector(shift, 0.25); o.wall = Math.min(most, o.wall + wall * 0.8); o.gap = Math.min(0.034, o.gap + gap * 0.6); o.long = Math.max(o.long, long, Math.min(0.13, o.wall * 1.5)); o.quick = 16; if (!this.list.includes(o)) this.list.push(o); } else o = this.open(body, rest, along, into, limb ? Math.max(long, limb.r * 0.95, Math.min(0.13, wall * 1.6)) : long, gap, 16, Math.min(most, wall), bone);
-    return limb ? o.wall / limb.r : 0;
+    this.last = o; return limb ? o.wall / limb.r : 0;
   }
   step(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const o = this.list[i], k = 1 - Math.exp(-dt * o.quick); o.w.long += (o.long - o.w.long) * k; o.w.gap += (o.gap - o.w.gap) * k; o.w.wall += (o.wall - o.w.wall) * k; o.body.cutOpen(o.w); if (!o.held && Math.abs(o.gap - o.w.gap) < 5e-5 && Math.abs(o.long - o.w.long) < 2e-4 && Math.abs(o.wall - o.w.wall) < 2e-4) this.list.splice(i, 1); } }
 }
 
-const VITAL = [[/head/, 0.075], [/neck/, 0.05], [/spine|clavicle/, 0.13]];
+const VITAL = [[/head/, 0.075], [/neck/, 0.05]]; // everywhere else it depends on what lies behind the skin (see duel-anatomy)
 
 /** My blade is inside somebody. It can only slide along itself, through the hole it made: in, or out again. */
 export class Stab {
@@ -42,7 +42,7 @@ export class Stab {
     const most = Math.min(this.most, H.W.length - 0.16), over = this.depth - most; if (over > 0) { f.at[0] += H.dir.x * over * 0.6; f.at[1] += H.dir.z * over * 0.6; } // up to the hilt, or against his backplate: from here on you push the whole man
     const more = Math.min(this.depth, most) - this.deepest; if (more > 0) {
       const was = this.deepest; this.deepest += more; if (!f.dead) { const n = Math.min(more * 230 * Math.min(1.6, this.worth), Math.max(0, f.L.most * 1.4 - (this.took || 0))); this.took = (this.took || 0) + n; f.health -= n; } if (this.exit && was < this.exit.d + 0.012 && this.deepest >= this.exit.d + 0.012 && this.most > 1) this.through();
-      const vital = VITAL.find(([r]) => r.test(this.name)); if (vital && this.deepest > vital[1] && G.save.rules === 'real' && f.may(this.name)) f.health = Math.min(f.health, 0);
+      const vital = VITAL.find(([r]) => r.test(this.name)); if (vital && this.deepest > vital[1] && G.save.rules === 'real' && f.may(this.name)) f.health = Math.min(f.health, 0); if (!f.dead && this.deepest > (this.probed || 0.025) + 0.012) { this.probed = this.deepest; if (G.opens(f, { name: this.name, bone: this.bone, normal: this.normal }, { rest: this.rest, along: this.along, into: this.into, long: this.long, wall: this.deepest }, this.found ||= new Set()) && G.save.rules === 'real') f.health = Math.min(f.health, 0); }
     }
     const v = Math.abs(this.speed); if (v > 0.12 && G.t > (this.wetAt || 0)) { this.wetAt = G.t + 0.22; G.flesh(this.at, { gain: clamp(0.18 + v * 0.25, 0.2, 0.7), rate: 0.8 + 0.2 * R() }); } if (v > 0.05 && G.t > (this.feltAt || 0)) { this.feltAt = G.t + 0.03; G.buzz(clamp(0.12 + v * 0.35, 0, 0.8), 28); }
     G.wet(H.weapon, 1, H.W.length - this.deepest);
@@ -66,6 +66,6 @@ export class Stab {
       const n = body.dirWorld(this.bone, this.normal), at = body.toWorld(this.bone, this.rest), down = body.dirRest(this.bone, new V3(0, -1, 0)), into = this.normal.clone().negate(), throat = /head|neck/.test(this.name) ? 1 : 0; this.hole.gap = Math.max(this.hole.gap, 0.0065 + 0.0035 * k); this.hole.quick = 6;
       G.gore.spray(at, n.clone().addScaledVector(UP, 0.25), Math.round(34 + 70 * k), 1.8 + 1.6 * k, 0.32); G.gore.wound(body, this.bone, this.rest, this.normal, 0.7 + 1.0 * k, 0.3 + 0.5 * throat); body.paint(3, this.rest, this.along, into, down, [0.07 + 0.06 * k], 0, R() * 90); if (!G.gore.blood) G.gore.crumble(at, n, 18, 2); G.flesh(at, { gain: 1, rate: 1.05 }); if (out) { G.gore.fling(H.b.clone().addScaledVector(H.dir, -this.deepest), H.b, H.tipV.clone().multiplyScalar(0.7).addScaledVector(n, 1.2), Math.round(10 + 26 * k)); G.buzz(0.7, 90, true); }
     }
-    if (f.dead) return; const dir = H.dir.clone(); if (f.health <= 0 || f.doomed) { f.doomed = false; G.slay(f, dir); return; } f.bleed = Math.min(6, f.bleed + (1.2 + 2 * k) * Math.min(1, f.L.most / 50)); G.rises(f); f.flinch(dir.negate(), 0.35, this.name); f.brain.state = 'stunned'; f.brain.t = 0; f.brain.stun = 0.9; G.play('pain', f.head, { gain: 0.9, rate: 0.84 });
+    if (f.dead) { if (G.after && G.over) G.after.t = Math.max(G.after.t, 6); return; } const dir = H.dir.clone(); if (f.health <= 0 || f.doomed) { f.doomed = false; G.slay(f, dir, f.bled ? 'bleed' : 'fall'); return; } f.bleed = Math.min(6, f.bleed + (1.2 + 2 * k) * Math.min(1, f.L.most / 50)); G.rises(f); f.flinch(dir.negate(), 0.35, this.name); f.brain.state = 'stunned'; f.brain.t = 0; f.brain.stun = 0.9; G.play('pain', f.head, { gain: 0.9, rate: 0.84 });
   }
 }
