@@ -68,7 +68,7 @@ const FRAG = /* glsl */`
   float alone( float b ) { if ( b < 0.03 ) return 0.0; ivec2 p = ivec2( vHurt * vec2( 1536.0, 1024.0 ) - 0.5 ); return min( min( texelFetch( uHurt, p, 0 ).b, texelFetch( uHurt, p + ivec2( 1, 0 ), 0 ).b ), min( texelFetch( uHurt, p + ivec2( 0, 1 ), 0 ).b, texelFetch( uHurt, p + ivec2( 1, 1 ), 0 ).b ) ); } // nothing leaks over from the neighbour on the sheet
   void main() {
     #ifdef NEAR
-    if ( length( vEye - vPos ) < uNear ) discard;
+    { float d = length( vEye - vPos ); if ( d < 0.09 || ( d < uNear && vRest.y > 1.66 ) ) discard; } // the collar would stand in front of your eyes; the breastplate below it stays whole
     #endif
     #ifdef OPENED
     int at = - 1; bool mine = false;

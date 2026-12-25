@@ -455,3 +455,12 @@ test('his own sword never goes through his own shield', async () => {
   assert.ok(bad / all < 0.01, `${bad} of ${all}`);
   const B = new Board(); for (let i = 0; i < 72; i++) B.step(1 / 72, HOLDS.guard, 8); const at = [...B.p]; B.hit([0.1, 0.2], [0, -0.3, -1], 1); let most = 0; for (let i = 0; i < 144; i++) { B.step(1 / 72, HOLDS.guard, 8); most = Math.max(most, len(sub(B.p, at))); } assert.ok(most > 0.03 && len(sub(B.p, at)) < 0.01);
 });
+
+test('the armour fits whoever is in the headset, and a crouch or a stretch does not change it', async () => {
+  const { Height } = await import('../js/duel-moves.js'); const dt = 1 / 72; let now = 1e5; const run = (h, y, s) => { for (let t = 0; t < s; t += dt) h.step(dt, y + 0.01 * Math.sin(t * 5), now += dt * 1000); return h.at; }, near = (a, b, d = 0.03) => assert.ok(Math.abs(a - b) < d, `${a} is not ${b}`);
+  for (const y of [1.40, 1.56, 1.80]) near(run(new Height(), y, 3), y); // small, 5'6", tall
+  const h = new Height(); run(h, 1.95, 0.4); near(run(h, 1.56, 6), 1.56); // the headset was still held up while it was put on
+  run(h, 1.56, 40); near(run(h, 1.10, 6), 1.56); near(run(h, 1.75, 1.2), 1.56); near(run(h, 1.56, 5), 1.56); // down on one knee, then a stretch
+  now += 9000; near(run(h, 1.80, 1.5), 1.80); // taken off, and somebody taller puts it on
+  near(run(h, 1.40, 75), 1.40, 0.05); // handed over without the game noticing
+});

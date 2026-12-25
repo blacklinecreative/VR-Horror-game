@@ -263,3 +263,15 @@ export const cover = (a, b) => { const q = between(a, b, [0, 0.7, 0.05], [0, 1.7
 
 /** Closest points of two segments: { d, s, t } with s and t from 0 to 1. */
 export function between(p1, q1, p2, q2) { const d1 = sub(q1, p1), d2 = sub(q2, p2), r = sub(p1, p2), a = dot(d1, d1), e = dot(d2, d2), f = dot(d2, r); let s, t; if (a < 1e-9) { s = 0; t = clamp(f / (e || 1), 0, 1); } else { const c = dot(d1, r); if (e < 1e-9) { t = 0; s = clamp(-c / a, 0, 1); } else { const b = dot(d1, d2), den = a * e - b * b; s = den > 1e-9 ? clamp((b * f - c * e) / den, 0, 1) : 0; t = (b * s + f) / e; if (t < 0) { t = 0; s = clamp(-c / a, 0, 1); } else if (t > 1) { t = 1; s = clamp((b - c) / a, 0, 1); } } } const x = add(p1, d1, s), y = add(p2, d2, t); return { d: len(sub(x, y)), s, t, x, y }; }
+
+/** How tall the one in the headset is, worked out while they play. It listens to where the head mostly is, so stretching, a jump, a crouch or a headset lifted
+ *  over the head change nothing, and when somebody else puts it on, the armour fits them a little later. */
+export class Height {
+  constructor() { this.bins = new Float32Array(120); this.all = 0; this.at = 0; this.clock = 0; }
+  /** y: eye height with the head held level. Returns the height of the eyes when standing straight. */
+  step(dt, y, now = performance.now()) {
+    if (now - this.clock > 5000) { this.bins.fill(0); this.all = 0; this.fresh = 0.6; } this.clock = now; dt = Math.min(dt, 0.1); this.fresh = Math.max(0, this.fresh - dt); /* the headset was off: maybe it is somebody else now */
+    const i = clamp(Math.round((y - 1) * 100), 0, 119), fade = Math.exp(-dt / 22); for (let k = 0; k < 120; k++) this.bins[k] *= fade; this.bins[i] += dt; this.all = this.all * fade + dt; let top = 0, k = 119; while (k > 0 && (top += this.bins[k]) < this.all * 0.2) k--;
+    const goal = clamp(1 + k / 100, 1.3, 2.05); if (!this.at || this.fresh > 0) this.at = goal; else this.at += (goal - this.at) * (1 - Math.exp(-dt * 1.6)); return this.at;
+  }
+}
