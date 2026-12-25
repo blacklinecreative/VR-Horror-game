@@ -110,6 +110,7 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [heartbeat](https://freesound.org/people/theredshore/sounds/83972/) | theredshore | heart |
 | [Male Grunts](https://freesound.org/people/sketchygio/sounds/144907/) | sketchygio | effort |
 | [Grunts - Male](https://freesound.org/people/Huminaatio/sounds/159388/) | Huminaatio | effort, hurt |
+| [swing blood splatter](https://freesound.org/people/minian89/sounds/195952/) | minian89 | flesh |
 | [Knife Sounds](https://freesound.org/people/EagleStealthTeam/sounds/209700/) | EagleStealthTeam | grind |
 | [Footsteps in Sand](https://freesound.org/people/kessir/sounds/264124/) | kessir | sand |
 | [Sword swing](https://freesound.org/people/Angrycrazii/sounds/277322/) | Angrycrazii | swing |
@@ -140,20 +141,26 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [DOOR CREAKS set1](https://freesound.org/people/HowardV/sounds/393796/) | HowardV | bend |
 | [Drawing a sword](https://freesound.org/people/Denys/sounds/394338/) | Denys | summon |
 | [Body falling on the ground 1](https://freesound.org/people/ihitokage/sounds/395331/) | ihitokage | fall |
+| [Sword stab 1](https://freesound.org/people/ihitokage/sounds/395370/) | ihitokage | flesh |
+| [Sword stab 3](https://freesound.org/people/ihitokage/sounds/395372/) | ihitokage | flesh |
+| [Sword stab 2](https://freesound.org/people/ihitokage/sounds/395373/) | ihitokage | flesh |
 | [Male grunt](https://freesound.org/people/SoundsForHim/sounds/399626/) | SoundsForHim | pain |
+| [Porre Stabbing Knife Various](https://freesound.org/people/LamaMakesMusic/sounds/403532/) | LamaMakesMusic | flesh |
+| [Blood Spatter Squelch Near Mono](https://freesound.org/people/_stubb/sounds/406582/) | _stubb | flesh |
+| [BloodSquish](https://freesound.org/people/deoking/sounds/411671/) | deoking | flesh |
 | [Swinging staff whoosh (low) 04](https://freesound.org/people/Nightflame/sounds/422494/) | Nightflame | swing |
 | [Swinging staff whoosh (low) 03](https://freesound.org/people/Nightflame/sounds/422495/) | Nightflame | swing |
 | [Swinging staff whoosh (strong) 06](https://freesound.org/people/Nightflame/sounds/422511/) | Nightflame | swing |
 | [Swinging staff whoosh (strong) 10](https://freesound.org/people/Nightflame/sounds/422512/) | Nightflame | swing |
 | [Mask breathing 1](https://freesound.org/people/Diramus/sounds/426297/) | Diramus | inhale, exhale |
 | [Crowd cheer](https://freesound.org/people/BeeProductive/sounds/430046/) | BeeProductive | cheer |
-| [Male Death Scream A](https://freesound.org/people/areischen/sounds/432057/) | areischen | death |
+| [Male Death Scream A](https://freesound.org/people/areischen/sounds/432057/) | areischen | death, scream |
 | [Gas Mask breath](https://freesound.org/people/Nuclearoid/sounds/435825/) | Nuclearoid | inhale, exhale |
 | [G26-11-Glass Globe Break](https://freesound.org/people/craigsmith/sounds/438328/) | craigsmith | shatter |
 | [G28-35-Crowd Booing](https://freesound.org/people/craigsmith/sounds/438395/) | craigsmith | boo |
 | [Sword block combo](https://freesound.org/people/ethanchase7744/sounds/440069/) | ethanchase7744 | clash |
 | [Dark Wind](https://freesound.org/people/tec_studio/sounds/440962/) | tec_studio | windhigh |
-| [male grunts](https://freesound.org/people/that_sound_guy92/sounds/442716/) | that_sound_guy92 | hurt |
+| [male grunts](https://freesound.org/people/that_sound_guy92/sounds/442716/) | that_sound_guy92 | hurt, scream |
 | [59-MovimientoArmadura](https://freesound.org/people/ScarHand4200/sounds/443746/) | ScarHand4200 | rattle |
 | [Rustling Paper](https://freesound.org/people/HarpyHarpHarp/sounds/449127/) | HarpyHarpHarp | quiver |
 | [footsteps-wet-sand](https://freesound.org/people/audioninja001/sounds/455062/) | audioninja001 | sand |
@@ -171,6 +178,7 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [S12 Grunt Player 1](https://freesound.org/people/kaygrum/sounds/464495/) | kaygrum | effort |
 | [Armor](https://freesound.org/people/CalGre/sounds/467120/) | CalGre | plate |
 | [Ring of Keys](https://freesound.org/people/ThunderQuads/sounds/467197/) | ThunderQuads | chime |
+| [Man Pain Divers](https://freesound.org/people/RepDac3/sounds/477748/) | RepDac3 | scream |
 | [R08-10-Large Crowd Murmur](https://freesound.org/people/craigsmith/sounds/480723/) | craigsmith | crowd |
 | [R15-30-Man Breathing Heavily](https://freesound.org/people/craigsmith/sounds/481733/) | craigsmith | pant |
 | [R27-06-Draw Sword from Sheath](https://freesound.org/people/craigsmith/sounds/481960/) | craigsmith | summon, draw |
@@ -189,6 +197,7 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [body falling on rug](https://freesound.org/people/Futuretechman/sounds/514299/) | Futuretechman | fall |
 | [Sword , blade ring and scrape](https://freesound.org/people/Iridiuss/sounds/519413/) | Iridiuss | grind |
 | [arrow .hits target](https://freesound.org/people/cyoung510/sounds/521242/) | cyoung510 | stick |
+| [Blood Gore Slime Squish](https://freesound.org/people/EminYILDIRIM/sounds/535354/) | EminYILDIRIM | flesh |
 | [Bow Impact](https://freesound.org/people/EminYILDIRIM/sounds/536066/) | EminYILDIRIM | shield |
 | [war horn](https://freesound.org/people/adharca/sounds/539956/) | adharca | horn |
 | [OWI Bow Srting 2](https://freesound.org/people/matthewHoldenSound/sounds/542517/) | matthewHoldenSound | loose |
@@ -199,6 +208,7 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [Metal Impact Railing Hit Deep Reverb 1](https://freesound.org/people/Sheyvan/sounds/570008/) | Sheyvan | plate |
 | [Sword hitting a shield](https://freesound.org/people/marchelonia/sounds/588277/) | marchelonia | plate, shield |
 | [Creaking Wood 2](https://freesound.org/people/Greg_Surr/sounds/590153/) | Greg_Surr | bend |
+| [Gore Cabbage](https://freesound.org/people/IENBA/sounds/607909/) | IENBA | flesh |
 | [Swords Clashing](https://freesound.org/people/Sam300Productions/sounds/611765/) | Sam300Productions | clash |
 | [Metal falling](https://freesound.org/people/xkeril/sounds/612079/) | xkeril | crash |
 | [clank](https://freesound.org/people/Empiremonkey/sounds/616492/) | Empiremonkey | plate |

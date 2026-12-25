@@ -344,15 +344,20 @@ test('a swing never freezes: it is always on its way, and flows into the next on
   // A guard breathes, and the point is never on the ground in front of him
   let far = 0, old = null; for (let t = 0; t < 4; t += 0.05) { const a = alive(GUARDS.plough, t); if (old) far += vec.len(vec.sub(tip(a), old)); old = tip(a); } assert.ok(far > 0.6); for (const s of ['shard', 'longsword', 'sword']) for (const g of STYLES[s].guards) assert.ok(GUARDS[g].dir[1] > -0.2, g); assert.ok(GUARDS.hurt.dir[1] > 0.3);
 });
-test('a beginner only attacks; the better ones block, also right after their own blow was stopped, and can be worn down', async () => {
-  const { Brain, LEVELS } = await import('../js/duel-moves.js'), dt = 1 / 72; let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, calm = { gap: 1.6, reach: 0.9, threat: null, turn: false, open: false };
-  const meets = (l, stopped) => { let n = 0; for (let i = 0; i < 400; i++) { const b = new Brain(LEVELS[l], 'shard', rnd); if (stopped) { b.stopped(0.7); for (let t = 0; t < 0.3; t += dt) b.step(dt, calm); } for (let t = 0; t < 0.3; t += dt) if (b.step(dt, { ...calm, threat: { id: t < 0.03 ? 1 : 2 } }).act === 'parry') { n++; break; } } return n / 400; };
-  const free = [0, 1, 2, 3].map((l) => meets(l, false)), after = [0, 1, 2, 3].map((l) => meets(l, true)); for (const a of [free, after]) { assert.ok(a[0] < 0.2, `${a}`); assert.ok(a[1] > 0.55 && a[2] > 0.7 && a[3] > 0.85, `${a}`); }
-  for (const L of LEVELS) { const b = new Brain(L, 'shard', rnd); let n = 0; while (!b.blocked() && n < 20) n++; assert.ok(n >= 2 && n <= 6); assert.equal(b.state, 'stunned'); for (let t = 0; t < 0.6; t += dt) assert.equal(b.step(dt, { ...calm, threat: { id: 9 } }).act, 'stunned'); } // his guard is broken: now he is open
-  const b = new Brain(LEVELS[2], 'shard', rnd); b.wait = 0; b.cover = 1; assert.ok(!b.step(dt, { ...calm, turn: true }).begin); assert.ok(b.step(dt, { ...calm, turn: true, open: true }).begin); // covers himself, until the other makes a mistake
+test('a block is a movement: the sword has to get there in time, or the blow lands', async () => {
+  const { Brain, LEVELS, foresee, parry, WEAPONS, vec } = await import('../js/duel-moves.js'), dt = 1 / 72; let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, calm = { gap: 1.6, reach: 0.9, threat: null, turn: false, open: false };
+  for (let i = 1; i < LEVELS.length; i++) { const a = LEVELS[i - 1], b = LEVELS[i]; assert.ok(b.hands[0] > a.hands[0] && b.hands[1] > a.hands[1] && b.warn < a.warn + 1e-9 && b.wait[1] < a.wait[1]); } assert.equal(LEVELS[0].warn, 1); assert.ok(LEVELS[2].warn === 0 && LEVELS[3].warn === 0, 'the good ones give nothing away');
+  // Nothing is decided by dice: a blade that misses him is let go by, one that comes at him is met on its own line
+  assert.equal(foresee([0.4, 1.3, 1.4], [1.6, 1.3, 1.4], [0, 0, 0], [0, 0, 6], {}), null); const hit = foresee([0.2, 1.3, 1.3], [1.4, 1.5, 0.9], [0, 0, 0], [-9, 0, -3], {}); assert.ok(hit && hit.t > 0 && hit.t < 0.4); const g = parry(WEAPONS.shard, hit.a, hit.b, hit.v, { hand: [0, 1.1, 0.3], dir: [0, 1, 0] }, {}); assert.ok(vec.len(g.hand) > 0.5 && Math.abs(vec.len(g.dir) - 1) < 1e-6);
+  for (const L of LEVELS) { const b = new Brain(L, 'shard', rnd); let n = 0; while (!b.blocked() && n < 20) n++; assert.ok(n >= 2 && n <= 6); assert.equal(b.state, 'stunned'); for (let t = 0; t < 0.6; t += dt) assert.equal(b.step(dt, { ...calm, threat: { id: 9, eta: 0.1 } }).act, 'stunned'); } // his guard is broken: now he is open
+  assert.doesNotMatch(fs.readFileSync(new URL('../js/duel-moves.js', import.meta.url), 'utf8'), /ward\(|this\.will/);
 });
-test('no blood in the duel, and the blade cuts to its very end', async () => {
-  const src = fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'); for (const f of fs.readdirSync(new URL('../js/', import.meta.url)).filter((n) => n.startsWith('duel-'))) assert.doesNotMatch(fs.readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8'), /uBlood|\.spray\(|\.wound\(|'flesh'|'scream'/, f); assert.match(src, /s\.part\.kind === 'point' && Math\.abs\(v\.dot\(H\.dir\)\)/); assert.doesNotMatch(src, /\/\/[^\n]*this\.status\.card\.follow/);
+test('blood can be switched off, and the blade cuts to its very end', async () => {
+  const read = (f) => fs.readFileSync(new URL(`../js/${f}`, import.meta.url), 'utf8'), src = read('duel-game.js'), gore = read('duel-gore.js'); for (const k of ['spray', 'fling', 'stain', 'wound']) assert.match(gore, new RegExp(`  ${k}\\([^)]*\\) \\{ if \\(!this\\.blood\\) return`), k); assert.match(src, /this\.gore\.blood = !!S\.blood/); assert.match(read('duel-foe.js'), /stone: !C\.save\.blood/); assert.match(src, /next\('blood', \[true, false\]\)/);
+  assert.match(src, /s\.part\.kind === 'point' && Math\.abs\(v\.dot\(H\.dir\)\)/); assert.doesNotMatch(src, /\/\/[^\n]*this\.status\.card\.follow/);
+});
+test('two hands on the handle: only the trigger holds, letting go frees that hand at once, or passes the sword on', () => {
+  const src = fs.readFileSync(new URL('../js/duel-hands.js', import.meta.url), 'utf8'); assert.match(src, /if \(!tight\(off\)\) \{ this\.both = false;/); assert.match(src, /!tight\(main\) && \(this\.firm/); assert.match(fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'), /hold both triggers and let go/);
 });
 test('opponents never run', async () => { const src = fs.readFileSync(new URL('../js/duel-foe.js', import.meta.url), 'utf8'); assert.ok(+src.match(/WALK = ([\d.]+)/)[1] <= 1.1); });
 
@@ -371,12 +376,12 @@ test('after a corner check no other room pulls the map away again', async () => 
   const h = H.parseHouse(JSON.parse(JSON.stringify(sampleHouse()))); h.rooms[0].anchor = { handle: 'x', pose: at(1, 1, 1), stale: true }; assert.equal(H.parseHouse(JSON.parse(JSON.stringify(h))).rooms[0].anchor.stale, true);
 });
 
-test('duel: he keeps his distance, warns before a blow, and nothing about him jumps', async () => {
+test('duel: he keeps his distance, keeps attacking, and nothing about him jumps', async () => {
   const { Brain, LEVELS, WEAPONS } = await import('../js/duel-moves.js'), { Soft } = await import('../js/duel-motion.js'), dt = 1 / 72; let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   for (const w of ['shard', 'longsword', 'sword', 'spear', 'halberd']) for (const L of LEVELS) {
     const b = new Brain(L, w, rnd), len = WEAPONS[w].length, hit = b.distance({ len }); assert.ok(hit >= 1.5 && hit <= 2.3); if (w === 'shard') assert.ok(hit > 1.9); let gap = 3, away = 0, blows = 0, act = 0;
-    for (let t = 0; t < 60; t += dt) { const o = b.step(dt, { gap, len, threat: null, turn: true, open: false }); gap += Math.max(-1.05 * dt, Math.min(0.62 * dt, o.want - gap)); assert.ok(gap > hit - 0.1); if (gap > hit + 0.35) away += dt; if (o.begin) { blows++; assert.ok(o.times[0] >= 0.5, 'time to see it coming'); act = o.times[0] + o.times[1] + o.times[2]; } if (b.state === 'attack' && (act -= dt) <= 0) b.finished(); }
-    assert.ok(blows >= 8 && blows <= 32, `${w} ${L.id} ${blows}`); assert.ok(away > 9, `${w} ${L.id}: out of reach between two exchanges, ${away.toFixed(1)} s`);
+    for (let t = 0; t < 60; t += dt) { const o = b.step(dt, { gap, len, threat: null, turn: true, open: false }); gap += Math.max(-1.05 * dt, Math.min(0.62 * dt, o.want - gap)); assert.ok(gap > hit - 0.1); if (gap > hit + 0.35) away += dt; if (o.begin) { blows++; assert.ok(o.times[0] >= 0.3, 'time to see it coming'); act = o.times[0] + o.times[1] + o.times[2]; } if (b.state === 'attack' && (act -= dt) <= 0) b.finished(); }
+    assert.ok(blows >= 10 && blows <= 60, `${w} ${L.id} ${blows}`); assert.ok(away > 0.8, `${w} ${L.id}: out of reach between two exchanges, ${away.toFixed(1)} s`);
   }
   const s = new Soft(); let x = 0, v = 0; for (let i = 0; i < 300; i++) { const y = s.to(dt, i % 100 < 50 ? 1 : 0, 14), u = (y - x) / dt; assert.ok(Math.abs(u - v) < 2.6); assert.ok(y > -0.01 && y < 1.01); x = y; v = u; }
 });
