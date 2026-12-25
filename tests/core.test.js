@@ -385,3 +385,14 @@ test('duel: he keeps his distance, keeps attacking, and nothing about him jumps'
   }
   const s = new Soft(); let x = 0, v = 0; for (let i = 0; i < 300; i++) { const y = s.to(dt, i % 100 < 50 ? 1 : 0, 14), u = (y - x) / dt; assert.ok(Math.abs(u - v) < 2.6); assert.ok(y > -0.01 && y < 1.01); x = y; v = u; }
 });
+
+test('the opponent never moves his sword through his own body', async () => {
+  const { COVERS, GUARDS, WEAPONS, inside, parry, solid } = await import('../js/duel-moves.js'), { Motion } = await import('../js/duel-motion.js'); let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (const id of ['shard', 'longsword', 'sword']) for (let n = 0; n < 60; n++) {
+    const W = WEAPONS[id], names = Object.keys(GUARDS).filter((k) => /plough|roof|ox|long|shield/.test(k)), m = new Motion(GUARDS[names[n % names.length]], W), y = 0.4 + rnd() * 1.4, x = rnd() * 1.6 - 0.8, side = rnd() < 0.5 ? 1 : -1, a = [x, 1.2, 1.3], b = [x * 0.3, y, 0.3]; let deep = 0, fast = 0;
+    const g = parry(W, a, b, [side * 6, rnd() * 8 - 4, 0], m, {}); assert.ok(g.hand.every(Number.isFinite) && Math.abs(Math.hypot(...g.dir) - 1) < 1e-6); if (y < 0.7) assert.ok(g.hand[1] < 1.35, `low blow, hands at ${g.hand[1]}`);
+    for (let i = 0; i < 50; i++) { const was = m.hand; m.follow(1 / 72, i < 30 ? g : GUARDS[names[(n + 1) % names.length]], 20, [5, 18]); if (i > 3) deep = Math.max(deep, inside(W, m.hand, m.dir, solid(m, 0.9))); fast = Math.max(fast, Math.hypot(...m.hand.map((v, k) => v - was[k])) * 72); }
+    assert.ok(deep < 0.05, `${id} ${n}: ${deep.toFixed(3)} m inside himself`); assert.ok(fast < 9, `${id}: hand at ${fast.toFixed(1)} m/s`);
+  }
+  assert.ok(Object.keys(COVERS).length >= 4);
+});

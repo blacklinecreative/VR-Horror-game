@@ -58,7 +58,7 @@ export const GUARDS = {
   hurt: { hand: [-0.25, 1.10, 0.30], dir: [0.24, 0.50, 0.83], twist: -0.30, lean: 0.17 }, one: { hand: [-0.24, 1.17, 0.38], dir: [0.20, 0.66, 0.72], twist: -0.55, lean: 0.12 }, oneHigh: { hand: [-0.32, 1.56, 0.10], dir: [0.04, 0.80, -0.55], twist: -0.45, lean: 0.08 },
   plough: { hand: [-0.16, 1.10, 0.36], dir: [0.16, 0.62, 0.77], twist: -0.35, lean: 0.10 }, roof: { hand: [-0.27, 1.52, 0.14], dir: [0.05, 0.86, -0.42], twist: -0.55, lean: 0.06 }, ox: { hand: [-0.24, 1.66, 0.20], dir: [0.22, -0.10, 0.96], twist: -0.5, lean: 0.10 }, fool: { hand: [-0.10, 0.98, 0.34], dir: [0.14, -0.48, 0.86], twist: -0.2, lean: 0.14 }, tail: { hand: [-0.34, 1.02, -0.04], dir: [-0.25, -0.45, -0.82], twist: -0.85, lean: 0.12 }, long: { hand: [-0.10, 1.22, 0.46], dir: [0.10, 0.40, 0.91], twist: -0.15, lean: 0.08 },
   roofLeft: { hand: [0.12, 1.50, 0.22], dir: [-0.10, 0.88, -0.36], twist: 0.40, lean: 0.06 }, ploughLeft: { hand: [0.06, 1.10, 0.38], dir: [-0.20, 0.64, 0.74], twist: 0.22, lean: 0.10 },
-  shield: { hand: [-0.34, 1.12, 0.20], dir: [0.16, 0.80, 0.52], twist: 0.35, lean: 0.12 }, high: { hand: [-0.32, 1.56, 0.02], dir: [-0.05, 0.72, -0.60], twist: 0.2, lean: 0.08 }, pike: { hand: [-0.28, 1.12, 0.05], dir: [0.20, 0.16, 0.96], twist: -0.75, lean: 0.12 }, pikeHigh: { hand: [-0.26, 1.46, 0.02], dir: [0.18, -0.02, 0.98], twist: -0.75, lean: 0.08 }, bow: { hand: [0.12, 1.42, 0.55], dir: [0.0, 0.99, 0.05], twist: -1.0, lean: 0.0 },
+  shield: { hand: [-0.34, 1.12, 0.20], dir: [0.16, 0.80, 0.52], twist: 0.35, lean: 0.12 }, high: { hand: [-0.32, 1.56, 0.02], dir: [-0.05, 0.72, -0.60], twist: 0.2, lean: 0.08 }, pike: { hand: [-0.31, 1.12, 0.05], dir: [0.20, 0.16, 0.96], twist: -0.75, lean: 0.12 }, pikeHigh: { hand: [-0.35, 1.30, 0.06], dir: [0.18, -0.02, 0.98], twist: -0.75, lean: 0.08 }, bow: { hand: [0.12, 1.42, 0.55], dir: [0.0, 0.99, 0.05], twist: -1.0, lean: 0.0 },
 };
 /** Strikes. start: the wind-up. aim: which part is attacked. travel: which way the head of the weapon moves as it lands (+x is the fighter's left). */
 export const STRIKES = {
@@ -74,14 +74,18 @@ export const STRIKES = {
   thrust: { name: 'Stich', thrust: true, start: { hand: [-0.3, 1.18, -0.08], dir: [0.14, 0.16, 0.97], twist: -0.95, lean: -0.02 }, aim: 'chest', end: { hand: [-0.14, 1.20, 0.30], dir: [0.10, 0.30, 0.95], twist: -0.2, lean: 0.12 } },
   thrustHigh: { name: 'Ochs', thrust: true, start: { hand: [-0.32, 1.72, -0.06], dir: [0.18, -0.06, 0.98], twist: -0.95, lean: -0.06 }, aim: 'head', end: { hand: [-0.16, 1.45, 0.32], dir: [0.10, 0.15, 0.98], twist: -0.2, lean: 0.12 } },
   thrustLow: { name: 'Alber', thrust: true, start: { hand: [-0.26, 1.02, 0.00], dir: [0.12, 0.02, 0.99], twist: -0.8, lean: 0.12 }, aim: 'thigh', end: { hand: [-0.14, 1.08, 0.30], dir: [0.10, 0.20, 0.97], twist: -0.2, lean: 0.16 } },
-  sweep: { name: 'Sweep', start: { hand: [-0.40, 1.24, -0.06], dir: [-0.88, 0.18, -0.40], twist: -1.0, lean: 0.05 }, travel: [0.99, -0.05, 0.1], aim: 'ribs', end: { hand: [0.30, 1.12, 0.26], dir: [0.92, -0.05, 0.38], twist: 0.7, lean: 0.12 } },
 };
 export const STYLES = {
   sword: { guards: ['shield', 'high'], strikes: ['wrath', 'crown', 'middle', 'wrathLeft', 'leg', 'thrust', 'under'], pace: 1 }, longsword: { guards: ['plough', 'roof', 'ploughLeft', 'ox', 'roofLeft', 'long'], strikes: ['wrath', 'wrathLeft', 'crown', 'middle', 'middleLeft', 'under', 'underLeft', 'across', 'leg', 'thrust', 'thrustHigh'], pace: 1.05 },
   shard: { guards: ['roof', 'plough', 'roofLeft', 'ploughLeft', 'ox', 'long'], strikes: ['wrath', 'wrathLeft', 'middle', 'middleLeft', 'across', 'under', 'underLeft', 'crown', 'leg', 'thrust', 'thrustHigh'], pace: 1.12 },
-  spear: { guards: ['pike', 'pikeHigh'], strikes: ['thrust', 'thrustHigh', 'thrustLow', 'thrust', 'sweep'], pace: 0.95 }, halberd: { guards: ['pike', 'roof'], strikes: ['crown', 'wrath', 'sweep', 'thrust', 'leg'], pace: 1.3 }, lance: { guards: ['pike'], strikes: ['thrust', 'thrustHigh', 'thrustLow'], pace: 1.25 }, bow: { guards: ['bow'], strikes: [], pace: 1 },
+  spear: { guards: ['pike', 'pikeHigh'], strikes: ['thrust', 'thrustHigh', 'thrustLow', 'wrath'], pace: 0.95 }, halberd: { guards: ['pike', 'roof'], strikes: ['crown', 'wrath', 'thrust', 'leg', 'thrustHigh'], pace: 1.3 }, lance: { guards: ['pike'], strikes: ['thrust', 'thrustHigh', 'thrustLow'], pace: 1.25 }, bow: { guards: ['bow'], strikes: [], pace: 1 },
 };
 
+/** Holds of a long shaft against a blow: the butt always stays outside his right hip or well in front of him. */
+export const STAVES = {
+  staff: { dir: [0.34, 0.84, 0.42], hand: [[-0.34, 1.02, 0.42], [0.10, 1.26, 0.54]], fit: [0.7, 1.8], low: 0, one: 1 }, cross: { dir: [0.92, 0.26, 0.28], hand: [[-0.38, 1.26, 0.38], [-0.12, 1.62, 0.52]], fit: [1.3, 2.1], low: 0, one: 1 },
+  side: { dir: [0.24, 0.24, 0.94], hand: [[-0.42, 1.0, 0.20], [-0.27, 1.34, 0.44]], fit: [0.85, 1.6], low: 0, one: 1 }, low: { dir: [0.34, -0.44, 0.83], hand: [[-0.42, 0.98, 0.22], [-0.27, 1.20, 0.46]], fit: [0.2, 1.05], low: 0.10, one: 1 },
+};
 /** What each strike goes for, against where the other one's head and body are. `t`: { head, chest, hip, side } in the attacker's space; side points to their left. */
 export function target(aim, t, travel = [0, -1, 0]) { const s = travel[0] > 0 ? -1 : 1, lat = (k) => add([0, 0, 0], [s, 0, 0], k); return { head: add(t.head, lat(0.06)), crown: add(t.head, [0, 0.08, 0]), temple: add(t.head, lat(0.08)), ribs: add(mix(t.chest, t.hip, 0.4), lat(0.13)), arms: add(mix(t.chest, t.hip, 0.35), add(lat(0.22), [0, 0, -0.14])), thigh: add(t.hip, add(lat(0.13), [0, -0.30, 0])), chest: t.chest }[aim] || t.chest; }
 
@@ -96,16 +100,16 @@ export class Strike {
   constructor(id, weapon, from, goal, times, vel = NONE) { const S = STRIKES[id]; this.id = id; this.S = S; this.w = weapon; this.t = times; this.from = { edge: [0, -0.3, 1], ...from }; this.vel = vel; this.goal = goal; this.total = times[0] + times[1] + times[2]; const d = unit(from.dir), e = add(this.from.edge, d, -dot(this.from.edge, d)); this.flat0 = unit(cross(d, len(e) > 0.05 ? unit(e) : [d[1], d[2], d[0]])); this.aimAt(goal); }
   aimAt(goal) {
     const { S, w } = this; this.goal = goal; const shoulder = [-0.16, 1.48, 0.06], out = sub(goal, shoulder);
-    if (S.thrust) { const d = unit(sub(goal, [-0.14, clamp(goal[1], 1.0, 1.5), 0.05])), hand = sub(goal, d.map((x) => x * (w.length - 0.06))), off = sub(hand, shoulder), L = len(off); this.hit = { hand: L > 0.62 ? add(shoulder, unit(off), 0.62) : hand, dir: d }; this.edge = [0, -1, 0]; this.flat = unit(cross(d, this.edge)); return this.plan(); }
+    if (S.thrust) { const d = unit(sub(goal, [w.lead ? (goal[1] > 1.4 ? -0.36 : -0.30) : -0.14, clamp(goal[1], 1.0, 1.5), 0.05])), hand = sub(goal, d.map((x) => x * (w.length - 0.06))), off = sub(hand, shoulder), L = len(off); this.hit = { hand: L > 0.62 ? add(shoulder, unit(off), 0.62) : hand, dir: d }; this.edge = [0, -1, 0]; this.flat = unit(cross(d, this.edge)); return this.plan(); }
     // The head of the weapon trails the hand a little as it lands, and the hand sits behind the line of the cut
     const v = unit(S.travel), sweet = w.length * (w.heft > 2 ? 0.93 : 0.84), flat = unit([out[0], out[1] * 0.75, out[2]]); let d = unit(add(add(flat, v, -0.30), [0, 0.10, 0])); let hand = sub(goal, d.map((x) => x * sweet)); const off = sub(hand, shoulder), L = len(off); if (L > 0.60) hand = add(shoulder, unit(off), 0.60); if (hand[2] < 0.24) { hand[2] = 0.24; d = unit(sub(goal, hand)); }
-    this.hit = { hand, dir: d }; this.edge = unit(add(v, d, -dot(v, d))); this.flat = unit(cross(d, this.edge)); this.plan();
+    this.hit = { hand, dir: d }; this.edge = unit(add(v, d, -dot(v, d))); if (dot(this.edge, knuckles(hand, d, S.end.twist * 0.55)) < -0.1) this.edge = this.edge.map((x) => -x); /* both edges are sharp: he uses the one that leaves his wrist straight */ this.flat = unit(cross(d, this.edge)); this.plan();
   }
   /** Lays out the points it goes through, and how fast. */
   plan() {
-    const { S, hit, from } = this, [a, b, c] = this.t, pose = (g) => [...g.hand, ...unit(g.dir), g.twist, g.lean], tw = S.thrust ? 0.25 : S.end.twist * 0.55, K = [[0, pose(from)], [a, pose(S.start)]];
-    if (!S.thrust) { const h = add(mix(S.start.hand, hit.hand, 0.46), unit(S.travel), -0.05); K.push([a + b * 0.56, pose({ hand: h, dir: this.via(), twist: S.start.twist + (tw - S.start.twist) * 0.62, lean: S.start.lean + (0.2 - S.start.lean) * 0.5 })]); }
-    K.push([a + b, pose({ hand: hit.hand, dir: hit.dir, twist: tw, lean: 0.2 })], [a + b + c, pose(S.end)]); const last = K[K.length - 1];
+    const { hit, from, w } = this, [a, b, c] = this.t, side = (g) => ({ ...g, hand: [Math.min(g.hand[0], g.hand[1] > 1.4 ? -0.36 : -0.30), g.hand[1], g.hand[2]] }), S = !w.lead ? this.S : this.S.thrust ? { ...this.S, start: side(this.S.start), end: side(this.S.end) } : { ...this.S, end: { ...this.S.end, hand: add(mix(hit.hand, this.S.end.hand, 0.5), [0, 0, 0.08]), dir: unit(mix(hit.dir, this.S.end.dir, 0.45)) } }, /* the butt of a long shaft goes past his hip, and he stops it before it turns into his belly */ free = (g) => ({ ...g, ...clear(this.w, g.hand, unit(g.dir), solid(g), 0.02) }), pose = (g) => [...g.hand, ...unit(g.dir), g.twist, g.lean], tw = S.thrust ? 0.25 : S.end.twist * 0.55, K = [[0, pose(from)], [a, pose(free(S.start))]];
+    if (!S.thrust) { const h = add(mix(S.start.hand, hit.hand, 0.46), unit(S.travel), -0.05); K.push([a + b * 0.56, pose(free({ hand: h, dir: this.via(), twist: S.start.twist + (tw - S.start.twist) * 0.62, lean: S.start.lean + (0.2 - S.start.lean) * 0.5 }))]); }
+    K.push([a + b, pose({ hand: hit.hand, dir: hit.dir, twist: tw, lean: 0.2 })], [a + b + c, pose(free(S.end))]); const last = K[K.length - 1];
     // Where the weapon has to turn a long way round, it goes round the outside
     for (let i = K.length - 2; i >= 0; i--) { const A = K[i], B = K[i + 1], d0 = A[1].slice(3, 6), d1 = B[1].slice(3, 6); if (dot(d0, d1) > 0.1) continue; const m = A[1].map((x, k) => (x + B[1][k]) / 2), side = Math.sign(i ? A[1][0] : B[1][0]) || -1, d = unit(add(slerp(d0, d1, 0.5), [side * 0.55, 0.30, 0])); m.splice(3, 3, ...d); K.splice(i + 1, 0, [(A[0] + B[0]) / 2, m]); }
     const slope = (i) => K[i + 1][1].map((x, k) => (x - K[i][1][k]) / (K[i + 1][0] - K[i][0])), M = K.map((k, i) => { if (i === 0) return slope(0).map((x) => x * 0.12); if (k === last) return slope(i - 1).map((x) => x * 0.38); const A = slope(i - 1), B = slope(i), t0 = k[0] - K[i - 1][0], t1 = K[i + 1][0] - k[0];
@@ -185,17 +189,57 @@ export function foresee(a, b, va, vb, { from = 0, ahead = 0.42, near = 0.36 } = 
   }
   return null;
 }
-/** Where to hold a weapon so that it crosses a blade that will be at a-b, moving with v. Of all the ways to do that he takes the one that is quickest from where his sword is now, point up or point down. now: { hand, dir }. keep: the way he chose for this swing. */
-export function parry(weapon, a, b, v, now, keep = {}) {
-  const inc = unit(sub(b, a)), vn = unit(v), L = len(sub(b, a)); let best = null;
-  // The spot on the other blade that is nearest to his body, a hand's breadth before it gets there
-  const q = between(a, b, [0, 0.7, 0.05], [0, 1.75, 0.08]), m = add(add(a, inc, clamp(q.s, 0.35, 0.9) * L), vn, -0.10), p = [clamp(m[0], -0.62, 0.62), clamp(m[1], 0.55, 2.0), clamp(m[2], 0.26, 0.62)];
-  let side = cross(inc, [0, 0, 1]); if (len(side) < 0.2) side = cross(inc, vn); if (len(side) < 0.2) side = [0, 1, 0]; side = unit(side);
-  for (const k of [1, -1]) for (const s of [0.30, 0.48]) {
-    const d = unit([side[0] * k, side[1] * k, 0.26]), h = add(p, d, -weapon.length * s), hand = [clamp(h[0], -0.52, 0.42), clamp(h[1], 0.82, 1.86), clamp(h[2], 0.24, 0.46)], dir = unit(sub(p, hand)), off = len(sub(p, hand)); if (off < 0.15) continue;
-    const cross0 = Math.abs(dot(dir, inc)), cost = len(sub(hand, now.hand)) / 3.4 + Math.acos(clamp(dot(dir, now.dir), -1, 1)) / 12 + (dir[1] < -0.2 ? 0.05 : 0) + cross0 * cross0 * 0.15 - (keep.k === k ? 0.09 : 0); if (!best || cost < best.cost) best = { cost, k, hand, dir, at: p };
+/** A fighter is not made of air: his own trunk, head and legs as thick lines, in his own space. Returns [{ a, b, r }]. */
+export function solid({ twist = 0, lean = 0, sink = 0 } = {}, wide = 1) {
+  const c = Math.cos(twist), s = Math.sin(twist), y0 = 1.02 - sink, z0 = 0.0, up = (h, z = 0) => [0, y0 + (h - 1.02) * Math.cos(lean) - z * Math.sin(lean), z0 + (h - 1.02) * Math.sin(lean) + z * Math.cos(lean)], at = (x, h) => { const m = up(h); return [m[0] + x * c, m[1], m[2] - x * s]; };
+  return [{ a: up(0.96), b: up(1.42), r: 0.185 * wide }, { a: at(-0.19, 1.50), b: at(0.19, 1.50), r: 0.105 * wide }, { a: up(1.66), b: up(1.84), r: 0.135 * wide }, { a: [0.10, 0.92 - sink, 0], b: [0.15, 0.50, 0.17], r: 0.10 }, { a: [0.15, 0.50, 0.17], b: [0.16, 0.08, 0.16], r: 0.075 }, { a: [-0.10, 0.92 - sink, 0], b: [-0.15, 0.50, -0.05], r: 0.10 }, { a: [-0.15, 0.50, -0.05], b: [-0.16, 0.08, -0.22], r: 0.075 }];
+}
+/** The part of a weapon that can run into him: all of it, but not the bit in his fists. */
+const ends = (w, hand, dir) => [add(hand, dir, -(w.tail || 0)), add(hand, dir, w.length)];
+/** How deep a weapon held like this is inside him; 0 when it is clear. */
+export function inside(weapon, hand, dir, body) { let most = 0; const [a, b] = ends(weapon, hand, dir); for (const k of body) most = Math.max(most, k.r - between(a, b, k.a, k.b).d); return most; }
+/** Moves hand and weapon out of him by the shortest way, and rather to the front than to the back. */
+export function clear(weapon, hand, dir, body, margin = 0.015) {
+  const tail = weapon.tail || 0, all = weapon.length + tail;
+  for (let n = 0; n < 12; n++) {
+    let worst = null; const [a, b] = ends(weapon, hand, dir); for (const k of body) { const q = between(a, b, k.a, k.b), deep = k.r + margin - q.d; if (deep > 1e-3 && (!worst || deep > worst.deep)) worst = { deep, q }; } if (!worst) break;
+    const { q, deep } = worst; let way = add([0, 0, 1], dir, -dir[2]); if (len(way) < 0.5) way = add([hand[0] < 0.08 ? -1 : 1, 0, 0], dir, hand[0] < 0.08 ? dir[0] : -dir[0]); /* out to the front; a shaft that points forwards goes out to the side */ const out = unit(add(q.d > 0.02 ? unit(sub(q.x, q.y)) : [0, 0, 0], unit(way), q.d > 0.02 ? 0.35 : 1)), L = q.s * all - tail, k = Math.abs(L) / weapon.length; hand = add(hand, out, deep * (1.05 - 0.75 * Math.min(1, k))); dir = unit(add(dir, out, Math.sign(L) * deep * Math.min(1, k) * 1.1 / Math.max(0.25, Math.abs(L))));
   }
-  keep.k = best.k; const e = add(vn, best.dir, -dot(vn, best.dir)); return { hand: best.hand, dir: best.dir, edge: len(e) > 0.05 ? unit(e).map((x) => -x) : [0, 1, 0], at: best.at, cost: best.cost };
+  return { hand, dir };
+}
+/** Is the straight way from one hold to another free of his own body? The deepest it would go in. */
+const through = (weapon, a, b, body) => { let most = 0; for (let i = 1; i < 7; i++) { const k = i / 7; most = Math.max(most, inside(weapon, mix(a.hand, b.hand, k), slerp(a.dir, b.dir, k), body)); } return most; };
+/** The way round: when the straight way leads through himself, the weapon goes over the front or the side, as an arm would take it. Returns a hold on the way there, or null. */
+export function round(weapon, now, to, body) {
+  if (through(weapon, now, to, body) < 0.03) return null; const mid = mix(now.hand, to.hand, 0.5), sx = Math.sign(now.dir[0] + now.hand[0]) || -1; let best = null;
+  for (const [d, h] of [[[0.12, 0.62, 0.78], [mid[0], Math.max(1.12, mid[1]), 0.42]], [[-0.12, 0.62, 0.78], [mid[0], Math.max(1.12, mid[1]), 0.42]], [[sx * 0.72, 0.55, 0.42], [mid[0] + sx * 0.08, Math.max(1.15, mid[1]), 0.36]], [[-sx * 0.72, 0.55, 0.42], [mid[0] - sx * 0.08, Math.max(1.15, mid[1]), 0.36]], [[sx * 0.30, 0.95, 0.05], [now.hand[0], Math.max(1.25, now.hand[1]), 0.34]], [[sx * 0.55, -0.25, 0.80], [mid[0], Math.max(1.05, mid[1]), 0.42]], [[-sx * 0.55, -0.25, 0.80], [mid[0], Math.max(1.05, mid[1]), 0.42]]]) {
+    const v = { hand: h, dir: unit(d) }, deep = through(weapon, now, v, body) + through(weapon, v, to, body), cost = deep * 30 + Math.acos(clamp(dot(now.dir, v.dir), -1, 1)) + Math.acos(clamp(dot(v.dir, to.dir), -1, 1)) + len(sub(now.hand, h)) * 1.5 + len(sub(to.hand, h)) * 1.5; if (!best || cost < best.cost) best = { cost, ...v };
+  }
+  return best;
+}
+/** The edge a hand gives a weapon by itself: knuckles in line with the forearm. The wrist is straight when the edge points this way. */
+export function knuckles(hand, dir, twist = 0, side = -1) { const c = Math.cos(twist), s = Math.sin(twist), f = unit(sub(hand, [side * 0.20 * c, 1.30, -side * 0.20 * s - 0.06])), e = add(f, dir, -dot(f, dir)), d = add([0, -1, 0.15], dir, -dot([0, -1, 0.15], dir)), l = len(e); return unit(add(e, d, clamp(0.45 - l, 0, 0.45))); }
+
+/** The ways a person holds a sword against a blow. dir: how the weapon lies (sx turns it to either side); hand: where the hand may be for it [from, to]; low: he goes down for it. */
+export const COVERS = {
+  plough: { dir: [0.24, 0.80, 0.55], hand: [[-0.36, 0.94, 0.26], [0.24, 1.26, 0.46]], fit: [0.8, 1.72], low: 0 }, // hands low, point up: against everything from the side
+  crown: { dir: [0.80, 0.36, 0.48], hand: [[-0.30, 1.46, 0.30], [0.22, 1.74, 0.46]], fit: [1.5, 2.1], low: 0 }, // hands before the forehead, blade across: against the blow from above
+  hanging: { dir: [0.42, -0.40, 0.81], hand: [[-0.36, 1.36, 0.26], [0.20, 1.70, 0.44]], fit: [0.95, 1.8], low: 0 }, // hands high, point down: the blow runs off like rain from a roof
+  gate: { dir: [0.44, -0.62, 0.65], hand: [[-0.32, 0.86, 0.32], [0.26, 1.10, 0.48]], fit: [0.2, 1.05], low: 0.11 }, // hands before the belt, point down: for the legs
+};
+/** Where to hold a weapon so that it stops a blade that will be at a-b, moving with v. He knows a few ways to do that, all of them ways a real arm can hold a sword, and takes the one that fits and is near. now: { hand, dir }. keep: what he chose for this swing. */
+export function parry(weapon, a, b, v, now, keep = {}) {
+  const inc = unit(sub(b, a)), vn = unit(v), L = len(sub(b, a)), long = Math.min(weapon.length, 1.15); let best = null;
+  // The spot on the other blade that is nearest to his body, a hand's breadth before it gets there
+  const q = between(a, b, [0, 0.45, 0.05], [0, 1.75, 0.08]), m = add(add(a, inc, clamp(q.s, 0.35, 0.92) * L), vn, -0.10), p = [clamp(m[0], -0.58, 0.58), clamp(m[1], 0.42, 1.98), clamp(m[2], 0.30, 0.70)];
+  for (const [name, C] of Object.entries(weapon.lead ? STAVES : COVERS)) for (const sx of C.one ? [1] : [1, -1]) {
+    const base = unit([C.dir[0] * sx, C.dir[1], C.dir[2]]), flat = add(base, inc, -dot(base, inc)); let d = len(flat) > 0.3 ? slerp(base, unit(flat), clamp(0.42 / Math.max(0.1, Math.acos(clamp(dot(base, unit(flat)), -1, 1))), 0, 1)) : base; // across the other blade, as far as this hold allows
+    for (const s of [0.30, 0.46]) {
+      const h = add(p, d, -long * s), hand = h.map((x, i) => clamp(x, C.hand[0][i], C.hand[1][i])), to = sub(p, hand), far = len(to); if (far < 0.12) continue; const want = unit(to), off = Math.acos(clamp(dot(base, want), -1, 1)), dir = slerp(base, want, clamp(0.62 / Math.max(off, 1e-3), 0, 1)), miss = len(sub(p, add(hand, dir, dot(to, dir)))), par = Math.abs(dot(dir, inc));
+      const cost = miss * 2.2 + len(sub(hand, now.hand)) / 3.2 + Math.acos(clamp(dot(dir, now.dir), -1, 1)) / 11 + par ** 3 * 0.30 + 0.5 * (Math.max(0, C.fit[0] - p[1]) + Math.max(0, p[1] - C.fit[1])) - (keep.k === name + sx ? 0.14 : 0); if (!best || cost < best.cost) best = { cost, k: name + sx, hand, dir, at: p, low: C.low };
+    }
+  }
+  keep.k = best.k; const twist = clamp(best.hand[0] * 1.7 + 0.05, -0.55, 0.5); return { hand: best.hand, dir: best.dir, edge: null, at: best.at, cost: best.cost, twist, lean: 0.05 + best.low * 1.3, low: best.low, name: best.k };
 }
 /** Where a shield has to be against the same blade. */
 export const cover = (a, b) => { const q = between(a, b, [0, 0.7, 0.05], [0, 1.75, 0.08]), side = clamp(q.x[0], -0.42, 0.42); return { p: [clamp(side, -0.18, 0.42), clamp(q.x[1] - 0.02, 0.85, 1.72), 0.44], n: unit([side * 0.7, q.x[1] > 1.5 ? 0.45 : 0, 1]) }; };
