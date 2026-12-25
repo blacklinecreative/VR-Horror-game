@@ -297,7 +297,7 @@ export function parseHouse(data) {
       r.ref.every((i) => Number.isInteger(i) && i >= 0 && i < corners.length) ? [...r.ref] : [0, 1];
     const k = r.anchor;
     return {
-      ...(THEMES.includes(r.theme) ? { theme: r.theme } : {}),
+      ...(THEMES.includes(r.theme) ? { theme: r.theme } : {}), ...(r.scan === true ? { scan: true } : {}),
       id: id(r.id), name: String(r.name || 'Room').slice(0, 30), corners, height: num(r.height ?? DEFAULT_CEILING), ref,
       anchor: k && typeof k.handle === 'string'
         ? { handle: k.handle, pose: { x: num(k.pose?.x), y: num(k.pose?.y), z: num(k.pose?.z), yaw: num(k.pose?.yaw) }, ...(k.stale ? { stale: true } : {}) } : null,
@@ -306,11 +306,11 @@ export function parseHouse(data) {
   const known = (v) => (house.rooms.some((r) => r.id === v) ? v : null);
   house.doorways = list(data.doorways).map((d) => {
     const [a, b] = pts([d.a, d.b], 2);
-    return { id: id(d.id), a, b, height: num(d.height ?? DEFAULT_DOOR), rooms: [known(d.rooms?.[0]), known(d.rooms?.[1])] };
+    return { id: id(d.id), a, b, height: num(d.height ?? DEFAULT_DOOR), rooms: [known(d.rooms?.[0]), known(d.rooms?.[1])], ...(d.scan === true ? { scan: true } : {}) };
   });
   house.furniture = list(data.furniture).map((f) => {
     const item = { id: id(f.id), type: FURNITURE.includes(f.type) ? f.type : 'other', room: known(f.room), points: pts(f.points, 3), height: num(f.height) };
-    if (typeof f.chairs === 'boolean') item.chairs = f.chairs;
+    if (typeof f.chairs === 'boolean') item.chairs = f.chairs; if (f.scan === true) item.scan = true; // came from the headset's room scan
     const k = f.back;
     if (k && Number.isInteger(k.edge) && k.edge >= 0 && k.edge < item.points.length)
       item.back = { edge: k.edge, from: num(k.from), to: num(k.to), height: num(k.height) };

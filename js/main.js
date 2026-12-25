@@ -14,7 +14,7 @@ const $ = (id) => document.getElementById(id);
 const desktop = new URLSearchParams(location.search).get('desktop') === '1';
 
 const settings = { hand: 'right', wide: false };
-try { const s = JSON.parse(localStorage.getItem('asylum.settings')); if (s?.hand === 'left') settings.hand = 'left'; settings.wide = s?.wide === true; if ([0, 1, 2].includes(s?.detail)) settings.detail = s.detail; settings.nearFurniture = s?.nearFurniture === true; } catch { /* use defaults */ }
+try { const s = JSON.parse(localStorage.getItem('asylum.settings')); if (s?.hand === 'left') settings.hand = 'left'; settings.wide = s?.wide === true; if ([0, 1, 2].includes(s?.detail)) settings.detail = s.detail; settings.nearFurniture = s?.nearFurniture === true; if (s?.sharp === false) settings.sharp = false; } catch { /* use defaults */ }
 const saveSettings = () => { try { localStorage.setItem('asylum.settings', JSON.stringify(settings)); } catch { /* not critical */ } };
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true, powerPreference: 'high-performance' });
@@ -121,9 +121,11 @@ $('enter').onclick = async () => {
   load(chosen());
   app.sound.unlock(); // sound needs a click, and this is the last one before the headset takes over
   $('enter').disabled = true; status('Starting...');
+  // Quest 3 and 3S are twice as fast as Quest 2, so they get a sharper picture, unless that ran slowly before.
+  app.sharp = /Quest 3/.test(navigator.userAgent) && settings.sharp !== false; renderer.xr.setFramebufferScaleFactor(app.sharp ? 1.2 : 1);
   let session;
   try {
-    session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['anchors', 'layers', 'hand-tracking', ...(settings.wide ? ['unbounded'] : [])] });
+    session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['anchors', 'layers', 'hand-tracking', 'plane-detection', 'mesh-detection', ...(settings.wide ? ['unbounded'] : [])] });
     await renderer.xr.setSession(session);
     const floor = renderer.xr.getReferenceSpace();
     const moved = (e) => { const t = e.transform; return t ? { x: t.position.x, y: t.position.y, z: t.position.z, yaw: yawOf(t.orientation) } : null; };

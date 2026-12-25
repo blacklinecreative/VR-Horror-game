@@ -7,6 +7,7 @@ import { Sound } from './audio.js';
 import { clearance, revealFor, safetyShape } from './safety.js';
 import { HouseView, Veil, blackoutDome } from './view.js';
 import { Panel, PANEL } from './panel.js';
+import { known, locate, merge, preview, Scanner, toHouse } from './scan.js';
 
 const ALIGN_WARN = 0.10;    // metres A-B may differ from the saved distance
 const CLOSE = 0.15;         // touching this near corner 1 closes the room
@@ -26,7 +27,7 @@ export class App {
     Object.assign(this, { scene, camera, store, settings, saveSettings, input, desktop, renderer });
     this.house = store.load();
     this.align = identity(); this.aligned = false;
-    this.anchors = new Anchors();
+    this.anchors = new Anchors(); this.scan = new Scanner(); this.fresh = 0;
     this.view = new HouseView(); this.panel = new Panel();
     this.dome = blackoutDome(); this.dome.visible = false;
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffe14d, fog: false }));
@@ -51,7 +52,7 @@ export class App {
     this.started = performance.now(); this.breakAt = this.started + BREAK_AFTER;
     this.recentred = false; this.draft = null; this.toast = null; this.showRoom = false; this.menuOpen = true; this.placed = false; this.resume = null; this.lost = false;
     this.align = identity(); this.aligned = !this.house.rooms.length; this.lastRoom = null;
-    this.anchors.reset();
+    this.anchors.reset(); this.scan.start(session); this.fresh = 0; this.offered = this.noScan = this.redo = false; this.tried = '';
     if (session) this.anchors.start(session, this.house);
     if (this.aligned) this.go('home');
     else if (session && this.house.rooms.some((r) => r.anchor)) { this.searchUntil = this.started + ANCHOR_WAIT; this.go('search'); }
@@ -59,10 +60,11 @@ export class App {
     this.rebuild();
   }
 
-  end() { this.anchors.reset(); this.draft = null; }
+  end() { this.anchors.reset(); this.scan.reset(); this.draft = null; }
 
   /** The headset moved its origin. T = where the new origin is, seen from the old one, or null if unknown. */
   onReset(T) {
+    this.scan.clear(); this.tried = ''; if (this.screen.name === 'scan') this.go('home');
     if (!this.house.rooms.length && !this.draft) return;
     // Corners touched before the jump are in the old coordinates, so start that touch again.
     if (this.house.rooms.length && ['align', 'alignWarn'].includes(this.screen.name)) this.startAlign(this.screen.room);
@@ -115,6 +117,7 @@ export class App {
   }
   rebuild() {
     const s = this.screen;
+    if (s.name === 'scan') { this.pre = preview(this.house, this.scanned(), this.redo); this.view.buildWire(this.pre.house); this.drawDraft(); this.dirty = true; return; }
     this.view.buildWire(this.house, ['align', 'confirm', 'alignWarn'].includes(s.name) ? this.room(s.room || this.alignRoom) : null);
     this.drawDraft(); this.dirty = true;
   }
@@ -149,7 +152,7 @@ export class App {
     this.before = this.before || { align: this.align, aligned: this.aligned };
     this.align = result.fit; this.touched = { ...result, room: roomId }; this.aligned = true;
     this.go('confirm', { room: roomId });
-    this.say(`Aligned. The corners were ${Math.abs(result.diff * 100).toFixed(0)} cm off the saved distance.`); this.rebuild();
+    this.say(result.scan ? 'Found your place from the room scan. No corners needed.' : `Aligned. The corners were ${Math.abs(result.diff * 100).toFixed(0)} cm off the saved distance.`); this.rebuild();
   }
 
   confirmAlign() {
@@ -171,7 +174,7 @@ export class App {
       } else if (performance.now() > this.searchUntil) { this.startAlign(); this.say('The headset did not recognise the saved anchors. Touch two corners instead.', 'info', 9000); }
       return;
     }
-    if (!this.aligned || ['align', 'alignWarn', 'confirm'].includes(s)) return;
+    if (!this.aligned || ['align', 'alignWarn', 'confirm', 'scan'].includes(s)) return;
     if (this.anchors.refresh(this.house, this.align)) { this.save(); return; }
     if (est) {
       const { d, yaw } = disagreement(this.align, est, this.headRef);
@@ -184,6 +187,42 @@ export class App {
     }
     if (this.house.rooms.length && this.input.hasHead)
       this.anchors.maintain(frame, ref, this.house, this.here(), this.headRef, this.align, time, () => this.save(), this.floorSpace);
+  }
+
+  // ---------- the headset's own room scan ----------
+
+  /** Scanned rooms on the floor the player is on, seen from the map. */
+  scanned() {
+    const all = this.scan.rooms, flat = [this.headRef[0], this.headRef[2]]; if (!all.length) return [];
+    const here = all.filter((r) => pointInPoly(flat, r.corners)).sort((a, b) => Math.abs(a.floor) - Math.abs(b.floor))[0] || all.reduce((a, b) => (Math.abs(b.floor) < Math.abs(a.floor) ? b : a));
+    if (!this.house.rooms.length) this.align = { ...this.align, y: here.floor };
+    return toHouse(all.filter((r) => Math.abs(r.floor - this.align.y) < 0.6), this.align);
+  }
+
+  /** Never while playing or while a shape is being touched: only the menus use the scan. */
+  trackScan(frame, time) {
+    const s = this.screen, n = this.house.rooms.length; if (!this.scan.on || this.playing || this.draft || this.showRoom) return;
+    if (this.scan.update(frame, this.renderer.xr.getReferenceSpace(), time)) {
+      this.fresh = this.aligned ? known(this.house, this.scanned()).filter((k) => !k).length : 0; this.dirty = true;
+      if (s.name === 'scan') return this.rebuild();
+    }
+    if (!this.scan.rooms.length) { if (s.name === 'home' && !n && time - this.scan.since > 3000 && !this.told) { this.told = true; this.dirty = true; } return; }
+    if (!n && s.name === 'home' && !this.offered) { this.offered = true; this.menuOpen = true; this.go('scan'); return this.rebuild(); }
+    // Saved rooms, but the headset does not know where they are: the shape of the scanned room tells.
+    const lost = n && !this.noScan && (s.name === 'align' && !s.touches.length || s.name === 'search' && performance.now() - this.started > 2500);
+    if (!lost || this.tried === this.scan.mark) return; this.tried = this.scan.mark;
+    const found = locate(this.house, this.scan.rooms); if (found) this.useAlign({ fit: found.fit, flipped: found.flipped, diff: 0, scan: true }, found.room);
+  }
+
+  useScan() {
+    const done = merge(this.house, this.scanned(), this.redo); for (const r of done.redone) this.anchors.forget(this.house, r.id);
+    this.aligned = true; this.redo = false; this.fresh = 0; this.go('scanned', { done, room: (this.here() || done.added[0] || done.redone[0])?.id }); this.save();
+  }
+
+  async askScan() {
+    this.say('The headset opens its own room setup now. Follow it, then you come back here.', 'info', 12000);
+    const ok = await this.scan.ask(); this.offered = false; this.toast = null; this.dirty = true;
+    if (!ok) this.say('The room setup did not open. Take the game away, open the Quest settings, search for "Space Setup", scan there and come back. Or map by hand.', 'bad', 20000);
   }
 
   // ---------- the game being played ----------
@@ -225,7 +264,8 @@ export class App {
     const rate = this.renderer.xr.getSession?.()?.frameRate || 72;
     if (this.desktop || this.picked || !this.detail || !this.world.visible || !this.game?.loaded) { this.slow = 0; return; }
     this.slow = this.fps < rate * 0.88 ? this.slow + 1 : 0;
-    if (this.slow >= 5) { this.slow = 0; this.setDetail(this.detail - 1); this.settings.detail = this.detail; this.saveSettings(); }
+    // A sharper picture (Quest 3) is the first thing to go. It can only change at the next start, so detail steps down until then.
+    if (this.slow >= 5) { this.slow = 0; this.setDetail(this.detail - 1); if (this.sharp && this.settings.sharp !== false) this.settings.sharp = false; else this.settings.detail = this.detail; this.saveSettings(); }
   }
   get playing() { return this.screen.name === 'play'; }
 
@@ -268,7 +308,7 @@ export class App {
     if (d.kind === 'back') {
       const f = this.house.furniture.find((k) => k.id === d.item), r = H.setBack(f, p);
       if (r.error) return this.say(r.error, 'bad', 9000);
-      this.draft = null; this.go('added', { room: d.room, item: f.id }); this.save();
+      delete f.scan; this.draft = null; this.go('added', { room: d.room, item: f.id }); this.save();
       return this.say(`Back added: ${f.back.height.toFixed(2)} m tall, ${((f.back.to - f.back.from) * 100).toFixed(0)} cm thick.`);
     }
     const flat = [p[0], p[2]], last = d.points.at(-1);
@@ -354,9 +394,22 @@ export class App {
         buttons: [b('Touch them again', () => this.startAlign(s.room), 'main'), b('Use it anyway', () => this.useAlign(s, s.room), 'danger')] };
       case 'confirm': {
         const buttons = [b('Yes, it lines up', () => this.confirmAlign(), 'main')];
-        if (this.touched) buttons.push(b('It is backwards', () => { const t = this.touched; this.align = t.flipped; [t.fit, t.flipped] = [t.flipped, t.fit]; this.dirty = true; }));
-        buttons.push(b('No, touch two corners', () => { const m = this.before; this.touched = this.before = null; if (m) Object.assign(this, m); this.startAlign(s.room); }));
+        if (this.touched?.flipped) buttons.push(b('It is backwards', () => { const t = this.touched; this.align = t.flipped; [t.fit, t.flipped] = [t.flipped, t.fit]; this.dirty = true; }));
+        buttons.push(b('No, touch two corners', () => { const m = this.before; this.touched = this.before = null; this.noScan = true; if (m) Object.assign(this, m); this.startAlign(s.room); }));
         return { title: 'Do the lines fit?', text: 'Look around. The green lines should sit on your real walls and corners, within a few centimetres.', map, buttons };
+      }
+      case 'scan': {
+        const { done, house } = this.pre || preview(h, []), rooms = this.redo ? [...done.added, ...done.redone] : done.added, old = this.scan.rooms.length ? known(h, this.scanned()).filter(Boolean) : [], more = [];
+        if (rooms.length) more.push(b(this.redo ? 'Use the scan' : `Use ${rooms.length > 1 ? `these ${rooms.length} rooms` : 'this room'}`, () => this.useScan(), 'main'));
+        if (old.length) more.push(b(`Rooms I have: ${this.redo ? 'update' : 'keep'}`, () => { this.redo = !this.redo; this.rebuild(); }));
+        if (this.scan.canAsk) more.push(b(this.scan.rooms.length ? 'Scan another room' : 'Scan this room', () => this.askScan(), rooms.length ? undefined : 'main'));
+        const list = rooms.slice(0, 5).map((r) => `${r.name}: ${area(r.corners).toFixed(1)} square metres, ceiling ${r.height.toFixed(1)} m`), extra = rooms.length ? `${done.doors} doorway${done.doors === 1 ? '' : 's'} and ${done.things} piece${done.things === 1 ? '' : 's'} of furniture.\nDo the green lines sit on your walls?` : old.length ? `The scan and your map show the same room${old.length > 1 ? 's' : ''}, so there is nothing to add. Walk into another scanned room, or scan one.` : 'No room scan found yet. Scan this room with the headset, or map it by hand.';
+        return { title: rooms.length ? 'Your room scan' : 'Room scan', text: [...list, extra].join('\n'), map: house.rooms.length ? { ...map, house, head: { p: this.headHouse(), dir: this.dirHouse() } } : null, buttons: [...more, ...(n ? [] : [b('Map by hand', () => { this.startDraft('room'); this.rebuild(); })]), b('Back', () => { this.redo = false; home(); this.rebuild(); })] };
+      }
+      case 'scanned': {
+        const loose = h.rooms.filter((r) => n > 1 && !h.doorways.some((d) => d.rooms.includes(r.id) && d.rooms[1])), at = this.here()?.id || s.room;
+        return { title: 'Room scan saved', text: `A scan does not know stairs, steps or glass. Mark those yourself before you play.${loose.length ? `\nNot linked to another room yet: ${loose.slice(0, 3).map((r) => r.name).join(', ')}. Mark the doorway you walk through.` : ''}`, map,
+          buttons: [b('Mark a hazard', () => this.startDraft('hazard', at), 'main'), b('Mark a doorway', () => this.startDraft('door', at), loose.length ? 'main' : undefined), b('Name this room', () => this.go('name', { room: at, back: 'scanned' })), b('Done', home, 'main')] };
       }
       case 'saved': return { title: `${this.room().name} saved`, text: `${this.linkText(s.links, n)}\nLook around: do the green lines sit on your walls?`, map,
         buttons: [b('Mark a doorway', () => this.startDraft('door', s.room), 'main'), b('Name this room', () => this.go('name', { room: s.room, back: 'saved', links: s.links }), 'main'), b('Room menu', () => this.go('room', { room: s.room })), b('Map the next room', () => this.nextRoom())] };
@@ -385,7 +438,7 @@ export class App {
         return { title: `${r.name}: look`, text: 'A changing room turns into somewhere else whenever you cannot see it.', map: null, buttons: [b('Keeps changing', set(null), 'main'), ...H.THEMES.map((t) => b(H.THEME_NAMES[t], set(t))), b('Back', () => this.go('room', { room: r.id }))] };
       }
       case 'name': {
-        const r = this.room(), done = () => this.go(s.back, { room: s.room, links: s.links });
+        const r = this.room(), done = () => this.go(s.back, { room: s.room, links: s.links || [] });
         return { title: 'Which room is this?', text: `Now: ${r.name}. You can pick the same kind more than once.`, map: null,
           buttons: [...H.ROOM_NAMES.map((k) => { const name = H.freeName(h, k, r); return b(name, () => { r.name = name; done(); this.save(); }, 'main'); }), b('Back', done)] };
       }
@@ -403,14 +456,14 @@ export class App {
       }
       case 'type': {
         const f = h.furniture.find((k) => k.id === s.item), done = () => this.go('item', { room: s.room, item: s.item });
-        return { title: 'What is it?', text: `Now: ${f.type}.`, map, buttons: [...H.FURNITURE.map((t) => b(H.cap(t), () => { f.type = t; done(); this.save(); }, 'main')), b('Back', done)] };
+        return { title: 'What is it?', text: `Now: ${f.type}.`, map, buttons: [...H.FURNITURE.map((t) => b(H.cap(t), () => { f.type = t; delete f.scan; done(); this.save(); }, 'main')), b('Back', done)] };
       }
       case 'item': {
         const i = H.itemsInRoom(h, s.room).find((k) => k.id === s.item), f = h.furniture.find((k) => k.id === s.item);
         const buttons = [], list = () => this.go('items', { room: s.room, page: 0 });
         if (f) {
           if (f.back || H.WITH_BACK.includes(f.type)) buttons.push(b(f.back ? 'Redo the back' : 'Add its back', () => this.startDraft('back', s.room, null, f.id), 'main'));
-          if (f.back) buttons.push(b('Remove the back', () => { delete f.back; this.save(); }));
+          if (f.back) buttons.push(b('Remove the back', () => { delete f.back; delete f.scan; this.save(); }));
           if (f.type === 'table') buttons.push(b(`Chairs around it: ${H.hasChairs(h, f) ? 'yes' : 'no'}`, () => { f.chairs = !H.hasChairs(h, f); this.save(); }));
           buttons.push(b('Change type', () => this.go('type', { room: s.room, item: f.id })));
         }
@@ -430,15 +483,18 @@ export class App {
           `Frames per second: ${this.fps}${ses?.frameRate ? ` of ${Math.round(ses.frameRate)}` : ''}`, `Draw calls: ${this.calls ?? '-'}`,
           `Passthrough: ${!ses ? 'desktop mode' : blend === 'opaque' ? 'NOT available' : `yes (${blend})`}`,
           `Whole-house mode: ${{ on: 'on', off: 'off', starting: 'starting', refused: 'not supported here' }[this.wide?.state] ?? 'off'}`,
+          `Room scan: ${!ses ? 'desktop mode' : !this.scan.on ? 'not given by this headset' : this.scan.rooms.length ? `${this.scan.rooms.length} room${this.scan.rooms.length > 1 ? 's' : ''}` : `on, nothing scanned (${this.scan.seen} surfaces)`}`,
           `Room anchors: ${ses ? this.anchors.note : 'desktop mode'}`, `Anchors saved: ${h.rooms.filter((r) => r.anchor).length} of ${n} rooms`, `Anchors seen now: ${this.anchors.tracked(h).length}`,
         ].join('\n'), buttons: [b('Back', home, 'main')] };
       }
       case 'break': return { title: 'Time for a break', text: 'You have been in for 20 minutes. Take the headset off, drink some water and rest your eyes.', buttons: [b('Keep going', () => { this.breakAt = performance.now() + BREAK_AFTER; this.screen = this.held || { name: 'home' }; if (this.playing) this.play(); this.dirty = true; })] };
       default: {
+        if (!n && this.scan.on) return { title: 'Map your first room', text: this.told ? 'This headset can scan a room by itself. No scan of this room was found yet, so make one now. It takes about a minute.\nYou can also touch the corners by hand.' : 'Looking for the room scan of your headset...',
+          buttons: [...(this.scan.canAsk ? [b('Scan this room', () => this.askScan(), 'main')] : []), b('Map by hand', () => this.startDraft('room'), this.scan.canAsk ? undefined : 'main'), ...this.handButton(), b('Headset status', () => this.go('status'))] };
         if (!n) return { title: 'Map your first room', text: `Stand in the room with a clear floor. Keep the yellow ball on the ${this.desktop ? 'spot you aim at' : 'front of your controller'} in sight.${boot}`, buttons: [b('Start', () => this.startDraft('room'), 'main'), ...this.handButton()] };
         const r = this.here(), buttons = [];
         if (r) buttons.push(b(r.name, () => this.go('room', { room: r.id }), 'main'));
-        buttons.push(b(G ? `ENTER ${G.name.toUpperCase()}` : 'Loading, one moment...', () => this.ready(), 'main'), b('Map another room', () => this.nextRoom()), b('All rooms', () => this.go('rooms', { page: 0 })),
+        buttons.push(b(G ? `ENTER ${G.name.toUpperCase()}` : 'Loading, one moment...', () => this.ready(), 'main'), ...(this.scan.on ? [b(this.fresh ? `Add ${this.fresh} scanned room${this.fresh > 1 ? 's' : ''}` : 'Room scan', () => { this.go('scan'); this.rebuild(); }, this.fresh ? 'main' : undefined)] : []), b('Map another room', () => this.nextRoom()), b('All rooms', () => this.go('rooms', { page: 0 })),
           b('Re-check corners', () => this.startAlign(r?.id)), b('SHOW REAL ROOM', () => this.toggleRoom()), b('Headset status', () => this.go('status')), ...this.handButton());
         return { title: 'House map', text: `${n} room${n > 1 ? 's' : ''}, ${h.doorways.length} doorway${h.doorways.length === 1 ? '' : 's'}. ${r ? `You are in: ${r.name}.` : 'You are outside the mapped rooms.'}${boot}`, map, buttons };
       }
@@ -471,7 +527,7 @@ export class App {
       const e = inp.head.elements; this.headRef = [e[12], e[13], e[14]];
       const L = Math.hypot(e[8], e[10]) || 1; this.headDir = [-e[8] / L, -e[10] / L];
     }
-    if (frame) this.trackAnchors(frame, time, dt);
+    if (frame) { this.trackAnchors(frame, time, dt); if (inp.hasHead) this.trackScan(frame, time); }
 
     const wall = performance.now();
     this.frames++;

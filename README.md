@@ -1,6 +1,6 @@
 # House of Worlds
 
-WebXR games for the Meta Quest 2 browser that turn your own home into another place at the same size and shape.
+WebXR games for the Meta Quest browser (Quest 2, 3 and 3S) that turn your own home into another place at the same size and shape.
 You walk through it for real. Haunted Asylum, Endless Palace, The Heist and The Duel are ready to play; Tiny World is on the home screen but not built yet.
 
 **Play:** https://blacklinecreative.github.io/VR-Horror-game/ (in Meta Quest Browser)
@@ -35,6 +35,7 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 |---|---|
 | `js/geom.js` | Alignment and floor-plan maths (no Three.js) |
 | `js/house.js` | The house map: rooms, doorways, furniture, hazards, room graph |
+| `js/scan.js` | The headset's own room scan (Quest 3 and 3S, or Space Setup on Quest 2) turned into that map, and finding the player's place from it |
 | `js/app.js` | Flow and menu screens |
 | `js/anchors.js` | Persistent spatial anchors and drift correction |
 | `js/view.js` | Wireframe, passthrough veil and blackout dome |
