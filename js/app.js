@@ -515,6 +515,7 @@ export class App {
     // The game itself waits whenever the menu is up or the real room is showing through
     const running = world && this.reveal < 0.05 && !this.menuOpen && inp.hasHead;
     if (frame || this.desktop) this.sound.listen(inp.head.elements);
+    if (inp.bare && !inp.fingers && !(wall < (this.bareAt || 0))) { this.bareAt = wall + 9000; this.say('This needs the controllers. Only the Endless Palace works with bare hands.', 'info', 5000); }
     G?.frame({ dt, seconds: wall / 1000, wall, world, running, inp, shown: world && this.reveal < 0.3 });
     this.sound.hush(!running && !(wall < (G?.cheer || 0))); // a winning tune may finish behind the menu
     const ballOn = touching && inp.point.ok && show;

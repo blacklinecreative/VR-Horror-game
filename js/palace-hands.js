@@ -10,9 +10,12 @@ const F = ['index', 'middle', 'ring', 'pinky'], D = Math.PI / 180;
 /** How far each finger bends at its three joints and leans aside, in degrees; the thumb: [turn about x, y, z] per joint. */
 export const POSES = {
   open: { f: [[4, 6, 4, -6], [2, 6, 4, -1], [2, 7, 5, 4], [2, 8, 6, 9]], t: [[0, 0, 0], [0, 0, 4], [0, 0, 4]] },
-  rest: { f: [[16, 20, 12, -3], [20, 26, 16, 0], [24, 30, 18, 2], [28, 34, 20, 4]], t: [[-6, 0, -8], [0, 0, -8], [0, 0, -8]] },
+  rest: { f: [[14, 20, 12, 0], [20, 27, 16, 1], [25, 32, 18, 0], [30, 36, 20, -1]], t: [[-6, 0, -4], [0, 0, -8], [0, 0, -8]] },
   fist: { f: [[60, 72, 38, 0], [62, 72, 38, 0], [64, 70, 36, 0], [66, 68, 36, 0]], t: [[-28, 21, -22], [-11, -3, 17], [-1, -1, 64]] },
   wand: { f: [[18, 32, 20, -3], [28, 68, 44, 0], [60, 48, 29, 0], [74, 30, 18, 0]], t: [[-41, -18, 9], [8, -6, -22], [9, -6, -1]] },
+  baton: { f: [[14, 22, 14, -3], [52, 62, 34, 0], [62, 66, 34, 0], [68, 62, 34, 0]], t: [[-34, 2, 6], [4, -4, -14], [4, -4, -4]] },
+  charge: { f: [[22, 34, 26, -9], [18, 32, 26, -2], [20, 34, 26, 5], [24, 36, 26, 12]], t: [[-18, -6, -4], [0, 0, -14], [0, 0, -12]] },
+  push: { f: [[-6, 4, 2, -8], [-6, 4, 2, -2], [-6, 5, 2, 5], [-4, 6, 3, 12]], t: [[8, 4, 8], [0, 0, 4], [0, 0, 4]] },
   pinch: { f: [[10, 62, 16, 0], [28, 52, 30, 0], [44, 54, 30, 1], [54, 56, 32, 3]], t: [[-37, 4, 22], [6, -6, -24], [10, -10, -2]] },
   round: { f: [[6, 18, 28, -6], [6, 16, 34, -1], [8, 32, 36, 5], [26, 22, 20, 9]], t: [[-27, 5, 5], [7, 1, -21], [8, -4, 3]] },
 };
@@ -20,12 +23,21 @@ export const POSES = {
 const HOLD = { fist: [0, 0, 0], wand: [0.006, -0.006, 0], pinch: [-0.022, -0.052, -0.036], round: [-0.020, -0.030, -0.006] };
 
 const WRIST = [0.034, 0.088, -0.003];
+/** A controller is held at an angle in the fist: the hand itself points a little below where the controller points, in line with the forearm. */
+export const TILT = new Q4().setFromAxisAngle(new V3(1, 0, 0), 33 * D), BONES = ['thumb', ...F];
 /** One glove with a sleeve. */
 class Glove {
   constructor(kit, head, mats) { this.group = new THREE.Group(); const r = rig(head, this.group, () => mats.glove); this.b = r.by; this.now = POSES.open.f.map((a) => [...a]); this.thumb = POSES.open.t.map((a) => [...a]); this.cuff = new THREE.Group(); this.cuff.position.set(...WRIST); const c = kit.cuff.clone(); this.cloth = mats.cloth; c.traverse((o) => { if (o.material === mats.cloth) { o.renderOrder = 3; if (kit.used) { o.material = this.cloth = mats.cloth2; } } }); kit.used = true; c.position.set(...WRIST.map((v) => -v)); this.cuff.add(c); this.group.add(this.cuff); this.group.visible = false; }
   /** The sleeve points at the elbow, as far as a wrist bends. */
   aim(elbow) { const d = this.group.worldToLocal(this.group.parent.localToWorld(elbow.clone())).sub(this.cuff.position).normalize(), up = new V3(0, 1, 0), a = up.angleTo(d); this.cuff.quaternion.slerp(new Q4().setFromUnitVectors(up, d).slerp(new Q4(), a > 1.05 ? 1 - 1.05 / a : 0), 0.35); }
+  /** Real fingers: every joint of the glove points the way the real one does. r: from readHand, m: -1 for a left hand. */
+  track(r, m, dt) {
+    const back = new Q4(...r.q).invert(), k = 1 - Math.exp(-dt * 40), d = new V3(), q = new Q4(), up = new Q4();
+    for (const f of BONES) { up.identity(); let rest = null; for (let i = 0; i < 3; i++) { const b = this.b[`${f}_0${i + 1}`], n = this.b[`${f}_0${i + 2}`]; if (n) rest = n.userData.rest.clone().normalize(); d.set(...r.bones[f][i]).applyQuaternion(back); d.x *= m; d.applyQuaternion(q.copy(up).invert()); q.setFromUnitVectors(rest, d.normalize()); b.quaternion.slerp(q, k); up.multiply(b.quaternion); } }
+    this.real = true;
+  }
   bend(dt, pose, squeeze = 0) {
+    if (this.real) { this.real = false; this.now = POSES.rest.f.map((a) => [...a]); }
     const k = 1 - Math.exp(-dt * 16), q = new Q4(), e = new THREE.Euler(); pose.f.forEach((want, i) => { const a = this.now[i]; for (let j = 0; j < 4; j++) a[j] += (want[j] + (i === 0 && j < 3 ? squeeze * 9 : 0) - a[j]) * k; for (let j = 0; j < 3; j++) this.b[`${F[i]}_0${j + 1}`].rotation.set(j ? 0 : -a[3] * D, 0, -a[j] * D, 'XYZ'); });
     pose.t.forEach((want, i) => { const a = this.thumb[i]; for (let j = 0; j < 3; j++) a[j] += (want[j] - a[j]) * k; this.b[`thumb_0${i + 1}`].quaternion.copy(q.setFromEuler(e.set(a[0] * D, a[1] * D, a[2] * D))); });
   }
@@ -33,10 +45,12 @@ class Glove {
 
 export class Hands {
   constructor(G) {
-    this.G = G; this.S = G.stage; this.items = []; this.slots = []; this.tops = []; this.h = { main: this.hand('main'), off: this.hand('off') }; this.busy = false; this.root = new THREE.Group(); this.S.set.add(this.root); this.fan = [];
+    this.G = G; this.S = G.stage; this.items = []; this.slots = []; this.tops = []; this.h = { main: this.hand('main'), off: this.hand('off') }; this.busy = false; this.root = new THREE.Group(); this.S.set.add(this.root); this.fan = []; this.lean = new Q4(); this.leanBy(G.save?.lean || 0);
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.72)'); r.addColorStop(0.45, 'rgba(0,0,0,.42)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
     this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 48); this.shade.count = 0; this.shade.frustumCulled = false; this.shade.renderOrder = 4; this.root.add(this.shade);
   }
+  /** The player's own correction, in degrees, for hands that hold a controller differently. */
+  leanBy(deg) { this.lean.setFromAxisAngle(new V3(1, 0, 0), deg * D); }
   hand(k) { return { k, ok: false, p: new V3(), q: new Q4(), v: new V3(), side: 'r', trig: false, was: false, item: null, ray: null }; }
   /** Once the surfaces are there. */
   dress() {
@@ -87,7 +101,7 @@ export class Hands {
   // ---------- each frame ----------
 
   read(h, H, trig, dt) {
-    const { app } = this.G, a = -app.align.yaw; h.ok = H.ok; h.was = h.trig; h.trig = H.ok && trig; if (!H.ok) return; const p = new V3(...app.toHouse(H.p.toArray())); h.v.lerp(p.clone().sub(h.p).divideScalar(Math.max(0.004, dt)), h.seen ? 0.4 : 0); h.seen = true; h.p.copy(p); h.q.setFromAxisAngle(new V3(0, 1, 0), a).multiply(H.q); h.side = H.side; const d = new V3(0, -0.7071, -0.7071).applyQuaternion(h.q); h.ray = h.k === 'main' && this.S.ray ? this.S.ray : { o: h.p.toArray(), d: d.toArray() };
+    const { app } = this.G, a = -app.align.yaw; h.ok = H.ok; h.was = h.trig; h.trig = H.ok && trig; if (!H.ok) return; const p = new V3(...app.toHouse(H.p.toArray())); h.v.lerp(p.clone().sub(h.p).divideScalar(Math.max(0.004, dt)), h.seen ? 0.4 : 0); h.seen = true; h.p.copy(p); h.q.setFromAxisAngle(new V3(0, 1, 0), a).multiply(H.q); h.side = H.side; h.bare = H.bare || null; const d = H.aim ? H.aim.clone().applyAxisAngle(new V3(0, 1, 0), a) : new V3(0, -0.7071, -0.7071).applyQuaternion(h.q); if (!h.bare) h.q.multiply(TILT).multiply(this.lean);  h.ray = h.k === 'main' && this.S.ray ? this.S.ray : { o: h.p.toArray(), d: d.toArray() };
   }
   update(dt, t, inp, active) {
     const { S, G, h: { main, off } } = this; this.read(main, inp.hands.main, inp.held, dt); this.read(off, inp.hands.off, inp.hands.off.trigger || inp.hands.off.grip, dt); if (!inp.hands.main.ok && S.ray) { main.ok = true; main.p.set(...S.ray.o); main.v.set(0, 0, 0); main.ray = S.ray; main.was = main.trig; main.trig = inp.held; }
@@ -120,8 +134,8 @@ export class Hands {
   /** Gloves, fingers and the light on them. */
   wear(dt, t) {
     const { S, G, h: { main, off } } = this; if (!main.glove) return; const lit = !this.lit || t > this.lit; if (lit) { this.lit = t + 0.35; S.shine(Object.values(this.mats), S.p, 1.15, 1.05); }
-    this.wandIn = !G.save.wand || G.wandAt ? null : !main.item ? main : off.ok && !off.item ? off : null;
-    for (const h of [main, off]) { const g = h.glove.group; g.visible = h.ok && G.shownHands !== false; if (!g.visible) continue; g.position.copy(h.p); g.quaternion.copy(h.q); g.scale.set(h.side === 'l' ? -1 : 1, 1, 1); const pose = h.item ? POSES[h.item.grip] : this.wandIn === h ? POSES.wand : h.trig ? POSES.fist : h.close ? POSES.round : POSES.rest; h.glove.bend(dt, pose, h.trig ? 1 : 0); const e = S.eye, a = S.ahead, side = h.side === 'l' ? 1 : -1; g.updateMatrixWorld(true); const f = h.glove.cloth.uniforms.uFade.value, w = h.glove.cuff.getWorldPosition(new V3()); this.S.set.worldToLocal(w); f.set(w.x, w.y, w.z, 0.2); h.glove.aim(new V3(e[0] - a[1] * 0.26 * -side * -1 - a[0] * 0.04, e[1] - 0.56, e[2] + a[0] * 0.26 * -side * -1 - a[1] * 0.04)); }
+    this.wandIn = !G.save.wand || G.wandAt || G.siege ? null : !main.item ? main : off.ok && !off.item ? off : null;
+    for (const h of [main, off]) { const g = h.glove.group; g.visible = h.ok && G.shownHands !== false; if (!g.visible) continue; g.position.copy(h.p); g.quaternion.copy(h.q); { const z = h.bare?.size || 1; g.scale.set(h.side === 'l' ? -z : z, z, z); } const pose = h.item ? POSES[h.item.grip] : this.wandIn === h ? POSES.baton : h.pose ? POSES[h.pose] : h.trig ? POSES.fist : h.close ? POSES.round : POSES.rest; if (h.bare && !h.item && this.wandIn !== h) h.glove.track(h.bare, h.side === 'l' ? -1 : 1, dt); else h.glove.bend(dt, pose, h.trig ? 1 : 0); const e = S.eye, a = S.ahead, side = h.side === 'l' ? 1 : -1; g.updateMatrixWorld(true); const f = h.glove.cloth.uniforms.uFade.value, w = h.glove.cuff.getWorldPosition(new V3()); this.S.set.worldToLocal(w); f.set(w.x, w.y, w.z, 0.2); h.glove.aim(new V3(e[0] - a[1] * 0.26 * -side * -1 - a[0] * 0.04, e[1] - 0.56, e[2] + a[0] * 0.26 * -side * -1 - a[1] * 0.04)); }
   }
   clear() { for (const it of [...this.items]) this.remove(it); this.slots = []; }
   dispose() { for (const h of Object.values(this.h)) h.glove?.group.traverse((o) => o.skeleton?.dispose()); }

@@ -123,7 +123,7 @@ $('enter').onclick = async () => {
   $('enter').disabled = true; status('Starting...');
   let session;
   try {
-    session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['anchors', 'layers', ...(settings.wide ? ['unbounded'] : [])] });
+    session = await navigator.xr.requestSession('immersive-ar', { requiredFeatures: ['local-floor'], optionalFeatures: ['anchors', 'layers', 'hand-tracking', ...(settings.wide ? ['unbounded'] : [])] });
     await renderer.xr.setSession(session);
     const floor = renderer.xr.getReferenceSpace();
     const moved = (e) => { const t = e.transform; return t ? { x: t.position.x, y: t.position.y, z: t.position.z, yaw: yawOf(t.orientation) } : null; };

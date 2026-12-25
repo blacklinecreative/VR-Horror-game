@@ -414,3 +414,26 @@ test('the good opponents go through with their blows, mostly with swords', async
   assert.ok(all[3] > 25 && all[3] > all[0] && all[2] > all[0], all.join()); for (let i = 1; i < 4; i++) assert.ok(LEVELS[i].bite > LEVELS[i - 1].bite && LEVELS[i].nerve > LEVELS[i - 1].nerve && LEVELS[i].poise > LEVELS[i - 1].poise);
   for (const titan of [true, false]) { let odd = 0; for (let i = 0; i < 600; i++) odd += ARMS.odd.includes(armed(titan, [], rnd)); assert.ok(odd > 50 && odd < 170, `${odd}`); }
 });
+
+/** A made-up right hand: fingers bent by `curl` (0 to 1), thumb and first finger `gap` metres apart, turned by m (three directions: out of the palm, along the fingers, to the thumb). */
+function madeHand({ curl = 0, gap = 0.09, palm = [0, 0, -1], along = [0, 1, 0], at = [0, 1.3, -0.4], left = false }) {
+  const side = [along[1] * palm[2] - along[2] * palm[1], along[2] * palm[0] - along[0] * palm[2], along[0] * palm[1] - along[1] * palm[0]].map((x) => (left ? -x : x)), P = (a, b, c) => at.map((x, i) => x + along[i] * a + palm[i] * b + side[i] * c), j = [P(0, 0, 0)]; j.push(P(0.03, 0.02, 0.03), P(0.06, 0.03, 0.045), P(0.08, 0.035, 0.05), null);
+  [0.03, 0.01, -0.01, -0.03].forEach((c, f) => { let a = 0.1, b = 0, t = 0; j.push(P(0.03, 0, c * 0.6), P(a, b, c)); for (const L of [0.042, 0.026, 0.02]) { t += curl * 1.45; a += Math.cos(t) * L; b += Math.sin(t) * L; j.push(P(a, b, c)); } void f; }); const tip = j[9]; j[4] = tip.map((x, i) => x - side[i] * -gap * 0.2 - along[i] * gap * 0.98); return j;
+}
+test('bare hands do what controllers do', async () => {
+  const { Grasp, readHand, Signs, turnOf } = await import('../js/xr-hands.js'), ahead = [0, 0, -1], dt = 1 / 72, hold = (g, o, n = 20) => { let out; for (let i = 0; i < n; i++) out = g.step(readHand(madeHand(o), o.left ? 'left' : 'right'), ahead, dt); return { pinch: out.pinch, fist: out.fist, stop: out.stop }; };
+  for (const left of [false, true]) {
+    const r = readHand(madeHand({ left }), left ? 'left' : 'right'); assert.ok(r.palm[2] < -0.95 && r.along[1] > 0.95, `palm ${r.palm} along ${r.along}`); assert.ok(Math.abs(Math.hypot(...r.q) - 1) < 1e-6 && Math.min(...r.straight) > 0.98);
+    const g = new Grasp(); assert.deepEqual(hold(g, { left }), { pinch: false, fist: false, stop: true }, 'a flat palm held up is a shield'); assert.deepEqual(hold(g, { left, curl: 1 }), { pinch: false, fist: true, stop: false }, 'a fist grabs'); assert.deepEqual(hold(g, { left, curl: 0.3, gap: 0.008, along: [0, 0.2, -0.98], palm: [0, -0.98, -0.2] }), { pinch: true, fist: false, stop: false }, 'a pinch is the trigger'); assert.equal(hold(g, { left, curl: 0.3, gap: 0.03, along: [0, 0.2, -0.98], palm: [0, -0.98, -0.2] }).pinch, true, 'a pinch does not flicker'); assert.equal(hold(g, { left, curl: 0.3, gap: 0.08, along: [0, 0.2, -0.98], palm: [0, -0.98, -0.2] }).pinch, false);
+    assert.equal(hold(new Grasp(), { left, palm: [0, 0, 1] }).stop, false, 'the back of the hand is no shield');
+  }
+  const s = new Signs(), eyes = [0, 1.6, 0], both = (x) => [madeHand({ at: [x, 1.52, -0.08], palm: [0, 0, 1] }), madeHand({ at: [-x, 1.52, -0.08], palm: [0, 0, 1], left: true })].map((j, i) => ({ j, r: readHand(j, i ? 'left' : 'right') })); let n = 0; for (let i = 0; i < 40; i++) n += s.step(both(0.04), eyes, dt) === 'room'; assert.equal(n, 1, 'hands over the eyes: the real room, once'); for (let i = 0; i < 40; i++) assert.equal(s.step(both(0.4), eyes, dt), null); void turnOf;
+});
+
+test('the siege grows, never floods a small room and always offers something new', async () => {
+  const { BLESSINGS, BOSSES, isBoss, KINDS, offer, pickOut, purse, stats, tough, waves, worth } = await import('../js/palace-powers.js'); let r = 5; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647, cost = (h, a) => { let c = 0; for (let i = 0; i < 40; i++) c += waves(h, a, rnd).flat().reduce((s, k) => s + (KINDS[k]?.cost || 0), 0); return c / 40; };
+  for (let h = 1; h <= 40; h++) for (const a of [4, 9, 16, 40]) { const w = waves(h, a, rnd); assert.ok(w.length && w.every((k) => k.length)); if (isBoss(h)) { assert.ok(BOSSES.some((b) => b.id === w[0][0])); continue; } for (const k of w) { const big = k.filter((x) => KINDS[x].floor).length; assert.ok(big <= (a < 9 ? 1 : a < 18 ? 2 : 3) && k.length <= Math.max(2, Math.round(a / 3.2)) + 3, `${h} ${a} ${k}`); assert.ok(k.every((x) => KINDS[x].from <= Math.max(h, 1))); } }
+  assert.ok(cost(9, 25) > cost(5, 25) && cost(5, 25) > cost(2, 25) && tough(9) > tough(2)); const have = {}; for (let i = 0; i < 60; i++) { const o = offer(have, rnd); assert.equal(new Set(o.map((b) => b.id)).size, o.length); for (const b of o) assert.ok((have[b.id] || 0) < b.max); if (!o.length) break; have[o[0].id] = (have[o[0].id] || 0) + 1; } assert.equal(offer(have).length, 0, 'every blessing can run out');
+  const none = stats(), all = stats(have); assert.ok(all.damage > none.damage && all.charge < none.charge && all.balls === 3 && all.ward > none.ward && all.chill < 1 && all.chill > 0.2 && BLESSINGS.length > 12); assert.ok(worth(100, 5) > worth(100, 1) && purse(9000) === 100);
+  const list = [{ at: [0.3, 1.5, -3], r: 0.2 }, { at: [2, 1.5, -3], r: 0.2 }]; assert.equal(pickOut([0, 1.5, 0], [0, 0, -1], list), list[0]); assert.equal(pickOut([0, 1.5, 0], [0, 0, 1], list), null);
+});

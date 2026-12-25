@@ -15,7 +15,9 @@ You walk through it for real. Haunted Asylum, Endless Palace, The Heist and The 
 
 ## Endless Palace
 
-A grey, sleeping palace with nine halls. Ten story chapters, six spells you draw in the air, twelve side quests, endless errands, a dragon to hatch and raise, twenty golden feathers and a merchant. Progress is kept in the browser of the headset.
+Two ways to play. **The Siege**: portals open in the walls and monsters come through. Throw fire with both hands, block, tear shields away, grab things and monsters and fling them, call down a storm with both hands together, pick a blessing after every hall and beat a boss in every fourth. It works with controllers (trigger: fire, grip: grab or shield) and with bare hands (pinch, fist, flat palm; both palms over the eyes: real room).
+
+**The story**: a grey, sleeping palace with nine halls. Ten story chapters, six spells you draw in the air, twelve side quests, endless errands, a dragon to hatch and raise, twenty golden feathers and a merchant. Progress is kept in the browser of the headset.
 
 ## The Heist
 
@@ -47,6 +49,8 @@ Plain ES modules, no build step. Three.js 0.188.0 from a CDN.
 | `js/asylum-game.js`, `js/palace-game.js`, `js/heist-game.js`, `js/duel-game.js` | One file per world: its flow, menus and what is remembered |
 | `js/stage.js` | Shared by the palace and the heist: aiming, choices, speech, captions, the way to the next hall |
 | `js/palace-data.js`, `js/palace-steps.js` | The story and quests as plain lists, and every kind of thing a quest can ask |
+| `js/palace-siege.js`, `js/palace-foes.js`, `js/palace-powers.js`, `js/siege-fx.js` | The Siege: the run and both hands, the enemies, waves and blessings as plain lists, fire and portals |
+| `js/xr-hands.js` | Turns tracked bare hands into what a controller gives |
 | `js/palace-look.js`, `js/halls.js`, `js/shell.js`, `js/scenery.js` | The nine halls, built to fit the real rooms |
 | `js/heights.js`, `js/overhead.js` | Everything above the first storey: vaults, balconies and painted ceilings of the halls; what waits above the lamps in the asylum |
 | `tools/views/` | Builds the kingdom around the palace and the night streets around the museum in Blender, and bakes them with their distances for the windows |

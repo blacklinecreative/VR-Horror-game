@@ -7,21 +7,22 @@ import * as LOOK from './palace-look.js';
 import { CAST } from './palace-cast.js';
 import { ASKERS, ERRANDS, FEATHERS, GROWS, POTIONS, SHOP, SIDE, STORY, WHO, WRITERS } from './palace-data.js';
 import { Alchemy, HEARTS, nameOf, Plinth, Potting, Satchel, Wrist } from './palace-craft.js';
-import { Hands } from './palace-hands.js';
+import { TILT, Hands } from './palace-hands.js';
 import { INGREDIENTS, Props, Shield } from './palace-props.js';
 import { KINDS } from './palace-steps.js';
 import { crown } from './people.js';
+import { Siege } from './palace-siege.js';
 import { Stage } from './stage.js';
 
-const WAND_TILT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 4), WAND_IN = [0.006, -0.006, 0];
-const KEY = 'palace.save', pick = (a) => a[Math.floor(Math.random() * a.length)], fresh = () => ({ v: 2, wand: false, lit: false, dim: false, bag: {}, known: [], orders: [], pots: [], told: 0, tonic: 0, chapter: 0, step: 0, side: null, done: [], spells: [], awake: [], gold: 0, feathers: 0, dragon: null, crown: 0, items: {}, errands: 0, time: 0 });
-const EXTRA = ['keeper', 'queen', 'dragon', 'wooden_candlestick', 'vintage_pocket_watch', 'concrete_cat_statue'], ALONE = ['wand', 'go', 'wake', 'grey', 'read', 'choose', 'riddle'];
+const WAND_TILT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 4), WAND_IN = [-0.012, -0.012, -0.022];
+const KEY = 'palace.save', pick = (a) => a[Math.floor(Math.random() * a.length)], fresh = () => ({ v: 2, wand: false, lit: false, dim: false, bag: {}, known: [], orders: [], pots: [], told: 0, tonic: 0, chapter: 0, step: 0, side: null, done: [], spells: [], awake: [], gold: 0, feathers: 0, dragon: null, crown: 0, items: {}, errands: 0, time: 0, lean: 0, siege: { best: 0, hall: 0, runs: 0 } });
+const EXTRA = ['keeper', 'queen', 'dragon', 'wooden_candlestick', 'vintage_pocket_watch', 'concrete_cat_statue', 'hollow'], ALONE = ['wand', 'go', 'wake', 'grey', 'read', 'choose', 'riddle'];
 export const load = () => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.v === 2) return { ...fresh(), ...s }; if (s?.v === 1) return older(s); } catch { /* start again */ } return fresh(); };
 /** A story begun before things could be held: the chapter starts over, everything else stays. */
 export const older = (s) => { const chapter = s.dragon && s.chapter === 3 ? 4 : s.chapter, halls = STORY.slice(0, Math.min(9, chapter)).map((c) => c.hall); return { ...fresh(), ...s, v: 2, chapter, step: 0, side: null, lit: chapter > 0, awake: [...new Set([...s.awake.filter((k) => k !== STORY[chapter]?.hall || chapter > 8), ...halls])], known: chapter > 3 ? ['broth'] : [], bag: chapter > 0 ? { gold: 1, red: 1, blue: 1 } : {} }; };
 /** The sounds of each hall: loops, and a clock. */
 const ROOMS = { throne: { hearth: 0.3 }, library: { hearth: 0.5, clock: 1 }, garden: { garden: 0.8 }, kitchen: { stew: 0.55, hearth: 0.45 }, observatory: { night: 0.8 }, ballroom: { hearth: 0.25 }, armoury: { hearth: 0.55 }, treasury: { wind: 0.25 }, gallery: { wind: 0.3, clock: 1 } };
-const greyness = (s, look) => (!s.lit ? 1 : s.dim && look === 'throne' ? 0.55 : 0), box = new THREE.Box3(), lying = new THREE.Quaternion();
+let bright = false; /* The Siege is in full colour */ const greyness = (s, look) => (bright ? 0 : !s.lit ? 1 : s.dim && look === 'throne' ? 0.55 : 0), box = new THREE.Box3(), lying = new THREE.Quaternion();
 /** 0 to 3, and how far along to the next. */
 export const stageOf = (grow) => { const at = [0, 5, 11, 18]; let k = 0; while (k < 3 && grow >= at[k + 1]) k++; return { k, part: k < 3 ? (grow - at[k]) / (at[k + 1] - at[k]) : 1, left: k < 3 ? at[k + 1] - grow : 0 }; };
 
@@ -30,34 +31,39 @@ export class Game {
     this.id = 'palace'; this.name = 'the palace'; this.title = 'Endless Palace'; this.app = app; this.fog = null; this.needsModels = true; this.save = load(); this.halls = LOOK.HALLS; this.clock = 0; this.step = null; this.queue = []; this.spell = 'light'; this.energy = 1; this.hearts = 5; this.waking = []; this.fade = 0; this.fadeTo = 0; this.cast = {}; this.voices = {}; this.found = []; this.scatterAt = 6; this.idle = 0;
     const S = this.stage = new Stage(app, { ...LOOK, EXTRA }, { first: (room) => this.firstLook(room), choose: (id, e) => this.nextLook(id, e), asleep: (look) => greyness(this.save, look) }, { spell: true, voices: true }); this.world = S.halls;
     this.wandLight = new Beam(); this.king2 = new Beam(); this.hud = new Label(); this.shield = new Shield(); this.veil = new THREE.Mesh(new THREE.SphereGeometry(0.45, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe0a0, transparent: true, opacity: 0, depthTest: false, side: THREE.BackSide, fog: false })); this.veil.renderOrder = 860; this.veil.visible = false; S.set.add(this.king2.mesh, this.hud.mesh, this.shield.mesh, this.veil);
-    this.wand = null; this.herbAt = {}; this.benchAt = {}; app.input.apart = 'wand'; this.hands = new Hands(this); this.satchel = new Satchel(this); this.wrist = new Wrist(this); this.holder = new THREE.Group(); this.extras = [this.holder, ...S.cards]; app.sound.ambience(0); app.sound.record(true, 'palace');
+    this.wand = null; this.herbAt = {}; this.benchAt = {}; app.input.apart = 'wand'; app.input.fingers = true; this.siege = null; this.hands = new Hands(this); this.satchel = new Satchel(this); this.wrist = new Wrist(this); this.holder = new THREE.Group(); this.extras = [this.holder, ...S.cards]; app.sound.ambience(0); app.sound.record(true, 'palace');
   }
 
   // ---------- what the app asks ----------
 
   get loaded() { return this.stage.loaded; }
   get chapter() { return STORY[this.save.chapter]; }
-  get summary() { const s = this.save, side = SIDE.find((k) => k.id === s.side?.id); return `${side ? `Side quest: ${side.name}` : this.chapter ? `Chapter ${s.chapter + 1}: ${this.chapter.name}` : 'The palace is awake'}\n${this.step?.step?.text || (this.step ? 'Follow the golden sparks.' : 'Look for a letter.')}\nGold ${s.gold}   Halls ${s.awake.length} of 9   Feathers ${s.feathers} of ${FEATHERS}${s.dragon ? `\n${s.dragon.name}: ${STAGES[stageOf(s.dragon.grow).k][0]}` : ''}`; }
+  get summary() { if (this.siege) return `The Siege\nHall ${this.siege.hall}   ${this.siege.score} points\nBest: ${this.save.siege?.best || 0}`; const s = this.save, side = SIDE.find((k) => k.id === s.side?.id); return `${side ? `Side quest: ${side.name}` : this.chapter ? `Chapter ${s.chapter + 1}: ${this.chapter.name}` : 'The palace is awake'}\n${this.step?.step?.text || (this.step ? 'Follow the golden sparks.' : 'Look for a letter.')}\nGold ${s.gold}   Halls ${s.awake.length} of 9   Feathers ${s.feathers} of ${FEATHERS}${s.dragon ? `\n${s.dragon.name}: ${STAGES[stageOf(s.dragon.grow).k][0]}` : ''}`; }
   setDetail(n) { this.detail = n; }
   fresh() {}
-  resume() { this.stage.speech.clear(); if (this.step?.constructor === KINDS.talk) { this.step.dispose(); this.step = null; } }
-  buttons(b) { return [b('Quest log', () => this.app.go('log')), b('Merchant', () => this.app.go('shop'))]; }
-  dispose() { this.app.sound.record(false); this.app.input.apart = false; this.step?.dispose(); this.hands.dispose(); for (const a of Object.values(this.cast)) a.dispose(); this.stage.dispose(); }
+  resume() { if (this.siege) return; this.stage.speech.clear(); if (this.step?.constructor === KINDS.talk) { this.step.dispose(); this.step = null; } }
+  buttons(b) { if (this.siege) return [b('End the siege', () => { this.endSiege(); this.app.go('ready'); }), b(`Hand angle: ${this.save.lean || 0}`, () => this.tiltOn())]; return [b('Quest log', () => this.app.go('log')), b('Merchant', () => this.app.go('shop'))]; }
+  dispose() { this.app.sound.record(false); this.app.input.apart = false; this.app.input.fingers = false; this.siege?.dispose(); bright = false; this.step?.dispose(); this.hands.dispose(); for (const a of Object.values(this.cast)) a.dispose(); this.stage.dispose(); }
   tell(...a) { this.stage.tell(...a); }
+  /** Some hold their controllers steeper than others. */
+  tiltOn() { const at = [0, 10, 20, 30, -30, -20, -10], k = at.indexOf(this.save.lean || 0); this.save.lean = at[(k + 1) % at.length]; this.hands.leanBy(this.save.lean); this.keep(); this.app.dirty = true; }
+  /** The fast way to play: waves of monsters, blessings and bosses. The story waits meanwhile. */
+  startSiege() { this.endSiege(); this.step?.dispose(); this.step = null; this.asking = false; this.going = null; this.fadeTo = 0; this.clearUp(); this.stage.board.close(); this.stage.speech.clear(); this.stage.beam.hide(); this.king2.hide(); for (const a of Object.values(this.cast)) a.hide?.(false); bright = true; for (const e of this.stage.halls.rooms.values()) e.air.grey = 0; this.siege = this.fighting = new Siege(this); this.stage.adopt(this.siege.root); }
+  endSiege() { if (!this.siege) return; this.siege.dispose(); this.siege = this.fighting = null; this.asking = false; this.going = null; this.fadeTo = 0; bright = false; this.stage.board.close(); this.hold = this.clock + 1.5; }
   keep() { try { localStorage.setItem(KEY, JSON.stringify(this.save)); } catch { /* the story still works, it just will not be remembered */ } }
 
   screen(s, b, { map, home }) {
     const { app, save } = this, back = () => app.play();
     if (s.name === 'ready') {
-      const pct = Math.round(this.stage.part * 100), begun = save.wand; return { title: 'Endless Palace', text: `${begun ? this.chapter ? `Chapter ${save.chapter + 1} of ${STORY.length}: ${this.chapter.name}. ${save.gold} gold.` : `The story is finished. ${save.gold} gold, ${SIDE.length - save.done.length} side quests left.` : 'The palace has gone grey. Wake it up, one hall at a time.'}\nHold the trigger: cast, or take hold of what is near your hand. Let go: drop it, or put it in its place. Either hand works. Grip: shield. A: what to do next. X: quests and shop. B or Y: real room.\nWalk slowly. The magic tables are not real, so never lean on them.`, map,
-        buttons: [this.loaded ? b(begun ? 'Continue' : 'Enter the palace', back, 'main') : b(`Building the palace: ${pct}%`, () => {}), ...(begun ? [b('Start the story over', () => app.go('over'))] : []), b('Back', home)] };
+      const pct = Math.round(this.stage.part * 100), begun = save.wand, best = save.siege?.best, wait = b(`Building the palace: ${pct}%`, () => {}); return { title: 'Endless Palace', text: `THE SIEGE: portals open in your walls. Throw fire with both hands, tear shields away, fling monsters into each other, and pick a new power after every hall.${best ? ` Best: ${best} points, hall ${save.siege.hall}.` : ''}\nTHE STORY: a quiet adventure with quests, potions and a dragon.${begun && this.chapter ? ` You are in chapter ${save.chapter + 1} of ${STORY.length}.` : ''}\nTrigger: fire. Grip: grab or shield. Or put the controllers down and use your bare hands: pinch, fist, flat palm.\nNever run or lunge. B or Y, or both hands over your eyes: real room.`, map,
+        buttons: [...(this.loaded ? [this.siege ? b('Back to the siege', back, 'main') : b('The Siege', () => { this.startSiege(); back(); }, 'main'), b(begun ? 'Continue the story' : 'The story', () => { this.endSiege(); back(); })] : [wait]), b(`Hand angle: ${save.lean || 0}`, () => this.tiltOn()), b('Merchant', () => app.go('shop')), ...(begun ? [b('Start the story over', () => app.go('over'))] : []), b('Back', home)] };
     }
     if (s.name === 'over') return { title: 'Start over?', text: 'This forgets your story, your dragon and your gold. It cannot be undone.', buttons: [b('Keep my palace', () => app.go('ready'), 'main'), b('Start over', () => { this.reset(); app.go('ready'); }, 'danger')] };
     if (s.name === 'log') {
       const open = SIDE.filter((k) => k.after <= save.chapter && !save.done.includes(k.id)), next = SIDE.find((k) => k.after > save.chapter); return { title: 'Quest log', text: `${this.chapter ? `Story: chapter ${save.chapter + 1} of ${STORY.length}, ${this.chapter.name}` : 'Story: finished'}\nSide quests done: ${save.done.length} of ${SIDE.length}\nErrands done: ${save.errands}\nGolden feathers: ${save.feathers} of ${FEATHERS}\n${open.length ? 'Pick what to do now:' : next ? 'New letters arrive as the story goes on.' : ''}`,
         buttons: [b(this.chapter ? `Story: ${this.chapter.name}` : 'An errand', () => { this.pursue(null); back(); }, 'main'), ...open.slice(0, 7).map((k) => b(k.name, () => { this.pursue(k.id); back(); })), b('Back to the palace', back)] };
     }
-    if (s.name === 'shop') return { title: `Merchant   ${save.gold} gold`, text: SHOP.map((i) => `${i.name}: ${i.line}`).join('\n'), buttons: [...SHOP.map((i) => { const n = save.items[i.id] || 0, sold = i.max && n >= i.max, no = (i.id === 'treat' || i.id === 'crownhat') && !save.dragon; return b(sold ? `${i.name}: sold out` : no ? `${i.name}: needs a dragon` : `${i.name}: ${i.cost}`, () => { if (sold || no) return; if (save.gold < i.cost) return app.say(`That costs ${i.cost} gold. You have ${save.gold}.`, 'info', 3000); save.gold -= i.cost; if (i.id === 'treat') this.bag('plum'); else if (i.id === 'crate') for (let k = 0; k < 4; k++) this.bag(pick(Object.keys(INGREDIENTS))); else save.items[i.id] = n + 1; this.wear(); this.keep(); app.sound.play('coin'); app.say(`${i.name} bought.`); }, save.gold >= i.cost && !sold && !no ? 'main' : undefined); }), b('Back to the palace', back)] };
+    if (s.name === 'shop') return { title: `Merchant   ${save.gold} gold`, text: SHOP.map((i) => `${i.name}: ${i.line}`).join('\n'), buttons: [...SHOP.map((i) => { const n = save.items[i.id] || 0, sold = i.max && n >= i.max, no = (i.id === 'treat' || i.id === 'crownhat') && !save.dragon; return b(sold ? `${i.name}: sold out` : no ? `${i.name}: needs a dragon` : `${i.name}: ${i.cost}`, () => { if (sold || no) return; if (save.gold < i.cost) return app.say(`That costs ${i.cost} gold. You have ${save.gold}.`, 'info', 3000); save.gold -= i.cost; if (i.id === 'treat') this.bag('plum'); else if (i.id === 'crate') for (let k = 0; k < 4; k++) this.bag(pick(Object.keys(INGREDIENTS))); else save.items[i.id] = n + 1; this.wear(); this.keep(); app.sound.play('coin'); app.say(`${i.name} bought.`); }, save.gold >= i.cost && !sold && !no ? 'main' : undefined); }), b('Back', () => app.go('ready'))] };
     return null;
   }
   reset() { this.step?.dispose(); this.step = null; this.clearUp(); this.herbAt = {}; this.stage.board.close(); this.stage.speech.clear(); this.save = fresh(); this.keep(); for (const a of Object.values(this.cast)) a.hide?.(false); if (this.dragon) this.dragon.group.visible = false; this.isFree = false; this.crowned = false; this.stage.halls.clear(); this.stage.ready = null; for (const f of [...this.found]) this.lose(f); }
@@ -207,7 +213,7 @@ export class Game {
   // ---------- controls ----------
 
   action(a) {
-    const S = this.stage; if (!this.running) return; if (a === 'trigger') { if (S.board.press()) return void this.app.input.pulse(0.4, 40); if (this.step?.press(a)) return; }
+    const S = this.stage; if (!this.running) return; if (this.siege) { if (a === 'trigger' && S.board.press()) this.app.input.pulse(0.4, 40); return; } if (a === 'trigger') { if (S.board.press()) return void this.app.input.pulse(0.4, 40); if (this.step?.press(a)) return; }
     if (a === 'undo') { const it = this.hands.h.main.item || this.hands.h.off.item; if (it?.potion?.how === 'drink') return void this.drink(it); }
     if (a === 'undo') { const known = ['light', 'fire', 'frost'].filter((k) => this.save.spells.includes(k)); if (this.fighting && known.length > 1) { this.spell = known[(known.indexOf(this.spell) + 1) % known.length]; S.play('cast', null, { gain: 0.35, rate: 1.2 }); this.app.input.pulse(0.3, 40); } else if (this.step) S.tell(this.goalText(), 6); else S.tell('Look for a letter lying about.', 4); }
   }
@@ -220,20 +226,21 @@ export class Game {
     if (!this.wandLit || t > this.wandLit) { this.wandLit = t + 0.4; S.shine(this.wand.materials, S.p, 1.2); }
     for (const a of [...this.waking]) { a.wake.w += dt * 2.3; if (a.wake.w > 13) { a.grey = 0; a.wake.w = 0; this.waking.splice(this.waking.indexOf(a), 1); } }
     const c = this.chapter; for (const e of S.halls.rooms.values()) if (!e.air.wake.w && !this.waking.includes(e.air)) { const want = greyness(save, e.look) * (save.dim && c ? 1 - 0.8 * save.step / c.steps.length : 1); if (Math.abs(want - e.air.grey) > 0.002) e.air.grey += (want - e.air.grey) * Math.min(1, dt); }
-    S.hint = null; const talk = this.step instanceof KINDS.talk; this.hands.update(dt, t, inp, running && !talk && !S.board.open && !this.going); this.satchel.update(dt); if (this.pouchAim) this.pouchAim.live = this.satchel.on && !this.fighting && !this.hands.h.main.item; this.wrist.update(dt); this.holdWand(inp, t, dt);
+    S.hint = null; const talk = this.step instanceof KINDS.talk; this.hands.update(dt, t, inp, running && !talk && !S.board.open && !this.going && !this.siege); this.satchel.update(dt); if (this.siege) this.hands.pouch.visible = false; if (this.pouchAim) this.pouchAim.live = this.satchel.on && !this.fighting && !this.hands.h.main.item; if (this.siege) this.wrist.mesh.visible = false; else this.wrist.update(dt); this.holdWand(inp, t, dt);
     if (running) this.play(dt, t, inp); S.words(dt, t, shown && running);
     const v = this.veil; v.position.set(...S.eye); this.fade += (this.fadeTo - this.fade) * Math.min(1, dt * 2.6); v.material.opacity = this.fade; v.visible = this.fade > 0.01; if (this.fade < 0.02) v.material.color.set(0xffe0a0);
-    app.sound.ambience(0); if (running) { this.air(t); this.music(dt, t); }
+    app.sound.ambience(0); if (running) { this.air(t); if (!this.siege) this.music(dt, t); }
   }
 
   /** The wand lies across the palm, between thumb and first finger, and points where the player points. */
   holdWand(inp, t, dt) {
     const S = this.stage, g = this.wand.group, h = this.hands.wandIn; this.holder.visible = true; if (this.wandAt) { const w = this.wandAt; g.position.set(...S.ref(w.p)); g.quaternion.copy(w.q).premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.app.align.yaw)); if (Math.random() < dt * 20) S.sparks.emit(w.p, 1, { colour: [1, 0.8, 0.4], speed: 0.1, spread: 0.14, size: 0.03, fall: -0.1 }); return; }
-    if (!h || !this.save.wand) { this.holder.visible = false; return; } const H = inp.hands[h.k], q = new THREE.Quaternion(); if (h.k === 'main' && inp.point.ok) inp.point.matrix.decompose(new THREE.Vector3(), q, new THREE.Vector3()); else q.copy(H.q).multiply(WAND_TILT); const m = h.side === 'l' ? -1 : 1; g.quaternion.copy(q); g.position.copy(H.p).add(new THREE.Vector3(WAND_IN[0] * m, WAND_IN[1], WAND_IN[2]).applyQuaternion(H.q)); void t;
+    if (!h || !this.save.wand) { this.holder.visible = false; return; } const H = inp.hands[h.k], q = new THREE.Quaternion(); if (h.k === 'main' && inp.point.ok) inp.point.matrix.decompose(new THREE.Vector3(), q, new THREE.Vector3()); else q.copy(H.q).multiply(WAND_TILT); const m = h.side === 'l' ? -1 : 1; g.quaternion.copy(q); g.position.copy(H.p).add(new THREE.Vector3(WAND_IN[0] * m, WAND_IN[1], WAND_IN[2]).applyQuaternion(H.bare ? H.q : H.q.clone().multiply(TILT).multiply(this.hands.lean))); void t;
   }
   play(dt, t, inp) {
     const S = this.stage, { save, app } = this;
     if (this.going) { if (S.halls.ordered) { this.fadeTo = 1; if (this.fade > 0.94) { const old = S.room; S.halls.swap(); this.going = null; this.fadeTo = 0; S.nextSight = 0; for (const f of [...this.found]) if (f.room === old) this.lose(f); this.linger(null); this.bench?.dispose(); this.bench = null; for (const it of [...this.hands.items]) if (it.room === old && it.state !== 'held') this.hands.remove(it); this.herbAt = {}; for (const a of Object.values(this.cast)) if (a.room === old) a.hide(false); S.play('done', null, { gain: 0.4 }); } } else if (!S.halls.job) { this.going = null; this.fadeTo = 0; } if (Math.random() < dt * 60) { const a = Math.random() * 6.28; S.sparks.emit([S.p[0] + Math.cos(a) * 0.9, 0.1, S.p[1] + Math.sin(a) * 0.9], 1, { colour: [1, 0.8, 0.4], v: [-Math.sin(a) * 0.9, 1, Math.cos(a) * 0.9], speed: 0.1, size: 0.05, life: 1.6 }); } }
+    if (this.siege) { S.aim(dt, false, false); this.shielding = false; this.hud.update(dt, null, '', '', S.eye); if (inp.flat && S.board.open) this.wand.group.visible = false; this.siege.update(dt, t, inp); this.moveDragon(dt, t); return; }
     if (this.step?.lost) { this.step.dispose(); this.step = null; } if (!this.step && !this.asking && !this.going && t > (this.hold || 0)) this.begin(); if (this.later && t > this.later.at) { S.tell(this.later.text, 3); if (this.later.sound) S.play(this.later.sound, null, { gain: 0.7 }); this.later = null; }
     const talk = this.step instanceof KINDS.talk, has = save.spells.includes('shield'); this.shielding = has && inp.squeezed && !this.tired && !!S.ray; if (this.shielding) { this.energy -= dt / (4 + 1.5 * (save.items.ward || 0)); if (this.energy <= 0) this.tired = true; S.sound.keep('hum', 0.12, 0.7); } else this.energy = Math.min(1, this.energy + dt / 3); if (this.tired && this.energy > 0.35) this.tired = false; this.shield.update(dt, t, this.shielding, this.tip(), S.ray?.d || [0, 0, -1], Math.max(0, this.energy));
     const hold = inp.held && !this.shielding && !talk && !this.hands.busy, hit = S.aim(dt, hold, !talk && !this.going), best = S.best, rainbow = save.items.rainbow && !this.fighting ? [0, 2, 4].map((k) => 0.6 + 0.4 * Math.sin(t * 2 + k)) : null, colour = this.fighting ? SPELLS[this.spell].colour : hit?.colour || best?.colour || rainbow || SPELLS.light.colour; this.wand.update(dt, colour, hit || this.clash || (this.step instanceof KINDS.paint && hold) ? 1 : best ? 0.35 : 0.08);
