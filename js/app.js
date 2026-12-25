@@ -393,6 +393,7 @@ export class App {
     const boot = this.desktop ? '\nClick the view to look around; Esc frees the mouse.' : '';
     const G = this.game, leave = b(`Leave ${G?.name || ''}`, () => { this.showRoom = false; this.go('home'); });
     if (!this.showRoom) { const own = G?.screen(s, b, { map, leave, home }); if (own) return own; }
+    if (this.card && G?.card) return G.card(b);
     if (this.showRoom && this.playing) return { title: 'Real room. Paused.', text: 'The game is hidden and everything has stopped. Take your time.', buttons: [b('Continue', () => this.toggleRoom(), 'main'), leave] };
     if (this.showRoom) return { title: 'Real room. Paused.', text: 'Everything virtual is hidden.', buttons: [b('Back to the map', () => this.toggleRoom(), 'main')] };
     switch (s.name) {
@@ -562,9 +563,13 @@ B or Y shows my real room at any time.${this.settings.wide ? '\nWhole-house mode
     if (this.toast && wall > this.toast.until) { this.toast = null; this.dirty = true; }
     if (!this.desktop && wall > this.breakAt && !['break', 'confirm'].includes(this.screen.name) && !this.draft && this.aligned) { this.held = this.screen; this.go('break'); this.menuOpen = true; inp.pulse(0.6, 400); }
 
-    this.panel.mesh.visible = this.menuOpen && !this.desktop;
-    if (this.panel.mesh.visible) this.placePanel();
-    const hit = !this.desktop && inp.point.ok ? this.panel.cast(inp.point.origin, inp.point.dir) : null;
+    const card = !this.menuOpen && !this.showRoom && this.playing && !this.lost && !!this.game?.beside; // a game may keep running behind its card
+    if (card !== !!this.card) { this.card = card; this.shown = 0; this.panel.hover = -1; this.dirty = true; }
+    this.panel.mesh.visible = (this.menuOpen || card) && !this.desktop;
+    if (card && !this.desktop) this.placeCard(dt); else if (this.panel.mesh.visible) this.placePanel();
+    const off = inp.hands?.off, other = card && off?.ok && inp.hands.main.ok && off.aim; // the hand with the weapon cannot point at what floats beside it
+    const hit = this.desktop || (card && this.shown < 0.7) ? null : other ? this.panel.cast(inp.menu.pos, off.aim) : inp.point.ok ? this.panel.cast(inp.point.origin, inp.point.dir) : null;
+    if (other) { const pull = off.trigger; if (hit) { off.trigger = false; if (pull && !this.pulled && hit.button >= 0) this.press(hit.button); } this.pulled = pull; }
     if (!this.desktop && (hit ? hit.button : -1) !== this.panel.hover) { this.panel.hover = hit ? hit.button : -1; this.dirty = true; }
 
     const touching = !hit && !this.showRoom && ['draft', 'align'].includes(this.screen.name);
@@ -572,7 +577,7 @@ B or Y shows my real room at any time.${this.settings.wide ? '\nWhole-house mode
       if (a === 'room') this.toggleRoom();
       else if (a === 'menu') this.menuOpen = !this.menuOpen;
       else if (a.startsWith('button:')) this.press(+a.slice(7));
-      else if (a === 'trigger' && hit) { if (hit.button >= 0) this.press(hit.button); }
+      else if (a === 'trigger' && hit && !other) { if (hit.button >= 0) this.press(hit.button); }
       else if (this.showRoom) continue;
       else if (a === 'trigger' && touching && inp.point.ok) {
         const tip = inp.point.tip.toArray();
@@ -621,9 +626,17 @@ B or Y shows my real room at any time.${this.settings.wide ? '\nWhole-house mode
     }
   }
 
+  /** Beside the hand with the weapon. It gets out of the way while that hand swings, and comes back when it rests. */
+  placeCard(dt) {
+    const m = this.panel.mesh, H = this.input.hands.main, head = new THREE.Vector3(...this.headRef); if (!H.ok || !this.input.hands.off.ok) { this.shown = 1; m.material.opacity = 1; m.scale.setScalar(1); m.material.depthTest = true; const inp = this.input, was = inp.menu.ok; inp.menu.ok = false; this.placePanel(); inp.menu.ok = was; return; }
+    const w = (this.wielded ||= { p: H.p.clone(), q: H.q.clone(), rest: 0 }), k = Math.max(dt, 0.004), fast = w.p.distanceTo(H.p) / k > 0.9 || w.q.angleTo(H.q) / k > 3; w.p.copy(H.p); w.q.copy(H.q); w.rest = fast ? 0 : w.rest + dt;
+    this.shown = Math.max(0, Math.min(1, (this.shown || 0) + (w.rest > 0.35 ? dt * 4 : -dt * 9))); const s = this.settings.hand === 'left' ? -1 : 1, d = this.headDir, at = H.p.clone().add(new THREE.Vector3(-d[1] * 0.23 * s, 0.10, d[0] * 0.23 * s));
+    if (this.shown < 0.05) m.position.copy(at); else m.position.lerp(at, 1 - Math.exp(-dt * 14)); m.lookAt(head); m.scale.setScalar(0.8); m.material.opacity = this.shown; m.material.depthTest = false; m.visible = this.shown > 0.03;
+  }
+
   /** Above the menu hand, always facing the player. With one controller it floats in front instead. */
   placePanel() {
-    const m = this.panel.mesh, head = new THREE.Vector3(...this.headRef), inp = this.input;
+    const m = this.panel.mesh, head = new THREE.Vector3(...this.headRef), inp = this.input; m.scale.setScalar(1); m.material.opacity = 1; m.material.depthTest = true;
     if (inp.menu.ok) {
       m.position.copy(inp.menu.pos); m.position.y += PANEL.h / 2 + 0.03; this.placed = false;
     } else if (inp.hasHead && (!this.placed || m.position.distanceTo(head) > 1.3)) {

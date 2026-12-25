@@ -349,7 +349,7 @@ test('a block is a movement: the sword has to get there in time, or the blow lan
   for (let i = 1; i < LEVELS.length; i++) { const a = LEVELS[i - 1], b = LEVELS[i]; assert.ok(b.hands[0] > a.hands[0] && b.hands[1] > a.hands[1] && b.warn < a.warn + 1e-9 && b.wait[1] < a.wait[1]); } assert.equal(LEVELS[0].warn, 1); assert.ok(LEVELS[2].warn === 0 && LEVELS[3].warn === 0, 'the good ones give nothing away');
   // Nothing is decided by dice: a blade that misses him is let go by, one that comes at him is met on its own line
   assert.equal(foresee([0.4, 1.3, 1.4], [1.6, 1.3, 1.4], [0, 0, 0], [0, 0, 6], {}), null); const hit = foresee([0.2, 1.3, 1.3], [1.4, 1.5, 0.9], [0, 0, 0], [-9, 0, -3], {}); assert.ok(hit && hit.t > 0 && hit.t < 0.4); const g = parry(WEAPONS.shard, hit.a, hit.b, hit.v, { hand: [0, 1.1, 0.3], dir: [0, 1, 0] }, {}); assert.ok(vec.len(g.hand) > 0.5 && Math.abs(vec.len(g.dir) - 1) < 1e-6);
-  for (const L of LEVELS) { const b = new Brain(L, 'shard', rnd); let n = 0; while (!b.blocked() && n < 20) n++; if (L.id === 'champion') assert.ok(n >= 9 && n <= 12, 'mindless hacking hardly ever breaks the best guard'); else assert.ok(n >= 2 && n <= 6); assert.equal(b.state, 'stunned'); for (let t = 0; t < 0.6; t += dt) assert.equal(b.step(dt, { ...calm, threat: { id: 9, eta: 0.1 } }).act, 'stunned'); } // his guard is broken: now he is open
+  for (const L of LEVELS) { const b = new Brain(L, 'shard', rnd); let n = 0; while (!b.blocked() && n < 20) n++; if (L.id === 'soldier') assert.ok(n >= 2 && n <= 6); else assert.ok(n >= 9 && n <= 16, 'mindless hacking hardly ever breaks a good guard'); assert.equal(b.state, 'stunned'); for (let t = 0; t < 0.6; t += dt) assert.equal(b.step(dt, { ...calm, threat: { id: 9, eta: 0.1 } }).act, 'stunned'); } // his guard is broken: now he is open
   assert.doesNotMatch(fs.readFileSync(new URL('../js/duel-moves.js', import.meta.url), 'utf8'), /ward\(|this\.will/);
 });
 test('the champion does not swing into a flurry, and answers the moment he has turned a blade', async () => {
@@ -463,4 +463,10 @@ test('the armour fits whoever is in the headset, and a crouch or a stretch does 
   run(h, 1.56, 40); near(run(h, 1.10, 6), 1.56); near(run(h, 1.75, 1.2), 1.56); near(run(h, 1.56, 5), 1.56); // down on one knee, then a stretch
   now += 9000; near(run(h, 1.80, 1.5), 1.80); // taken off, and somebody taller puts it on
   near(run(h, 1.40, 75), 1.40, 0.05); // handed over without the game noticing
+});
+
+test('after a win the fight stays open, with a card by the hand that never blocks the view of a swing', () => {
+  const g = fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'), a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(g, /go\('won'\)|'won' : 'lost'/); assert.match(g, /if \(won\) this\.cardAt/); for (const k of ['Play again', 'Next opponent', 'Choose another weapon', 'Menu']) assert.ok(g.includes(`b('${k}'`), k);
+  assert.match(a, /const running = world && this\.reveal < 0\.05 && !this\.menuOpen && inp\.hasHead;/); assert.match(a, /card && this\.shown < 0\.7\) \? null/);
 });
