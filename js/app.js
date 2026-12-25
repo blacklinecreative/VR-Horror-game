@@ -7,6 +7,7 @@ import { Sound } from './audio.js';
 import { clearance, revealFor, safetyShape } from './safety.js';
 import { HouseView, Veil, blackoutDome } from './view.js';
 import { Panel, PANEL } from './panel.js';
+import { MODES } from './modes.js';
 import { known, locate, merge, preview, Scanner, toHouse } from './scan.js';
 
 const ALIGN_WARN = 0.10;    // metres A-B may differ from the saved distance
@@ -54,16 +55,29 @@ export class App {
     this.align = identity(); this.aligned = !this.house.rooms.length; this.lastRoom = null;
     this.anchors.reset(); this.scan.start(session); this.fresh = 0; this.offered = this.noScan = this.redo = false; this.tried = '';
     if (session) this.anchors.start(session, this.house);
+    this.gate = this.packaged; if (this.gate) this.go('safety'); else this.route(session);
+    this.rebuild();
+  }
+
+  /** The first screen: the map, or finding out where in the saved map the player is. */
+  route(session) {
+    this.gate = false; this.started = performance.now();
     if (this.aligned) this.go('home');
     else if (session && this.house.rooms.some((r) => r.anchor)) { this.searchUntil = this.started + ANCHOR_WAIT; this.go('search'); }
     else this.startAlign();
-    this.rebuild();
+  }
+
+  /** Only in the store app, which opens straight in VR and has no web page to pick a world on. */
+  pick(mode) {
+    this.onWorld?.(mode); if (!this.gate) return this.go('home');
+    this.route(this.renderer?.xr.getSession()); this.rebuild();
   }
 
   end() { this.anchors.reset(); this.scan.reset(); this.draft = null; }
 
   /** The headset moved its origin. T = where the new origin is, seen from the old one, or null if unknown. */
   onReset(T) {
+    if (this.gate) return this.scan.clear(); // nothing is placed yet
     this.scan.clear(); this.tried = ''; if (this.screen.name === 'scan') this.go('home');
     if (!this.house.rooms.length && !this.draft) return;
     // Corners touched before the jump are in the old coordinates, so start that touch again.
@@ -487,6 +501,14 @@ export class App {
           `Room anchors: ${ses ? this.anchors.note : 'desktop mode'}`, `Anchors saved: ${h.rooms.filter((r) => r.anchor).length} of ${n} rooms`, `Anchors seen now: ${this.anchors.tracked(h).length}`,
         ].join('\n'), buttons: [b('Back', home, 'main')] };
       }
+      case 'safety': return { title: 'Before you start', big: true, text: `The floor is clear: no toys, cables, rugs or low furniture in the way.
+Everyone at home knows I am in VR.
+Pets and small children are in another room.
+I will walk slowly and never run or lunge.
+B or Y shows my real room at any time.${this.settings.wide ? '\nWhole-house mode is on: the headset may not warn about walls. Stairs, glass and steps must be marked as hazards.' : ''}`,
+        buttons: [b('All of this is true', () => { this.sound.unlock(); this.go('worlds'); }, 'main'),
+          b(`Whole-house mode: ${this.settings.wide ? 'on' : 'off'}`, () => { this.settings.wide = !this.settings.wide; this.saveSettings(); this.say(this.settings.wide ? 'From the next start, the headset is asked to hide its boundary. It will NOT warn you about walls then. Mark stairs, glass and steps as hazards first, and use it only when nobody else is walking around.' : 'Off from the next start: the normal boundary stays.', 'info', 20000); }), ...this.handButton()] };
+      case 'worlds': return { title: 'Choose a world', big: true, text: 'Every world is built from the same map of your home.', buttons: [...MODES.filter((m) => m.ready).map((m) => b(m.name, () => this.pick(m), 'main')), ...(this.gate ? [] : [b('Back', home)])] };
       case 'break': return { title: 'Time for a break', text: 'You have been in for 20 minutes. Take the headset off, drink some water and rest your eyes.', buttons: [b('Keep going', () => { this.breakAt = performance.now() + BREAK_AFTER; this.screen = this.held || { name: 'home' }; if (this.playing) this.play(); this.dirty = true; })] };
       default: {
         if (!n && this.scan.on) return { title: 'Map your first room', text: this.told ? 'This headset can scan a room by itself. No scan of this room was found yet, so make one now. It takes about a minute.\nYou can also touch the corners by hand.' : 'Looking for the room scan of your headset...',
@@ -495,7 +517,7 @@ export class App {
         const r = this.here(), buttons = [];
         if (r) buttons.push(b(r.name, () => this.go('room', { room: r.id }), 'main'));
         buttons.push(b(G ? `ENTER ${G.name.toUpperCase()}` : 'Loading, one moment...', () => this.ready(), 'main'), ...(this.scan.on ? [b(this.fresh ? `Add ${this.fresh} scanned room${this.fresh > 1 ? 's' : ''}` : 'Room scan', () => { this.go('scan'); this.rebuild(); }, this.fresh ? 'main' : undefined)] : []), b('Map another room', () => this.nextRoom()), b('All rooms', () => this.go('rooms', { page: 0 })),
-          b('Re-check corners', () => this.startAlign(r?.id)), b('SHOW REAL ROOM', () => this.toggleRoom()), b('Headset status', () => this.go('status')), ...this.handButton());
+          ...(this.packaged ? [b('Change world', () => this.go('worlds'))] : []), b('Re-check corners', () => this.startAlign(r?.id)), b('SHOW REAL ROOM', () => this.toggleRoom()), b('Headset status', () => this.go('status')), ...this.handButton());
         return { title: 'House map', text: `${n} room${n > 1 ? 's' : ''}, ${h.doorways.length} doorway${h.doorways.length === 1 ? '' : 's'}. ${r ? `You are in: ${r.name}.` : 'You are outside the mapped rooms.'}${boot}`, map, buttons };
       }
     }
@@ -527,7 +549,7 @@ export class App {
       const e = inp.head.elements; this.headRef = [e[12], e[13], e[14]];
       const L = Math.hypot(e[8], e[10]) || 1; this.headDir = [-e[8] / L, -e[10] / L];
     }
-    if (frame) { this.trackAnchors(frame, time, dt); if (inp.hasHead) this.trackScan(frame, time); }
+    if (frame && !this.gate) { this.trackAnchors(frame, time, dt); if (inp.hasHead) this.trackScan(frame, time); }
 
     const wall = performance.now();
     this.frames++;

@@ -7,7 +7,7 @@ import { sampleHouse } from './sample-house.js';
 import { solidHouse } from './view.js';
 import { area, compose, invert, yawOf } from './geom.js';
 import { emptyHouse } from './house.js';
-import { chosen, setRooms } from './home.js';
+import { chosen, select, setRooms } from './home.js';
 import { MODES, modeOf } from './modes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -116,9 +116,10 @@ $('wide').checked = settings.wide;
 $('wide').onchange = () => { settings.wide = $('wide').checked; saveSettings(); };
 
 $('play').addEventListener('click', () => load(chosen()));
-$('enter').onclick = async () => {
-  store.protect();
-  load(chosen());
+/** Starts VR. `packaged`: this is the store app, which opens straight in VR, so the checks and the choice of world are on the menu in there. */
+async function enter(packaged = false) {
+  store.protect(); app.packaged = packaged;
+  if (!packaged) load(chosen());
   app.sound.unlock(); // sound needs a click, and this is the last one before the headset takes over
   $('enter').disabled = true; status('Starting...');
   // Quest 3 and 3S are twice as fast as Quest 2, so they get a sharper picture, unless that ran slowly before.
@@ -146,8 +147,11 @@ $('enter').onclick = async () => {
   } catch (e) {
     session?.end().catch(() => {});
     status(`Could not start: ${e.message || e.name}. Allow the passthrough and spatial data prompts, then try again.`, true); gate();
+    if (packaged) note(`VR did not open by itself: ${e.message || e.name}. Press Play to start it here.`);
   }
-};
+}
+$('enter').onclick = () => enter();
+app.onWorld = (mode) => { select(mode.id); load(mode); };
 renderer.xr.addEventListener('sessionend', () => { app.end(); resize(); listRooms(); look(); checks.forEach((c) => { c.checked = false; }); gate(); status(app.house.rooms.length ? `Session ended. Your map is saved: ${app.house.rooms.length} room${app.house.rooms.length > 1 ? 's' : ''}.` : 'Session ended.'); });
 
 // ---------- desktop ----------
@@ -199,6 +203,6 @@ if (desktop) {
   (async () => {
     try { supported = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-ar'); } catch { supported = false; }
     if (!supported) { status('This browser cannot show passthrough VR. Open this page in the browser on your Quest.', true); if (!store.error) note('To play, open this page in the browser on your Quest headset.'); }
-    gate();
+    gate(); if (supported && window.getDigitalGoodsService) enter(true); // only there in the store app
   })();
 }
