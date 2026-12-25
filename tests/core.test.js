@@ -378,7 +378,7 @@ test('after a corner check no other room pulls the map away again', async () => 
 
 test('duel: he keeps his distance, keeps attacking, and nothing about him jumps', async () => {
   const { Brain, LEVELS, WEAPONS } = await import('../js/duel-moves.js'), { Soft } = await import('../js/duel-motion.js'), dt = 1 / 72; let r = 11; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  for (const w of ['shard', 'longsword', 'sword', 'spear', 'halberd']) for (const L of LEVELS) {
+  for (const w of ['shard', 'longsword', 'sword', 'spear', 'halberd', 'greatsword', 'axe', 'mace']) for (const L of LEVELS) {
     const b = new Brain(L, w, rnd), len = WEAPONS[w].length, hit = b.distance({ len }); assert.ok(hit >= 1.5 && hit <= 2.3); if (w === 'shard') assert.ok(hit > 1.9); let gap = 3, away = 0, blows = 0, act = 0;
     for (let t = 0; t < 60; t += dt) { const o = b.step(dt, { gap, len, threat: null, turn: true, open: false }); gap += Math.max(-1.05 * dt, Math.min(0.62 * dt, o.want - gap)); assert.ok(gap > hit - 0.1); if (gap > hit + 0.35) away += dt; if (o.begin) { blows++; assert.ok(o.times[0] >= 0.3, 'time to see it coming'); act = o.times[0] + o.times[1] + o.times[2]; } if (b.state === 'attack' && (act -= dt) <= 0) b.finished(); }
     assert.ok(blows >= 10 && blows <= 60, `${w} ${L.id} ${blows}`); assert.ok(away > 0.8, `${w} ${L.id}: out of reach between two exchanges, ${away.toFixed(1)} s`);
@@ -395,4 +395,14 @@ test('the opponent never moves his sword through his own body', async () => {
     assert.ok(deep < 0.05, `${id} ${n}: ${deep.toFixed(3)} m inside himself`); assert.ok(fast < 9, `${id}: hand at ${fast.toFixed(1)} m/s`);
   }
   assert.ok(Object.keys(COVERS).length >= 4);
+});
+
+test('the best opponents take many blows, and nobody carries the same thing twice', async () => {
+  const { ARMS, armed, blow, KIND, LEVELS, Plate, STRIKES, STYLES, WEAPONS } = await import('../js/duel-moves.js');
+  for (let i = 1; i < LEVELS.length; i++) { const a = LEVELS[i - 1], b = LEVELS[i]; assert.ok(b.health / b.most > a.health / a.most + 0.5 && b.maim < a.maim && b.steel > a.steel && b.limb >= a.limb); }
+  const L = LEVELS[3]; assert.ok(L.health / L.most > 10 && L.second && L.limb >= 2, 'one swing never ends the champion'); assert.ok(LEVELS[0].health <= LEVELS[0].most, 'a man-at-arms can fall to a single blow');
+  for (const all of Object.values(ARMS)) for (const id of all) { assert.ok(WEAPONS[id] && STYLES[id], id); for (const s of STYLES[id].strikes) assert.ok(STRIKES[s], s); }
+  for (const titan of [true, false]) { const seen = new Set(); for (let i = 0; i < 200; i++) { const id = armed(titan, ['sword']); assert.notEqual(id, 'sword'); seen.add(id); } assert.ok(seen.size >= 6); }
+  const hit = (id, part) => blow({ heft: WEAPONS[id].heft, part: WEAPONS[id].parts[part], speed: 9, align: 1, kind: KIND.PLATE, bone: 'spine_03' }); assert.ok(hit('mace', 0).dent > hit('sword', 0).dent && hit('mace', 0).cut === 0);
+  const p = new Plate(L.steel); let n = 0; while (p.has('thigh_l') && n < 20) { p.hit('thigh_l', 60 * 0.6); n++; } assert.ok(n >= 3 && n <= 7, `${n} blows for a leg plate`);
 });

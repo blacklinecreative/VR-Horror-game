@@ -12,13 +12,16 @@ const pair = (...n) => n.flatMap((k) => [`${k}_l`, `${k}_r`]);
 const CORE = ['coat', 'belt', 'shoes', 'mail', 'tabard', ...pair('glove', 'hose')], TORSO = ['cuirass', 'fauld', 'gorget', 'mailskirt'];
 export const WEAR = {
   soldier: [...CORE, 'hauberk', 'surcoat', 'greathelm', 'cape', ...pair('mailsleeve', 'boot', 'poleyn', 'greave')],
-  sergeant: [...CORE, ...TORSO, 'greathelm', ...pair('mailsleeve', 'pauldron', 'boot', 'poleyn')],
-  knight: [...CORE, ...TORSO, 'bascinet', 'visor', 'cape', ...pair('sleeve', 'pauldron', 'vambrace', 'gauntlet', 'cuisse', 'poleyn', 'greave', 'sabaton')],
-  champion: [...CORE, ...TORSO, 'bascinet', 'visor', 'cape', 'spikes', ...pair('mailsleeve', 'pauldron', 'rerebrace', 'couter', 'vambrace', 'gauntlet', 'cuisse', 'poleyn', 'greave', 'sabaton', 'tasset')],
+  sergeant: [...CORE, ...TORSO, 'head', 'eyes', 'brows', 'hair', 'greathelm', ...pair('mailsleeve', 'pauldron', 'boot', 'poleyn')],
+  knight: [...CORE, ...TORSO, 'head', 'eyes', 'brows', 'hair', 'bascinet', 'visor', 'cape', ...pair('sleeve', 'pauldron', 'vambrace', 'gauntlet', 'cuisse', 'poleyn', 'greave', 'sabaton')],
+  champion: [...CORE, ...TORSO, 'head', 'eyes', 'brows', 'hair', 'bascinet', 'visor', 'cape', 'spikes', ...pair('mailsleeve', 'pauldron', 'rerebrace', 'couter', 'vambrace', 'gauntlet', 'cuisse', 'poleyn', 'greave', 'sabaton', 'tasset')],
   shards: [...CORE, ...TORSO, 'bascinet', 'visor', 'cape', 'head', 'eyes', 'brows', 'hair', ...pair('sleeve', 'pauldron', 'rerebrace', 'couter', 'vambrace', 'gauntlet', 'cuisse', 'poleyn', 'greave', 'sabaton', 'tasset')],
 };
 /** Which parts fall away when a section of enchanted plate bursts. */
-export const PIECES = { helm: ['bascinet', 'visor', 'gorget', 'mail'], chest: ['cuirass'], skirt: ['fauld', 'mailskirt', 'tasset_l', 'tasset_r'], ...Object.fromEntries(['l', 'r'].flatMap((s) => [[`shoulder_${s}`, [`pauldron_${s}`, `rerebrace_${s}`]], [`arm_${s}`, [`couter_${s}`, `vambrace_${s}`, `gauntlet_${s}`]], [`thigh_${s}`, [`cuisse_${s}`]], [`shin_${s}`, [`poleyn_${s}`, `greave_${s}`, `sabaton_${s}`]]])) };
+export const PIECES = { helm: ['bascinet', 'greathelm', 'spikes', 'visor', 'gorget', 'mail'], chest: ['cuirass'], skirt: ['fauld', 'mailskirt', 'tasset_l', 'tasset_r'], ...Object.fromEntries(['l', 'r'].flatMap((s) => [[`shoulder_${s}`, [`pauldron_${s}`, `rerebrace_${s}`]], [`arm_${s}`, [`couter_${s}`, `vambrace_${s}`, `gauntlet_${s}`]], [`thigh_${s}`, [`cuisse_${s}`]], [`shin_${s}`, [`poleyn_${s}`, `greave_${s}`, `sabaton_${s}`]]])) };
+
+/** Which sections of armour somebody dressed like this has at all. */
+export const worn = (wear) => Object.keys(PIECES).filter((k) => PIECES[k].some((p) => !/mail/.test(p) && wear.includes(p)));
 
 /** The picture of wounds and dents: two thirds for body and armour, and a third for the head alone, so that a cut on a face is sharp. */
 const HURT = /* glsl */`vec2 hurtAt( vec2 uv, vec2 face ) { return face.x > 0.0 && face.x < 0.5325 ? vec2( ( 2.0 + ( face.x - 0.00391 ) / 0.52637 ) / 3.0, ( face.y - 0.00781 ) / 0.98438 ) : vec2( uv.x * 2.0 / 3.0, uv.y ); }`;

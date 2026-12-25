@@ -35,8 +35,8 @@ export class Stab {
     if (!f.dead) { f.brain.state = 'stunned'; f.brain.t = 0; f.brain.stun = Math.max(f.brain.stun || 0, 0.7); f.ache = 1; }
     const most = Math.min(this.most, H.W.length - 0.16), over = this.depth - most; if (over > 0) { f.at[0] += H.dir.x * over * 0.6; f.at[1] += H.dir.z * over * 0.6; } // up to the hilt, or against his backplate: from here on you push the whole man
     const more = Math.min(this.depth, most) - this.deepest; if (more > 0) {
-      const was = this.deepest; this.deepest += more; if (!f.dead) f.health -= more * 230 * Math.min(1.6, this.worth); if (this.exit && was < this.exit.d + 0.012 && this.deepest >= this.exit.d + 0.012 && this.most > 1) this.through();
-      const vital = VITAL.find(([r]) => r.test(this.name)); if (vital && this.deepest > vital[1] && G.save.rules === 'real') f.health = Math.min(f.health, 0);
+      const was = this.deepest; this.deepest += more; if (!f.dead) { const n = Math.min(more * 230 * Math.min(1.6, this.worth), Math.max(0, f.L.most * 1.4 - (this.took || 0))); this.took = (this.took || 0) + n; f.health -= n; } if (this.exit && was < this.exit.d + 0.012 && this.deepest >= this.exit.d + 0.012 && this.most > 1) this.through();
+      const vital = VITAL.find(([r]) => r.test(this.name)); if (vital && this.deepest > vital[1] && G.save.rules === 'real' && f.may(this.name)) f.health = Math.min(f.health, 0);
     }
     const v = Math.abs(this.speed); if (v > 0.12 && G.t > (this.wetAt || 0)) { this.wetAt = G.t + 0.22; G.flesh(this.at, { gain: clamp(0.18 + v * 0.25, 0.2, 0.7), rate: 0.8 + 0.2 * R() }); } if (v > 0.05 && G.t > (this.feltAt || 0)) { this.feltAt = G.t + 0.03; G.buzz(clamp(0.12 + v * 0.35, 0, 0.8), 28); }
     G.wet(H.weapon, 1, H.W.length - this.deepest);
@@ -51,7 +51,7 @@ export class Stab {
   /** The point comes out of his back. */
   through() { const G = this.game, { body } = this.f, x = this.exit, n = body.dirWorld(x.bone, x.normal), at = body.toWorld(x.bone, x.rest); G.wounds.open(body, x.rest, this.along, x.normal.clone().negate(), this.long * 0.9, 0.005, 25); body.paint(3, x.rest, this.along, x.normal.clone().negate(), body.dirRest(x.bone, new V3(0, -1, 0)), [0.10], 0, R() * 90); G.gore.spray(at, n, 40, 2.6, 0.35); G.gore.wound(body, x.bone, x.rest, x.normal, 0.7); if (!G.gore.blood) G.gore.crumble(at, n, 14, 1.8); G.flesh(at, { gain: 0.9, rate: 0.9 }); G.buzz(0.8, 90, true); }
   rip() {
-    const G = this.game, H = G.hero, { f } = this, side = H.aimed.clone().sub(H.dir); side.addScaledVector(this.n, -side.dot(this.n)); if (side.lengthSq() > 1e-4) side.normalize(); else side.copy(H.edge); const al = f.body.dirRest(this.bone, side); this.hole.w.along.copy(al).addScaledVector(this.hole.w.into, -al.dot(this.hole.w.into)).normalize(); this.hole.long = this.long + 0.05; this.hole.gap = 0.013; f.health -= 24 * Math.min(1.6, this.worth); G.gore.spray(this.at, side.addScaledVector(this.n, 0.6).normalize(), 60, 2.8, 0.4); this.leave(true);
+    const G = this.game, H = G.hero, { f } = this, side = H.aimed.clone().sub(H.dir); side.addScaledVector(this.n, -side.dot(this.n)); if (side.lengthSq() > 1e-4) side.normalize(); else side.copy(H.edge); const al = f.body.dirRest(this.bone, side); this.hole.w.along.copy(al).addScaledVector(this.hole.w.into, -al.dot(this.hole.w.into)).normalize(); this.hole.long = this.long + 0.05; this.hole.gap = 0.013; f.lose(24 * Math.min(1.6, this.worth)); G.gore.spray(this.at, side.addScaledVector(this.n, 0.6).normalize(), 60, 2.8, 0.4); this.leave(true);
   }
   /** out: the player has pulled it free; otherwise he slides off it. */
   leave(out) {
@@ -60,6 +60,6 @@ export class Stab {
       const n = body.dirWorld(this.bone, this.normal), at = body.toWorld(this.bone, this.rest), down = body.dirRest(this.bone, new V3(0, -1, 0)), into = this.normal.clone().negate(), throat = /head|neck/.test(this.name) ? 1 : 0; this.hole.gap = Math.max(this.hole.gap, 0.0065 + 0.0035 * k); this.hole.quick = 6;
       G.gore.spray(at, n.clone().addScaledVector(UP, 0.25), Math.round(34 + 70 * k), 1.8 + 1.6 * k, 0.32); G.gore.wound(body, this.bone, this.rest, this.normal, 0.7 + 1.0 * k, 0.3 + 0.5 * throat); body.paint(3, this.rest, this.along, into, down, [0.07 + 0.06 * k], 0, R() * 90); if (!G.gore.blood) G.gore.crumble(at, n, 18, 2); G.flesh(at, { gain: 1, rate: 1.05 }); if (out) { G.gore.fling(H.b.clone().addScaledVector(H.dir, -this.deepest), H.b, H.tipV.clone().multiplyScalar(0.7).addScaledVector(n, 1.2), Math.round(10 + 26 * k)); G.buzz(0.7, 90, true); }
     }
-    if (f.dead) return; const dir = H.dir.clone(); if (f.health <= 0 || f.doomed) { f.doomed = false; G.slay(f, dir); return; } f.bleed = Math.min(6, f.bleed + 1.2 + 2 * k); f.flinch(dir.negate(), 0.35, this.name); f.brain.state = 'stunned'; f.brain.t = 0; f.brain.stun = 0.9; G.play('pain', f.head, { gain: 0.9, rate: 0.84 });
+    if (f.dead) return; const dir = H.dir.clone(); if (f.health <= 0 || f.doomed) { f.doomed = false; G.slay(f, dir); return; } f.bleed = Math.min(6, f.bleed + (1.2 + 2 * k) * Math.min(1, f.L.most / 50)); G.rises(f); f.flinch(dir.negate(), 0.35, this.name); f.brain.state = 'stunned'; f.brain.t = 0; f.brain.stun = 0.9; G.play('pain', f.head, { gain: 0.9, rate: 0.84 });
   }
 }
