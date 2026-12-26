@@ -467,6 +467,6 @@ test('the armour fits whoever is in the headset, and a crouch or a stretch does 
 
 test('after a win the fight stays open, with a card by the hand that never blocks the view of a swing', () => {
   const g = fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'), a = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(g, /go\('won'\)|'won' : 'lost'/); assert.match(g, /if \(won\) this\.cardAt/); for (const k of ['Play again', 'Next opponent', 'Choose another weapon', 'Menu']) assert.ok(g.includes(`b('${k}'`), k);
+  assert.doesNotMatch(g, /go\('won'\)|'won' : 'lost'/); assert.match(g, /if \(won\) this\.cardAt/); for (const k of ['Play again', 'Choose another weapon', 'Menu']) assert.ok(g.includes(`b('${k}'`), k); assert.ok(g.includes("'Next battle' : 'Next opponent'"));
   assert.match(a, /const running = world && this\.reveal < 0\.05 && !this\.menuOpen && inp\.hasHead;/); assert.match(a, /card && this\.shown < 0\.7\) \? null/);
 });

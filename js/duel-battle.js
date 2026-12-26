@@ -5,12 +5,12 @@ import { Fighter, WEAR } from './duel-body.js';
 import { armed, LEVELS, TITANS } from './duel-moves.js';
 
 const RED = [0.27, 0.020, 0.022], ROOM = 170000; // so many triangles of whole opponents at most
-/** men: how many come for you. up: how many at the same time. twice: how often two of them strike at once. grunt, elite, chief: how good they are, from a plain man-at-arms (0) to the full opponent of that kind (1). share: how many are elite. */
+/** men: how many come for you. up: how many at the same time. twice: how often two of them strike at once. heal: what each one you beat gives you back. grunt, elite, chief: how good they are, from a plain man-at-arms (0) to the full opponent of that kind (1). share: how many are elite. */
 export const BATTLES = [
-  { name: 'The raiding party', men: 10, up: 2, twice: 0.12, grunt: [1, 0], elite: [1, 0.14], share: 0.2, chief: [1, 0.45], line: 'They come one after another, sometimes two at once. Their captain comes last.' },
-  { name: 'The red company', men: 13, up: 2, twice: 0.35, grunt: [1, 0.12], elite: [1, 0.36], share: 0.3, chief: [1, 0.95], line: 'Trained men, and sergeants among them. Watch both sides.' },
-  { name: 'The iron host', men: 16, up: 3, twice: 0.55, grunt: [1, 0.20], elite: [1, 0.52], share: 0.4, chief: [2, 0.9], line: 'Three at a time, and a knight leads them.' },
-  { name: 'The black legion', men: 20, up: 3, twice: 0.75, grunt: [1, 0.30], elite: [1, 0.64], share: 0.45, chief: [3, 0.92], line: 'Nobody has walked away from this one. The Black Champion waits behind them.' },
+  { name: 'The raiding party', men: 10, up: 2, twice: 0.35, heal: 12, grunt: [1, 0], elite: [1, 0.14], share: 0.2, chief: [1, 0.45], line: 'They come one after another, sometimes two at once. Their captain comes last.' },
+  { name: 'The red company', men: 13, up: 2, twice: 0.7, heal: 9, grunt: [1, 0.18], elite: [1, 0.44], share: 0.3, chief: [1, 0.95], line: 'Trained men, and sergeants among them. Watch both sides.' },
+  { name: 'The iron host', men: 16, up: 3, twice: 0.85, heal: 7, grunt: [1, 0.30], elite: [1, 0.64], share: 0.4, chief: [2, 0.9], line: 'Three at a time, and a knight leads them.' },
+  { name: 'The black legion', men: 20, up: 3, twice: 1, heal: 5, grunt: [1, 0.46], elite: [1, 0.80], share: 0.45, chief: [3, 0.92], line: 'Nobody has walked away from this one. The Black Champion waits behind them.' },
 ];
 /** Somebody between a plain man-at-arms and opponent k. */
 export function blend(k, t) { const a = LEVELS[0], b = LEVELS[k], o = { ...b }; for (const n in b) { if (typeof b[n] === 'number') o[n] = (a[n] ?? (n === 'clot' ? 1 : 0)) + (b[n] - (a[n] ?? (n === 'clot' ? 1 : 0))) * t; else if (Array.isArray(b[n]) && typeof b[n][0] === 'number') o[n] = b[n].map((x, i) => a[n][i] + (x - a[n][i]) * t); } o.limb = Math.round(o.limb); o.chain = Math.max(1, Math.round(o.chain)); o.warn = t < 0.2 ? 1 : 0; return o; }
@@ -44,14 +44,15 @@ export class Battle {
     if (!this.started) { this.started = true; G.vision.fadeTo = 0; for (let i = 0; i < Math.min(2, this.plan.up); i++) this.next(i ? 9.5 : 7.4); this.wait = 5; return; }
     this.away(dt); if (G.over) return; this.wait -= dt; const up = this.plan.up - (this.fallen < 3 ? 1 : 0), here = live.length + this.coming; if (this.orders.length && this.wait <= 0 && here < Math.max(1, up)) { if (!this.orders[0].chief || !here) { if (this.next()) this.wait = 1.6 + Math.random() * 2.2; } }
     // Now and then a second one does not wait for his turn
-    if ((this.pairT -= dt) < 0) { this.pairT = 3 + Math.random() * 3; const other = live.filter((f) => f !== G.turnOf && !f.entering && f.gap < 3.4); G.turn2 = other.length && Math.random() < this.plan.twice ? other[Math.floor(Math.random() * other.length)] : null; if (G.turn2) G.turn2.brain.wait = Math.max(0.5, Math.min(G.turn2.brain.wait, 1.1)); }
+    if ((this.pairT -= dt) < 0) { this.pairT = 2 + Math.random() * 2; const other = live.filter((f) => f !== G.turnOf && !f.entering && f.gap < 3.8); G.turn2 = other.length && Math.random() < this.plan.twice ? other[Math.floor(Math.random() * other.length)] : null; }
+    const lead = G.turnOf, two = G.turn2; if (!lead?.strike) this.led = false; else if (!this.led && two && two !== lead && !two.dead && lead.strike.phase === 0) { this.led = true; const B = two.brain; if (B.state === 'guard' && B.shock <= 0) { B.wait = 0.1 + Math.random() * 0.3; B.near = 1.4; B.calm = Math.max(B.calm || 0, 0.4); B.held = 2; } }
   }
   /** The next one leaves the ranks. */
   next(r = 16) {
     const G = this.G, o = this.orders[0], shard = o.chief && G.shard ? TITANS[G.save.level] : null, wear = shard ? 'shards' : o.L.wear, body = this.body(wear); if (!body) { this.make1room(wear); return false; } this.orders.shift(); const lanes = G.army.lanes, lane = o.chief ? lanes[0] : lanes[this.side++ % lanes.length], id = o.chief ? G.arm(0, true) : armed(false, G.foes.filter((f) => !f.dead).map((f) => f.id)); this.coming++;
     G.army.send(lane, kitOf(id), /shards|knight|champion|sergeant/.test(wear) ? 'knight' : 'soldier', (m) => { this.coming--; if (!this.on || G.phase !== 'fight') return true; const f = G.enlist(this.total - this.orders.length, o.L, id, [m.x, m.z], m.yaw, shard && { ...shard }, body); f.entering = G.hero.W?.bow ? 3.6 : 2.7 + Math.random() * 0.5; f.greets = !!o.chief; f.chief = !!o.chief; if (o.chief) { G.play('horn', null, { gain: 0.8, rate: 0.85, must: true }); G.tell(`Their captain: ${shard ? shard.name : o.L.name}`, 4, '#ffb08a'); } return true; }, r); return true;
   }
-  fell(f) { if (f.counted) return; f.counted = true; this.fallen++; const G = this.G, H = G.hero; G.army.on('cheer', f.at[0], f.at[1], 6); if (!H.dead) H.health = Math.min(100, H.health + (f.chief ? 0 : 12)); const n = this.total - this.fallen; if (n === 1 && !G.over) G.tell('Only their captain is left.', 3.5, '#ffd98a'); else if (n > 1 && (n % 5 === 0 || n < 4)) G.tell(`${n} left`, 2, '#ffd98a'); }
+  fell(f) { if (f.counted) return; f.counted = true; this.fallen++; const G = this.G, H = G.hero; G.army.on('cheer', f.at[0], f.at[1], 6); if (!H.dead) H.health = Math.min(100, H.health + (f.chief ? 0 : this.plan.heal)); const n = this.total - this.fallen; if (n === 1 && !G.over) G.tell('Only their captain is left.', 3.5, '#ffd98a'); else if (n > 1 && (n % 5 === 0 || n < 4)) G.tell(`${n} left`, 2, '#ffd98a'); }
 
   // ---------- the fallen ----------
 

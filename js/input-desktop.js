@@ -66,7 +66,7 @@ export class DesktopInput {
     const k = (c) => (this.keys.has(c) ? 1 : 0), f = k('KeyW') - k('KeyS'), s = k('KeyD') - k('KeyA'), v = dt * 1.4 / (f && s ? Math.SQRT2 : 1);
     this.pos[0] += (-Math.sin(this.yaw) * f + Math.cos(this.yaw) * s) * v;
     this.pos[2] += (-Math.cos(this.yaw) * f - Math.sin(this.yaw) * s) * v;
-    const M = this.refFromReal;
+    this.move = [k('ArrowRight') - k('ArrowLeft'), k('ArrowDown') - k('ArrowUp')]; this.stick = [0, 0]; const M = this.refFromReal;
     this.head.makeRotationFromEuler(new THREE.Euler(this.pitch, this.yaw + M.yaw, 0, 'YXZ')).setPosition(...applyRigid(M, this.pos));
     this.point.tip.set(...applyRigid(M, this.target()));
     this.point.origin.setFromMatrixPosition(this.head); this.point.dir.set(0, 0, -1).transformDirection(this.head);
