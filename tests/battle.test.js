@@ -24,3 +24,17 @@ test('the recorded movements of the army are whole', async () => {
   const b = fs.readFileSync(new URL('../assets/models/army.bin', import.meta.url)); assert.ok(b.length > 2e5 && b.length < 1.2e6);
 });
 test('only the battlefield can be crossed with the stick', () => { const g = fs.readFileSync(new URL('../js/duel-game.js', import.meta.url), 'utf8'); assert.match(g, /on = running && this\.war && this\.phase === 'fight'/); for (const f of ['asylum', 'heist', 'palace']) for (const n of fs.readdirSync(new URL('../js/', import.meta.url)).filter((x) => x.startsWith(f))) assert.doesNotMatch(fs.readFileSync(new URL(`../js/${n}`, import.meta.url), 'utf8'), /duel-roam/); void invert; });
+test('a shout of warning fits where the enemy comes from', async () => {
+  const src = fs.readFileSync(new URL('../js/duel-shouts.js', import.meta.url), 'utf8'), { bearing, warning } = await import('../js/duel-shouts.js'); void src;
+  const N = [0, -1]; assert.ok(Math.abs(bearing(N, 0, -3)) < 1e-9); assert.ok(bearing(N, 3, 0) > 1.5); assert.ok(bearing(N, -3, 0) < -1.5); assert.ok(Math.abs(bearing(N, 0.01, 3)) > 3);
+  assert.equal(warning(0.2), null); assert.equal(warning(-1.5), 2); assert.equal(warning(1.5), 3); assert.ok([0, 1].includes(warning(3)));
+  // The recordings in that order
+  const py = fs.readFileSync(new URL('../tools/bake_shouts.py', import.meta.url), 'utf8').match(/'warn': \[(.*)\]/)[1]; const said = [...py.matchAll(/"([^"]+)"/g)].map((m) => m[1]); assert.match(said[0], /Behind/); assert.match(said[2], /left/); assert.match(said[3], /right/); assert.match(said[4], /Here they come/);
+});
+test('there is a recording for everything the soldiers say', async () => {
+  const { DUEL } = await import('../js/sound-list.js'), py = fs.readFileSync(new URL('../tools/bake_shouts.py', import.meta.url), 'utf8').split('LINES = {')[1].split('\n}\n')[0]; let n = 0;
+  for (const l of py.split('\n').filter((x) => /^\s+'/.test(x))) { const k = l.match(/'(\w+)'/)[1], many = [...l.matchAll(/\(\d, "/g)].length; assert.equal(DUEL[k], many, k); n += many; } assert.ok(n >= 60);
+});
+test('the left stick moves you, whichever hand holds the sword, and the crates stay out of the battlefield', () => {
+  const x = fs.readFileSync(new URL('../js/input-xr.js', import.meta.url), 'utf8'), p = fs.readFileSync(new URL('../js/duel-place.js', import.meta.url), 'utf8'); assert.match(x, /if \(src\.handedness === 'left'\) this\.move = /); assert.match(p, /open = this\.now === 'field'; for \(const m of this\.crates \|\| \[\]\) m\.visible = !open/);
+});

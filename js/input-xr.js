@@ -17,7 +17,7 @@ export class XRInput {
 
   update(frame) {
     const actions = [], session = this.renderer.xr.getSession(), ref = this.renderer.xr.getReferenceSpace();
-    this.point.ok = this.menu.ok = this.hands.main.ok = this.hands.off.ok = false; this.pads = {}; this.move = [0, 0]; this.stick = [0, 0]; this.held = false; this.squeezed = false; this.bare = false; this.hands.main.bare = this.hands.off.bare = null; this.hands.main.stop = this.hands.off.stop = false; const seen = [], now = performance.now(), dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
+    this.point.ok = this.menu.ok = this.hands.main.ok = this.hands.off.ok = false; this.pads = {}; this.move = [0, 0]; this.flick = 0; this.stick = [0, 0]; this.held = false; this.squeezed = false; this.bare = false; this.hands.main.bare = this.hands.off.bare = null; this.hands.main.stop = this.hands.off.stop = false; const seen = [], now = performance.now(), dt = Math.min(0.05, (now - (this.last || now)) / 1000); this.last = now;
     if (!frame || !session || !ref) return actions;
     const vp = frame.getViewerPose(ref);
     this.hasHead = !!vp;
@@ -39,7 +39,7 @@ export class XRInput {
           this.menu.ok = true; this.menu.pos.setFromMatrixPosition(new THREE.Matrix4().fromArray(pose.transform.matrix));
         }
       }
-      if (main) { this.held = !!src.gamepad.buttons[0]?.pressed; this.squeezed = !!src.gamepad.buttons[1]?.pressed; this.stick = [src.gamepad.axes[2] || 0, src.gamepad.axes[3] || 0]; } else this.move = [src.gamepad.axes[2] || 0, src.gamepad.axes[3] || 0];
+      if (main) { this.held = !!src.gamepad.buttons[0]?.pressed; this.squeezed = !!src.gamepad.buttons[1]?.pressed; this.stick = [src.gamepad.axes[2] || 0, src.gamepad.axes[3] || 0]; } if (src.handedness === 'left') this.move = [src.gamepad.axes[2] || 0, src.gamepad.axes[3] || 0]; else this.flick = src.gamepad.axes[2] || 0; // the left one moves you, whichever hand holds the sword
       const map = main ? { 0: 'trigger', 1: 'finish', 4: 'undo', 5: 'room' } : { 4: 'menu', 5: 'room' };
       for (const [i, action] of Object.entries(map)) {
         const key = `${src.handedness}${i}`, now = !!src.gamepad.buttons[i]?.pressed;
