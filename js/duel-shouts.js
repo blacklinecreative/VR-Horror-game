@@ -6,7 +6,7 @@ export function bearing(look, dx, dz) { const f = look[0] * dx + look[1] * dz, r
 /** Which warning fits somebody who comes from there. Numbers of the recordings, or null when you can see him yourself. */
 export function warning(a) { const d = Math.abs(a); return d > 2.2 ? pick([0, 1]) : d > 0.85 ? (a < 0 ? 2 : 3) : null; }
 /** Seconds before the same kind of thing is shouted again. */
-const REST = { order: 6, volley: 5, charge: 4, taunt: 4.5, help: 5, faint: 6, warn: 6, praise: 9, worry: 14, captain: 3, rout: 0.5, glory: 1.0, loss: 8 };
+const REST = { order: 6, volley: 5, charge: 4, taunt: 4.5, help: 5, faint: 6, warn: 6, praise: 9, worry: 14, captain: 3, rout: 0.5, glory: 1.0, loss: 8, aye: 2, thanks: 3, recruit: 6, promote: 5, thin: 12 };
 
 export class Shouts {
   /** G: the game. It has army, foes, eye, look and app.sound. */
@@ -21,7 +21,7 @@ export class Shouts {
     S.play(own || kind, G.ref([p[0], y, p[1]]), { d: Math.max(0.8, d * 0.42), gain: gain * 1.25, rate: rnd(0.93, 1.07), must: true }); this.busy = this.t + 0.9;
   }
   /** One of the army who can shout. side: 0 yours, 1 theirs. */
-  man(side, ok = (m) => /fight|wait|join|stand/.test(m.state), most = 16) { const l = this.G.army.men.filter((m) => m.side === side && m.d < most && ok(m)); return l.length ? pick(l) : null; }
+  man(side, ok = (m) => /fight|wait|join|stand|squad/.test(m.state), most = 16) { const l = this.G.army.men.filter((m) => m.side === side && m.d < most && ok(m)); return l.length ? pick(l) : null; }
   friend(most = 13) { return this.man(0, undefined, most); }
 
   // ---------- what happens ----------

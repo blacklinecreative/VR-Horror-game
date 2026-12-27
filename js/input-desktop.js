@@ -35,6 +35,9 @@ export class DesktopInput {
     });
   }
 
+  /** Z is held: an order is being chosen. */
+  get ordering() { return this.keys.has('KeyZ'); }
+
   /** Simulates holding the Oculus button. withTransform=false imitates a headset that cannot say how far it moved. */
   recenter(withTransform) {
     const T = { x: (Math.random() - 0.5) * 3, y: 0, z: (Math.random() - 0.5) * 3, yaw: (Math.random() - 0.5) * 3 };

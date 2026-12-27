@@ -36,5 +36,5 @@ test('there is a recording for everything the soldiers say', async () => {
   for (const l of py.split('\n').filter((x) => /^\s+'/.test(x))) { const k = l.match(/'(\w+)'/)[1], many = [...l.matchAll(/\(\d, "/g)].length; assert.equal(DUEL[k], many, k); n += many; } assert.ok(n >= 60);
 });
 test('the left stick moves you, whichever hand holds the sword, and the crates stay out of the battlefield', () => {
-  const x = fs.readFileSync(new URL('../js/input-xr.js', import.meta.url), 'utf8'), p = fs.readFileSync(new URL('../js/duel-place.js', import.meta.url), 'utf8'); assert.match(x, /if \(src\.handedness === 'left'\) this\.move = /); assert.match(p, /open = this\.now === 'field'; for \(const m of this\.crates \|\| \[\]\) m\.visible = !open/);
+  const x = fs.readFileSync(new URL('../js/input-xr.js', import.meta.url), 'utf8'), p = fs.readFileSync(new URL('../js/duel-place.js', import.meta.url), 'utf8'); assert.match(x, /if \(src\.handedness === 'left'\) this\.move = /); assert.match(p, /open = this\.open; for \(const m of this\.crates \|\| \[\]\) m\.visible = !open/);
 });
