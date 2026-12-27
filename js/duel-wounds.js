@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { KIND, placeOf } from './duel-moves.js';
 
-const V3 = THREE.Vector3, UP = new V3(0, 1, 0), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), R = Math.random, Q = new THREE.Quaternion();
+const V3 = THREE.Vector3, UP = new V3(0, 1, 0), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), R = Math.random, Q = new THREE.Quaternion(), ZERO = new V3();
 
 /** Wounds do not appear finished: the skin parts first, then the edges draw back. */
 export class Wounds {
@@ -29,6 +29,8 @@ export class Stab {
     if (into.dot(h.normal) > -0.25) into.addScaledVector(h.normal, -0.6).normalize(); this.along = b.dirRest(h.bone, H.edge); this.long = big ? 0.034 : 0.024; this.hole = game.wounds.open(b, h.rest, this.along, into, this.long, big ? 0.0058 : 0.0046, 22); this.hole.held = true; f.pinned = this; H.stab = this; H.touch.clear();
     // Where it would come out again on the other side, and whether there is steel in the way
     const E = b.toWorld(h.bone, h.rest), back = b.trace(E.clone().addScaledVector(H.dir, 0.62), E.clone().addScaledVector(H.dir, 0.03)); this.exit = back ? { ...back, d: b.toWorld(back.bone, back.rest).distanceTo(E) } : null; this.most = this.exit && back.kind === KIND.PLATE ? this.exit.d - 0.015 : 9;
+    // And the cape that hangs behind him
+    if (this.exit && b.hangs) { const c = b.sheet(E.clone().addScaledVector(H.dir, this.exit.d), E.clone().addScaledVector(H.dir, this.exit.d + 0.3)); if (c) this.veil = { ...c, d: this.exit.d + c.t * 0.3 }; }
   }
   /** Keeps the blade in its hole. Called by the Hero once his hand has moved. */
   hold(H, dt) {
@@ -42,6 +44,7 @@ export class Stab {
     const most = Math.min(this.most, H.W.length - 0.16), over = this.depth - most; if (over > 0) { f.at[0] += H.dir.x * over * 0.6; f.at[1] += H.dir.z * over * 0.6; } // up to the hilt, or against his backplate: from here on you push the whole man
     const more = Math.min(this.depth, most) - this.deepest; if (more > 0) {
       const was = this.deepest; this.deepest += more; if (!f.dead) { const n = Math.min(more * 230 * Math.min(1.6, this.worth), Math.max(0, f.L.most * 1.4 - (this.took || 0))); this.took = (this.took || 0) + n; f.health -= n; } if (this.exit && was < this.exit.d + 0.012 && this.deepest >= this.exit.d + 0.012 && this.most > 1) this.through();
+      if (this.veil && this.most > 1) { const x = this.deepest - this.veil.d; if (x > 0.05) { const r = body.rip(this.veil.rest, this.along, this.veil.into, 0.024, 0.005); r.wide = r.gap; G.play('rip', this.veil.at, { gain: 0.5 }); this.veil = null; body.poke(ZERO, UP, 0); } else if (x > 0) body.poke(body.in(this.veil.at.clone()), body.in(this.veil.at.clone().add(H.dir)).sub(body.in(this.veil.at.clone())).normalize(), x); }
       const vital = VITAL.find(([r]) => r.test(this.name)); if (vital && this.deepest > vital[1] && G.save.rules === 'real' && f.may(this.name)) f.health = Math.min(f.health, 0); if (!f.dead && this.deepest > (this.probed || 0.025) + 0.012) { this.probed = this.deepest; if (G.opens(f, { name: this.name, bone: this.bone, normal: this.normal }, { rest: this.rest, along: this.along, into: this.into, long: this.long, wall: this.deepest }, this.found ||= new Set()) && G.save.rules === 'real') f.health = Math.min(f.health, 0); }
     }
     const v = Math.abs(this.speed); if (v > 0.12 && G.t > (this.wetAt || 0)) { this.wetAt = G.t + 0.22; G.flesh(this.at, { gain: clamp(0.18 + v * 0.25, 0.2, 0.7), rate: 0.8 + 0.2 * R() }); } if (v > 0.05 && G.t > (this.feltAt || 0)) { this.feltAt = G.t + 0.03; G.buzz(clamp(0.12 + v * 0.35, 0, 0.8), 28); }

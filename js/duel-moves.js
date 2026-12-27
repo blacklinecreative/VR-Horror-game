@@ -28,10 +28,10 @@ export const KIND = { SKIN: 0, CLOTH: 1, LEATHER: 2, MAIL: 3, PLATE: 4 };
 
 /** What one blow does. speed: metres per second of the weapon against the body, straight into it. slide: along it.
  *  align: 1 when the edge (or the point) leads, 0 when it lands flat. wound: how badly this spot is already cracked, 0 to 1. */
-export function blow({ heft, part, speed, slide = 0, align = 1, kind, bone, wound = 0, seconds = 0 }) {
+export function blow({ heft, part, speed, slide = 0, align = 1, kind, bone, wound = 0, worn = 0, seconds = 0 }) {
   const place = placeOf(bone), hard = heft * speed * speed * 0.5, blunt = hard * (part.kind === 'blunt' ? part.deep || 1 : 0.55); let cut = 0, dent = 0, through = false;
   if (part.kind !== 'blunt') { const keen = align ** 2 * (part.deep || 1) * (part.weak || 1), power = part.kind === 'edge' ? hard * keen + Math.min(slide, 6) * 0.5 * align : heft * (speed * 3.5 + (speed > 12 ? speed * speed * 0.35 : 0)) * keen;
-    const need = ([1.2, 2.6, 4, part.kind === 'point' ? 9 : 48, part.kind === 'point' ? 34 : 88][kind] ?? 3) * (bone === 'neck_01' && kind === KIND.MAIL ? 0.5 : 1); if (power > need) { cut = Math.min(1.4, (power - need) / 42); through = cut > 0.12; } }
+    const need = ([1.2, 2.6, 4, part.kind === 'point' ? 9 : 48, part.kind === 'point' ? 34 : 88][kind] ?? 3) * (bone === 'neck_01' && kind === KIND.MAIL ? 0.5 : 1) * (kind === KIND.MAIL ? 1 - 0.65 * worn : 1); /* rings that have burst hold nothing any more */ if (power > need) { cut = Math.min(1.4, (power - need) / 42); through = cut > 0.12; } }
   if (kind === KIND.PLATE) dent = clamp((blunt * (part.deep ? 1.5 : 1.2) - 1.2) / 26, 0, 1);
   const bruise = clamp((blunt - 2.5) / 30, 0, 1) * [1, 0.85, 0.85, 0.65, 0.42][kind]; let damage = (cut * 34 + bruise * 15) * place.worth; if (cut > 0 && wound > 0) damage *= 1 + 0.9 * wound; // a crack is the best place to hit again
   return { cut, dent, bruise, damage: Math.min(damage, 95), through, hard, stagger: clamp(blunt / 26 + cut * 0.5, 0, 1.5), sever: part.kind === 'edge' && !!place.limb && kind !== KIND.PLATE && cut * (place.limb === 'leg' ? 0.8 : 1) * (part.deep || 1) > (kind === KIND.MAIL ? 0.62 : 0.5) + place.thick * 2.2 - wound * 0.25, neck: part.kind === 'edge' && bone === 'neck_01' && kind !== KIND.PLATE && cut > 0.35, place: place.name };

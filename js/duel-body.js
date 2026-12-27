@@ -8,6 +8,7 @@ const V3 = THREE.Vector3, Q4 = THREE.Quaternion, IDENTITY = new THREE.Matrix4();
 export const SKIN = 0, CLOTH = 1, LEATHER = 2, MAIL = 3, PLATE = 4, HAIR = 5;
 const LIMBS = ['arm_l', 'arm_r', 'leg_l', 'leg_r', 'head'], LIMB_OF = { upperarm_l: 0, lowerarm_l: 0, hand_l: 0, upperarm_r: 1, lowerarm_r: 1, hand_r: 1, thigh_l: 2, calf_l: 2, foot_l: 2, thigh_r: 3, calf_r: 3, foot_r: 3, head: 4, neck_01: 4 };
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const OVER = { cape: 1.4, tabard: 1.4, surcoat: 1.3 }, LOOSE = new Set(['cape', 'tabard']);
 
 /** What each fighter can wear. The names are the parts of the model; `_` stands for both sides. */
 const pair = (...n) => n.flatMap((k) => [`${k}_l`, `${k}_r`]);
@@ -29,7 +30,7 @@ export const worn = (wear) => Object.keys(PIECES).filter((k) => PIECES[k].some((
 const HURT = /* glsl */`vec2 hurtAt( vec2 uv, vec2 face ) { return face.x > 0.0 && face.x < 0.5325 ? vec2( ( 2.0 + ( face.x - 0.00391 ) / 0.52637 ) / 3.0, ( face.y - 0.00781 ) / 0.98438 ) : vec2( uv.x * 2.0 / 3.0, uv.y ); }`;
 const VERT = /* glsl */`
   attribute float kind; attribute vec4 limb; attribute float neck; attribute float shade; attribute vec2 face; attribute vec4 mood0, mood1, mood2; uniform vec4 uMood; uniform vec3 uReach; varying vec2 vFace, vHurt; ${HURT}
-  varying vec3 vPos, vNor, vEye, vRest; varying vec2 vUv; varying vec4 vLimb; varying float vNeck, vShade, vKind; uniform mat4 uToHouse; uniform sampler2D uHurt;
+  varying vec3 vPos, vNor, vEye, vRest; varying vec2 vUv; varying vec4 vLimb; varying float vNeck, vShade, vKind; uniform mat4 uToHouse; uniform sampler2D uHurt; uniform vec4 uPoke; uniform vec3 uPokeDir;
   #include <common>
   #include <skinning_pars_vertex>
   void main() {
@@ -39,6 +40,7 @@ const VERT = /* glsl */`
     #include <begin_vertex>
     vRest = position; vFace = face; vHurt = hurtAt( uv, face ); transformed -= normal * min( 0.008, textureLod( uHurt, vHurt, 0.0 ).r * 0.03 ); /* no deeper than the padding underneath */ transformed += mood0.xyz * uReach.x * uMood.x + mood1.xyz * uReach.y * uMood.y + mood2.xyz * uReach.z * uMood.z;
     #include <skinning_vertex>
+    if ( kind > 1.35 && kind < 1.5 && abs( uPoke.w ) > 0.0005 ) { vec3 d = transformed - uPoke.xyz; transformed += uPokeDir * uPoke.w * exp( - dot( d, d ) / 0.030 ); } // loose cloth gives way
     vec4 w = modelMatrix * vec4( transformed, 1.0 );
     vUv = uv; vLimb = limb; vNeck = neck; vShade = shade; vKind = kind; vPos = ( uToHouse * w ).xyz; vNor = mat3( uToHouse ) * mat3( modelMatrix ) * objectNormal; vEye = ( uToHouse * vec4( cameraPosition, 1.0 ) ).xyz;
     gl_Position = projectionMatrix * viewMatrix * w;
@@ -53,7 +55,7 @@ export const SUN = /* glsl */`
   vec3 film( vec3 c, float away ) { c = mix( uFog, c, exp( - uFogK * away ) ) * uExposure; c = mix( vec3( lum( c ) ), c, 0.9 ); return clamp( ( c * ( 2.51 * c + 0.03 ) ) / ( c * ( 2.43 * c + 0.59 ) + 0.14 ), 0.0, 1.0 ); }`;
 
 const FRAG = /* glsl */`
-  varying vec2 vFace, vHurt; uniform sampler2D uFaceMap, uFaceBump; uniform int uWounds; uniform vec4 uWoundAt[8], uWoundAlong[8]; uniform vec4 uWoundIn[8], uWoundMid[8], uWoundAxis[8]; uniform float uSweat, uPale; uniform vec3 uCutR;
+  varying vec2 vFace, vHurt; uniform sampler2D uFaceMap, uFaceBump; uniform int uWounds; uniform vec4 uWoundAt[8], uWoundAlong[8]; uniform vec4 uWoundIn[8], uWoundMid[8], uWoundAxis[8]; uniform float uSweat, uPale; uniform vec3 uCutR; uniform int uRips, uTears; uniform vec4 uRipAt[14], uRipAlong[14]; uniform vec3 uRipIn[14];
   varying vec3 vPos, vNor, vEye, vRest; varying vec2 vUv; varying vec4 vLimb; varying float vNeck, vShade, vKind;
   uniform sampler2D map, bumps, uHurt; uniform samplerCube uEnv; uniform vec3 uCloth, uSteel, uTrim, uCutAt[3], uCutN[3]; uniform vec4 uCut[3]; uniform vec3 uCutL; uniform float uKeep, uFlash, uSkin, uShard, uStone, uTime, uNear;
   ${SUN}
@@ -74,6 +76,12 @@ const FRAG = /* glsl */`
     int at = - 1; bool mine = false;
     for ( int i = 0; i < 3; i ++ ) { float id = i == 0 ? uCutL.x : i == 1 ? uCutL.y : uCutL.z; if ( id < - 0.5 ) continue; bool off = part( id ) > 0.34 && dot( vRest, uCut[i].xyz ) > uCut[i].w; if ( uKeep < - 0.5 ) { if ( off ) discard; if ( part( id ) > 0.2 ) at = i; } else if ( abs( uKeep - float( i ) ) < 0.5 ) { if ( ! off ) discard; mine = true; at = i; } else if ( off ) discard; }
     if ( uKeep > - 0.5 && ! mine ) discard;
+    #endif
+    bool over = vKind > 1.2 && vKind < 1.5; float fray = 0.0; // cloth that only lies over him: there is no flesh in it, and through a slit you see what is behind
+    #ifdef OPENED
+    if ( over ) for ( int j = 0; j < 8; j ++ ) { bool hangs = vKind > 1.35; if ( j >= ( hangs ? uRips : uTears ) ) break; int i = hangs ? j : j + 8; float lg = uRipAt[i].w; vec3 q = vRest - uRipAt[i].xyz, A = uRipAlong[i].xyz; float x = dot( q, A ), u = x / lg; if ( abs( u ) > 1.15 ) continue; if ( abs( dot( q, uRipIn[i] ) ) > 0.075 ) continue; float across = dot( q, normalize( cross( A, uRipIn[i] ) ) ), r = abs( across ), side = across > 0.0 ? 3.0 : 11.0;
+      float th = uRipAlong[i].w * sqrt( max( 0.0, 1.0 - u * u ) ) + ( abs( u ) < 1.0 ? ( soft( vec2( x * 330.0, float( i ) * 5.0 + side ) ) - 0.5 ) * 0.0034 + ( soft( vec2( x * 75.0, float( i ) + side ) ) - 0.4 ) * 0.0040 : 0.0 ); if ( abs( u ) > 1.0 ) continue;
+      if ( r < th ) { float lane = x * 760.0 + side + 0.8 * soft( vec2( r * 500.0, x * 90.0 ) ), h = hash( vec2( floor( lane ), side ) ); if ( h < 0.55 || abs( fract( lane ) - 0.5 ) > 0.17 || r < th - 0.0085 * h ) discard; fray = 1.0; } else fray = max( fray, 0.8 * smoothstep( 0.0045, 0.0, r - th ) ); }
     #endif
     bool own = vFace.x > 0.0; vec2 fx = dFdx( vFace ), fy = dFdy( vFace ); vec4 tex = own ? textureGrad( uFaceMap, vFace, fx, fy ) : texture2D( map, vUv );
     #ifdef OPENED
@@ -114,17 +122,17 @@ const FRAG = /* glsl */`
     }
     vec4 hurt = texture2D( uHurt, vHurt ); vec3 b = own ? textureGrad( uFaceBump, vFace, fx, fy ).xyz : texture2D( bumps, vUv ).xyz, q0 = dFdx( vPos ), q1 = dFdy( vPos ), a0 = cross( q1, G ), a1 = cross( G, q0 ); vec2 s0 = own ? fx : dFdx( vUv ), s1 = own ? fy : dFdy( vUv );
     vec3 T = a0 * s0.x + a1 * s1.x, B = a0 * s0.y + a1 * s1.y; float m = inversesqrt( max( max( dot( T, T ), dot( B, B ) ), 1e-14 ) ), gloss = b.z; vec2 k = b.xy * 2.0 - 1.0;
-    float open = clamp( hurt.a, 0.0, 1.0 ), wet = clamp( hurt.b, 0.0, 1.0 ) * min( 1.0, 4.0 * alone( hurt.b ) ), rise = - hurt.r * 0.030 - open * ( vKind > 3.5 && vKind < 4.5 ? 0.0 : 0.004 ) + wet * 0.0007; float det = dot( q0, a0 ); vec3 slope = sign( det ) * ( dFdx( rise ) * a0 + dFdy( rise ) * a1 ) / max( abs( det ), 1e-12 );
+    float open = clamp( hurt.a, 0.0, 1.0 ), wet = vKind > 0.5 && vKind < 2.5 ? ( hurt.b < 0.02 ? 0.0 : smoothstep( 0.16, 0.75, hurt.b + ( soft( vRest.xy * 210.0 + vRest.z * 160.0 ) - 0.5 ) * 0.42 * min( 1.0, hurt.b * 5.0 ) ) ) /* cloth drinks it: soft edges, along the threads */ : clamp( hurt.b, 0.0, 1.0 ) * min( 1.0, 4.0 * alone( hurt.b ) ), rise = - hurt.r * 0.030 - open * ( vKind > 3.5 && vKind < 4.5 ? 0.0 : 0.004 ) + wet * 0.0007; float det = dot( q0, a0 ); vec3 slope = sign( det ) * ( dFdx( rise ) * a0 + dFdy( rise ) * a1 ) / max( abs( det ), 1e-12 );
     vec3 N = normalize( T * m * k.x + B * m * k.y + G * sqrt( max( 0.05, 1.0 - dot( k, k ) ) ) - clamp( slope, - 2.5, 2.5 ) );
     if ( rock ) gloss = 0.16;
     // Scraped steel is bright; cut cloth gapes, with stone behind it; stone itself chips and cracks
     float scrape = clamp( hurt.g, 0.0, 1.0 ) * ( 0.6 + 0.5 * hash( floor( vRest.xy * 900.0 ) ) ); base = mix( base, metal > 0.4 ? vec3( 0.78, 0.77, 0.76 ) : base * 0.5, scrape * 0.8 ); gloss = mix( gloss, 0.72, scrape * metal );
-    if ( uStone > 0.5 && metal < 0.5 && open > 0.02 ) { float n = soft( vRest.xy * 420.0 ), gap = rock ? smoothstep( 0.10, 0.02, shards( vUv * 90.0 ) ) : 0.0; base = mix( base, uStone > 0.5 ? vec3( 0.40, 0.375, 0.335 ) * ( 0.55 + 0.6 * n ) * ( 1.0 - 0.85 * gap ) : base * 0.12, smoothstep( 0.25, 0.7, open ) ); }
+    if ( over ) base = mix( base, base * 0.45 + 0.05 * vec3( 0.62, 0.55, 0.45 ), fray ); if ( uStone > 0.5 && metal < 0.5 && open > 0.02 && ! over ) { float n = soft( vRest.xy * 420.0 ), gap = rock ? smoothstep( 0.10, 0.02, shards( vUv * 90.0 ) ) : 0.0; base = mix( base, uStone > 0.5 ? vec3( 0.40, 0.375, 0.335 ) * ( 0.55 + 0.6 * n ) * ( 1.0 - 0.85 * gap ) : base * 0.12, smoothstep( 0.25, 0.7, open ) ); }
     if ( uStone < 0.5 ) {
       // Blood: a thin film is bright red, where it is thick it is nearly black. Cloth drinks it, steel and skin let it run
       bool cloth = vKind > 0.5 && vKind < 2.5; float film0 = smoothstep( 0.12, 0.5, wet ); vec3 soaked = mix( vec3( 0.23, 0.005, 0.006 ), vec3( 0.070, 0.001, 0.002 ), smoothstep( 0.45, 1.0, wet ) ); base = mix( base, cloth ? soaked * ( 0.6 + 0.6 * lum( tex.rgb ) ) : soaked, film0 * 0.94 ); metal *= 1.0 - film0; gloss = mix( gloss, cloth ? 0.55 : 0.90, film0 );
       vec3 Vt = V - G * dot( V, G ); float into = max( 0.18, dot( V, G ) ); float raw = 0.0, deep = 0.0, lip = 0.0, rim = 0.0, torn = 0.0; bool hole = false, see = false; vec3 wallN = vec3( 0.0 ); vec4 in3 = vec4( 0.0 ); vec2 in2 = vec2( 1.0, 0.0 );
-      if ( ! eye && vKind < 4.5 ) {
+      if ( ! eye && vKind < 4.5 && ! over ) {
         if ( open > 0.02 && metal < 0.5 ) { float o1 = open + ( soft( vRest.xy * 420.0 + vRest.z * 300.0 ) - 0.5 ) * 0.16; lip = smoothstep( 0.05, 0.24, o1 ); raw = smoothstep( 0.30, 0.46, o1 ); deep = 0.75 * smoothstep( 0.60, 0.95, o1 ); }
         #ifdef OPENED
         if ( uWounds > 0 ) { // every stab and deep cut is a real hole: the eye looks down into it, past skin and fat to the bottom
@@ -191,7 +199,7 @@ const PAINT_F = /* glsl */`
     } else { // blood: running down in streaks, or a splash
       if ( abs( w ) > 0.16 || dot( vN, uIn ) > 0.75 ) discard; vec3 D = normalize( uDown - uIn * dot( uDown, uIn ) * 0.6 ), E = normalize( cross( D, uIn ) ); float d = dot( q, D ), x = dot( q, E );
       if ( uWhat < 2.5 ) { float lane = floor( x * 85.0 + soft( vec2( d * 16.0, 3.0 ) ) * 1.3 ), len = uRun * ( 0.25 + 1.1 * hash( vec2( lane, 2.0 ) ) ) * exp( - pow( x / max( 0.012, uSize.x ), 2.0 ) ), c = abs( fract( x * 85.0 + soft( vec2( d * 16.0, 3.0 ) ) * 1.3 ) - 0.5 ); o.b = step( - 0.012, d ) * smoothstep( len, len - 0.02, d ) * smoothstep( 0.46, 0.24, c + 0.12 * soft( vec2( d * 60.0, lane ) ) ) * ( 0.75 + 0.25 * smoothstep( len - 0.03, len - 0.008, d ) ); }
-      else { float r = length( q ); float n = soft( q.xy * 140.0 + q.z * 90.0 ), f = soft( q.yz * 420.0 + q.x * 300.0 ); o.b = smoothstep( 0.55, 0.85, n * 0.55 + f * 0.65 + 0.32 - r / uSize.x * 0.75 ); }
+      else { float r = length( q ); float fine = vKind > 0.5 && vKind < 2.5 ? 0.36 : 1.0, n = soft( ( q.xy * 140.0 + q.z * 90.0 ) * fine ), f = soft( ( q.yz * 420.0 + q.x * 300.0 ) * fine ); o.b = smoothstep( 0.55, 0.85, n * 0.55 + f * 0.65 + 0.32 - r / uSize.x * 0.75 ); }
     }
     gl_FragColor = o;
   }`;
@@ -220,6 +228,10 @@ export async function loadBody(grab, picture) {
   const data = { ...h, pos, uv: read('uv', Uint16Array), nor: read('nor', Int8Array).slice(), idx: read('idx', Uint16Array), skin: read('skin', Uint8Array), wei: read('wei', Uint8Array).slice(), kinds: read('kind', Uint8Array), shade: read('col', Uint8Array) }; fitShoulders(data); const limb = new Uint8Array(N * 4), neck = new Uint8Array(N); data.main = new Uint8Array(N);
   for (let i = 0; i < N; i++) { data.main[i] = data.skin[i * 4]; for (let j = 0; j < 4; j++) { const l = LIMB_OF[h.bones[data.skin[i * 4 + j]].name], w = data.wei[i * 4 + j]; if (l === undefined) continue; if (l < 4) limb[i * 4 + l] = Math.min(255, limb[i * 4 + l] + w); else neck[i] = Math.min(255, neck[i] + w); } }
   const A = (a, k, norm = false) => new THREE.BufferAttribute(a, k, norm); data.attributes = { position: A(pos, 3), uv: A(data.uv, 2, true), normal: A(data.nor, 3, true), skinIndex: A(data.skin, 4), skinWeight: A(data.wei, 4, true), kind: A(new Float32Array(data.kinds), 1), shade: A(data.shade, 1, true), limb: A(limb, 4, true), neck: A(neck, 1, true) };
+  { const B = data.pieces.find((p) => p.name === 'belt'); for (const v of new Set(data.idx.slice(B.start, B.start + B.count))) for (let k = 0; k < 3; k++) pos[v * 3 + k] += data.nor[v * 3 + k] / 127 * 0.007; } // the belt goes around the cloth, not through it
+  { const C = data.pieces.find((p) => p.name === 'cape'); for (const v of new Set(data.idx.slice(C.start, C.start + C.count))) pos[v * 3 + 2] -= 0.017; } // and the cape over the shoulders
+  // Cloth that lies over something else: 1.3 is worn tight (a surcoat), 1.4 hangs free
+  data.sheets = {}; for (const p of data.pieces) if (OVER[p.name]) { const k = data.attributes.kind.array, tri = []; for (let i = p.start; i < p.start + p.count; i++) { k[data.idx[i]] = OVER[p.name]; tri.push(data.idx[i]); } if (LOOSE.has(p.name)) data.sheets[p.name] = { tri, verts: [...new Set(tri)] }; }
   data.index = Object.fromEntries(h.bones.map((b, i) => [b.name, i])); data.rest = h.bones.map((b) => new V3(...b.at)); [data.map, data.bumps, data.face, data.faceBump, data.faceData] = await picture(); wearFace(data, data.faceData); return data;
 }
 
@@ -276,10 +288,10 @@ export const FACE = new THREE.PlaneGeometry(2, 2);
 export class Fighter {
   /** shared: uniforms() of the place. look: { wear, cloth, trim, skin }. */
   constructor(renderer, data, shared, look = {}) {
-    this.r = renderer; this.data = data; this.pose = new Pose(data); this.group = new THREE.Group(); this.cuts = []; this.yaw = 0; this.at = new V3(); this.size = look.size || 1; this.marks = []; this.holes = []; this.holed = 0; this.jobs = []; this.own = [];
+    this.r = renderer; this.data = data; this.pose = new Pose(data); this.group = new THREE.Group(); this.cuts = []; this.yaw = 0; this.at = new V3(); this.size = look.size || 1; this.marks = []; this.holes = []; this.holed = 0; this.jobs = []; this.own = []; this.slits = []; this.ripped = 0; this.posed = 0;
     this.bones = data.bones.map((b, i) => { const o = new THREE.Bone(); o.name = b.name; return o; }); data.bones.forEach((b, i) => (b.parent < 0 ? this.group : this.bones[b.parent]).add(this.bones[i])); this.skeleton = new THREE.Skeleton(this.bones, data.rest.map((v) => new THREE.Matrix4().makeTranslation(-v.x, -v.y, -v.z)));
     this.hurtMap = new THREE.WebGLRenderTarget(1536, 1024, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); this.fresh = true;
-    this.material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { ...shared, map: { value: data.map }, bumps: { value: data.bumps }, uHurt: { value: this.hurtMap.texture }, uCloth: { value: new V3(1, 1, 1) }, uSteel: { value: new V3(1, 1, 1) }, uTrim: { value: new V3(1, 0.72, 0.3) }, uSkin: { value: 1 }, uCut: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 9)) }, uCutAt: { value: [0, 1, 2].map(() => new V3()) }, uCutN: { value: [0, 1, 2].map(() => new V3(0, 1, 0)) }, uCutL: { value: new V3(-1, -1, -1) }, uCutR: { value: new V3(0.06, 0.06, 0.06) }, uKeep: { value: -1 }, uFlash: { value: 0 }, uShard: { value: 0 }, uTime: { value: 0 }, uNear: { value: 0 }, uStone: { value: look.stone ? 1 : 0 }, uFaceMap: { value: data.face }, uFaceBump: { value: data.faceBump }, uMood: { value: new THREE.Vector4(0, 0.4, 0, 0) }, uReach: { value: new V3(...data.reach) }, uSweat: { value: 0 }, uPale: { value: 0 }, uWounds: { value: 0 }, uWoundAt: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWoundAlong: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWoundIn: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0.034)) }, uWoundMid: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uWoundAxis: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 1, 0, 0)) } } });
+    this.material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { ...shared, map: { value: data.map }, bumps: { value: data.bumps }, uHurt: { value: this.hurtMap.texture }, uCloth: { value: new V3(1, 1, 1) }, uSteel: { value: new V3(1, 1, 1) }, uTrim: { value: new V3(1, 0.72, 0.3) }, uSkin: { value: 1 }, uCut: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 9)) }, uCutAt: { value: [0, 1, 2].map(() => new V3()) }, uCutN: { value: [0, 1, 2].map(() => new V3(0, 1, 0)) }, uCutL: { value: new V3(-1, -1, -1) }, uCutR: { value: new V3(0.06, 0.06, 0.06) }, uKeep: { value: -1 }, uFlash: { value: 0 }, uShard: { value: 0 }, uTime: { value: 0 }, uNear: { value: 0 }, uStone: { value: look.stone ? 1 : 0 }, uFaceMap: { value: data.face }, uFaceBump: { value: data.faceBump }, uMood: { value: new THREE.Vector4(0, 0.4, 0, 0) }, uReach: { value: new V3(...data.reach) }, uSweat: { value: 0 }, uPale: { value: 0 }, uWounds: { value: 0 }, uRips: { value: 0 }, uRipAt: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) }, uRipAlong: { value: Array.from({ length: 14 }, () => new THREE.Vector4()) }, uTears: { value: 0 }, uRipIn: { value: Array.from({ length: 14 }, () => new V3(0, 0, 1)) }, uPoke: { value: new THREE.Vector4() }, uPokeDir: { value: new V3(0, 0, 1) }, uWoundAt: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWoundAlong: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uWoundIn: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 1, 0.034)) }, uWoundMid: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uWoundAxis: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, 1, 0, 0)) } } });
     // Nearly all of him is drawn by a light version that knows nothing of wounds and never leaves a dot out, so whatever is hidden under the armour costs nothing.
     // The heavy one, `material`, only draws the few triangles around a wound, a stump, and hair (see `sort`).
     if (look.near) this.material.defines.NEAR = ''; this.light = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, defines: { ...this.material.defines }, uniforms: this.material.uniforms }); this.light.uniforms = this.material.uniforms; this.material.defines.OPENED = '';
@@ -291,7 +303,7 @@ export class Fighter {
   /** Puts clothes and armour on: chooses which parts are drawn and which triangles a blade can meet. */
   dress({ wear = WEAR.knight, cloth, trim, steel, glow }) {
     const D = this.data, on = new Set(wear), idx = []; this.wear = on; const U = this.material.uniforms; if (cloth) U.uCloth.value.set(...cloth); if (trim) U.uTrim.value.set(...trim); if (glow) U.uShard.value = 1; if (steel) U.uSteel.value.set(...steel); this.hull = D.bones.map(() => []); const outer = (p) => (p.kind === PLATE || /cape|surcoat|tabard|helm/.test(p.name) ? 9 : p.kind), need = D.pieces.filter((p) => on.has(p.name)).sort((a, b) => outer(b) - outer(a)); /* from the outside in */ this.tri = [];
-    this.range = {}; need.forEach((p, id) => { this.range[p.name] = { id, at: idx.length, n: p.count }; for (let i = p.start; i < p.start + p.count; i += 3) { const a = D.idx[i], b = D.idx[i + 1], c = D.idx[i + 2]; idx.push(a, b, c); this.tri.push(id); if (p.kind !== HAIR) { const m = D.main[a] === D.main[b] || D.main[a] === D.main[c] ? D.main[a] : D.main[b]; this.hull[m].push(a, b, c, p.kind + id * 8); } } });
+    this.range = {}; need.forEach((p, id) => { this.range[p.name] = { id, at: idx.length, n: p.count }; for (let i = p.start; i < p.start + p.count; i += 3) { const a = D.idx[i], b = D.idx[i + 1], c = D.idx[i + 2]; idx.push(a, b, c); this.tri.push(id); if (p.kind !== HAIR && !LOOSE.has(p.name)) { const m = D.main[a] === D.main[b] || D.main[a] === D.main[c] ? D.main[a] : D.main[b]; this.hull[m].push(a, b, c, p.kind + id * 8); } } });
     this.all = new Uint16Array(idx); this.geometry.setIndex(new THREE.BufferAttribute(this.all.slice(), 1)); this.tris = idx.length / 3; this.hair = new Set(need.map((p, id) => (p.kind === HAIR ? id : -1))); this.bare = new Set();
     this.at3 = new Float32Array(this.tris * 3); for (let t = 0; t < this.tris; t++) for (let k = 0; k < 3; k++) this.at3[t * 3 + k] = (D.pos[idx[t * 3] * 3 + k] + D.pos[idx[t * 3 + 1] * 3 + k] + D.pos[idx[t * 3 + 2] * 3 + k]) / 3;
     this.kindOf = new Uint8Array(this.tris); /* 0: untouched, 1: near a wound, on a cut limb or hair, 2: not there any more */ for (let t = 0; t < this.tris; t++) if (this.hair.has(this.tri[t])) this.kindOf[t] = 1; this.sort();
@@ -318,7 +330,7 @@ export class Fighter {
     for (let i = 0; i < this.bones.length; i++) { const b = this.bones[i], j = D.bones[i].parent; if (j < 0) { b.position.copy(p[i]); b.quaternion.copy(q[i]); } else { tq[5].copy(q[j]).invert(); b.position.copy(p[i]).sub(p[j]).applyQuaternion(tq[5]); b.quaternion.copy(tq[5]).multiply(q[i]); } }
     this.cuts.forEach((c, i) => { this.toWorld(c.bone, c.rest, this.material.uniforms.uCutAt.value[i]); this.dirWorld(c.bone, c.n, this.material.uniforms.uCutN.value[i]); });
   }
-  solve() { this.pose.set(this.o); this.apply(); if (this.stale) this.sort(); }
+  solve() { this.pose.set(this.o); this.posed++; this.apply(); if (this.stale) this.sort(); }
   /** Between the fighter's own space and the house. */
   out(v) { return v.multiplyScalar(this.size).applyAxisAngle(UP, this.yaw).add(this.at); }
   in(v) { return v.sub(this.at).applyAxisAngle(UP, -this.yaw).divideScalar(this.size); }
@@ -339,6 +351,32 @@ export class Fighter {
     }
     return best;
   }
+  get hangs() { return ['cape', 'tabard'].some((n) => this.range[n] && !this.range[n].off); }
+  /** Where a line goes through cloth that hangs free, worked out on the cloth as it really hangs now: { t, piece, bone, rest, at, n }. */
+  sheet(a, b) {
+    const D = this.data, H = this.hung ||= { n: -1, p: {} }; let best = null; if (H.n !== this.posed) { H.n = this.posed; for (const k in H.p) H.p[k].ok = false; } const o = this.in(T1.copy(a)), ox = o.x, oy = o.y, oz = o.z, d = this.in(T2.copy(b)).sub(o), dx = d.x, dy = d.y, dz = d.z, len = Math.hypot(dx, dy, dz); if (len < 1e-5) return null;
+    for (const name in D.sheets) {
+      const g = this.range[name]; if (!g || g.off) continue; const { tri, verts } = D.sheets[name], q = H.p[name] ||= { at: new Float32Array(D.n * 3), c: new V3(), r: 0, ok: false }, P = q.at;
+      if (!q.ok) { const lo = T3.set(99, 99, 99), hi = T4.set(-99, -99, -99); for (const v of verts) { let x = 0, y = 0, z = 0; for (let j = 0; j < 4; j++) { const w = D.wei[v * 4 + j] / 255; if (!w) continue; const k = D.skin[v * 4 + j]; T5.set(D.pos[v * 3], D.pos[v * 3 + 1], D.pos[v * 3 + 2]).sub(D.rest[k]).applyQuaternion(this.pose.q[k]).add(this.pose.p[k]); x += T5.x * w; y += T5.y * w; z += T5.z * w; } P[v * 3] = x; P[v * 3 + 1] = y; P[v * 3 + 2] = z; T5.set(x, y, z); lo.min(T5); hi.max(T5); } q.c.copy(lo).add(hi).multiplyScalar(0.5); q.r = hi.distanceTo(q.c); q.ok = true; }
+      const mx = ox + dx / 2 - q.c.x, my = oy + dy / 2 - q.c.y, mz = oz + dz / 2 - q.c.z; if (Math.hypot(mx, my, mz) > q.r + len / 2) continue;
+      for (let i = 0; i < tri.length; i += 3) { const u = tri[i] * 3, v = tri[i + 1] * 3, w = tri[i + 2] * 3, ax = P[u], ay = P[u + 1], az = P[u + 2], ex = P[v] - ax, ey = P[v + 1] - ay, ez = P[v + 2] - az, fx = P[w] - ax, fy = P[w + 1] - ay, fz = P[w + 2] - az, nx = ey * fz - ez * fy, ny = ez * fx - ex * fz, nz = ex * fy - ey * fx, dn = dx * nx + dy * ny + dz * nz; if (Math.abs(dn) < 1e-12) continue; const px = ax - ox, py = ay - oy, pz = az - oz, t = (px * nx + py * ny + pz * nz) / dn; if (t < 0 || t > 1 || (best && t >= best.t)) continue; const cx = dy * pz - dz * py, cy = dz * px - dx * pz, cz = dx * py - dy * px, s1 = (cx * fx + cy * fy + cz * fz) / dn, s2 = -(cx * ex + cy * ey + cz * ez) / dn; if (s1 < 0 || s2 < 0 || s1 + s2 > 1) continue; best = { t, piece: name, v: [tri[i], tri[i + 1], tri[i + 2]], s1, s2, nx, ny, nz }; }
+    }
+    if (!best) return null; const [u, v, w] = best.v, k = 1 - best.s1 - best.s2, R = (j) => D.pos[u * 3 + j] * k + D.pos[v * 3 + j] * best.s1 + D.pos[w * 3 + j] * best.s2, at = new V3().copy(a).lerp(b, best.t), n = new V3(best.nx, best.ny, best.nz).normalize().applyAxisAngle(UP, this.yaw); if (n.dot(T1.copy(b).sub(a)) > 0) n.negate(); const e = (j, p, q) => D.pos[p * 3 + j] - D.pos[q * 3 + j], into = new V3(e(1, v, u) * e(2, w, u) - e(2, v, u) * e(1, w, u), e(2, v, u) * e(0, w, u) - e(0, v, u) * e(2, w, u), e(0, v, u) * e(1, w, u) - e(1, v, u) * e(0, w, u)).normalize(); return { t: best.t, piece: best.piece, into, bone: D.main[u], rest: new V3(R(0), R(1), R(2)), at, n };
+  }
+  /** Everything he wears at the spot that was hit, from the outside in: [{ name, kind, deep }]. deep: metres under the outermost. */
+  layers(h, reach = 0.10) {
+    const n = this.dirWorld(h.bone, h.normal, new V3()), at = this.toWorld(h.bone, h.rest, new V3()), a = at.clone().addScaledVector(n, 0.012), b = at.clone().addScaledVector(n, -reach), len = a.distanceTo(b), names = this.names ||= Object.fromEntries(Object.entries(this.range).map(([k, r]) => [r.id, k])), seen = new Map();
+    for (let k = 0; k < this.hull.length; k++) {
+      const Bl = this.ball[k], H = this.hull[k]; if (!Bl || !H.n) continue; if (this.toWorld(k, Bl.c, T2).distanceTo(at) > Bl.r * this.size + reach) continue; const o = this.toRest(k, a, T3), d = this.toRest(k, b, T4).sub(o), { t, k: kind, w } = H, ox = o.x, oy = o.y, oz = o.z, dx = d.x, dy = d.y, dz = d.z;
+      for (let i = 0, j = 0; i < H.n; i++, j += 12) { if (kind[i] === 255) continue; const nx = t[j + 9], ny = t[j + 10], nz = t[j + 11], dn = dx * nx + dy * ny + dz * nz; if (dn >= -1e-12) continue; const px = t[j] - ox, py = t[j + 1] - oy, pz = t[j + 2] - oz, s = (px * nx + py * ny + pz * nz) / dn; if (s < 0 || s > 1) continue; const cx = dy * pz - dz * py, cy = dz * px - dx * pz, cz = dx * py - dy * px, u = (cx * t[j + 6] + cy * t[j + 7] + cz * t[j + 8]) / dn, v = -(cx * t[j + 3] + cy * t[j + 4] + cz * t[j + 5]) / dn; if (u < 0 || v < 0 || u + v > 1) continue; const old = seen.get(w[i]); if (!old || s < old.s) seen.set(w[i], { s, kind: kind[i] }); }
+    }
+    return [...seen].map(([id, q]) => ({ name: names[id], kind: q.kind, deep: Math.max(0, q.s * len - 0.012) })).sort((x, y) => x.deep - y.deep);
+  }
+  /** A slit in the cloth that lies over him. into: across the cloth. long: half its length, gap: half its width. */
+  rip(rest, along, into, long, gap, tight = false) { const r = { i: tight ? 8 + this.torn++ % 6 : this.ripped++ % 8, rest: rest.clone(), into: into.clone().normalize(), along: along.clone().normalize(), long, gap, wide: gap }; this.slits[r.i] = r; this.showRip(r); return r; }
+  showRip(r) { if (this.slits[r.i] !== r) return; const U = this.material.uniforms; U.uRipAt.value[r.i].set(r.rest.x, r.rest.y, r.rest.z, r.long); U.uRipAlong.value[r.i].set(r.along.x, r.along.y, r.along.z, r.gap); T1.copy(r.into).addScaledVector(r.along, -r.into.dot(r.along)); if (T1.lengthSq() < 0.01) T1.set(r.along.y, r.along.z, r.along.x); U.uRipIn.value[r.i].copy(T1.normalize()); U.uRips.value = Math.min(8, this.ripped); U.uTears.value = Math.min(6, this.torn); if (r.cover >= r.long && r.middle.distanceTo(r.rest) < 0.02) return; r.cover = r.long + 0.02; r.middle = r.rest.clone(); const m = r.cover + 0.07, { x, y, z } = r.rest, P = this.at3, K = this.kindOf, ids = this.overs ||= new Set(Object.keys(OVER).filter((k) => this.range[k]).map((k) => this.range[k].id)); for (let t = 0, j = 0; t < this.tris; t++, j += 3) { if (K[t] || !ids.has(this.tri[t])) continue; const dx = P[j] - x, dy = P[j + 1] - y, dz = P[j + 2] - z; if (dx * dx + dy * dy + dz * dz < m * m) { K[t] = 1; this.stale = true; } } }
+  /** Pushes loose cloth out of its place. at, dir: in his own space (see `in`), x: how far in metres. */
+  poke(at, dir, x) { const U = this.material.uniforms; U.uPoke.value.set(at.x, at.y, at.z, x); U.uPokeDir.value.copy(dir); }
   isOff(b, rest) { const l = LIMB_OF[this.data.bones[b].name]; return this.cuts.some((c) => c.limb === l && rest.dot(c.n) > c.w); }
 
   /** A hole in him: a stab, or a cut that goes deep. long, gap: half its length and half its width, in metres. wall: how deep it goes. Returns a handle; change it and call `cutOpen` to widen it. */
@@ -358,7 +396,7 @@ export class Fighter {
       U.uFar.value = 0.14 + [size[0] + 3 * Math.max(size[1], size[2]), size[0] + 5 * size[1], Math.max(1.4 * run, 3 * size[0]) + 0.1, 2 * size[0], size[0]][what]; R.render(this.canvas, EYE); }
     R.setRenderTarget(was); R.xr.enabled = xr; R.autoClear = auto; R.shadowMap.autoUpdate = sh; return n;
   }
-  clean() { this.holes.length = this.holed = 0; this.material.uniforms.uWounds.value = 0; this.fresh = true; this.jobs.length = 0; this.paint(3, T1.set(0, -9, 0), UP, FWD, UP, [0.01]); /* nothing: it only gets the brush ready */ this.settle(); this.cuts.length = 0; for (let t = 0; t < this.tris; t++) if (this.kindOf[t] === 1 && !this.hair.has(this.tri[t])) this.kindOf[t] = 0; this.stale = true; this.marks.length = 0; this.material.uniforms.uCutL.value.set(-1, -1, -1); }
+  clean() { this.ripped = this.torn = 0; this.material.uniforms.uTears.value = 0; this.slits = []; this.material.uniforms.uRips.value = 0; this.material.uniforms.uPoke.value.w = 0; this.holes.length = this.holed = 0; this.material.uniforms.uWounds.value = 0; this.fresh = true; this.jobs.length = 0; this.paint(3, T1.set(0, -9, 0), UP, FWD, UP, [0.01]); /* nothing: it only gets the brush ready */ this.settle(); this.cuts.length = 0; for (let t = 0; t < this.tris; t++) if (this.kindOf[t] === 1 && !this.hair.has(this.tri[t])) this.kindOf[t] = 0; this.stale = true; this.marks.length = 0; this.material.uniforms.uCutL.value.set(-1, -1, -1); }
 
   /** Breaks a limb off across `bone` at `rest`. Returns a mesh of the lost part, posed as it was, in the house frame. */
   sever(bone, rest) {
@@ -372,4 +410,4 @@ export class Fighter {
 }
 /** What each limb ends in, and how thick its bone is. */
 const MARROW = { upperarm: ['lowerarm', 0.013], lowerarm: ['hand', 0.012], thigh: ['calf', 0.018], calf: ['foot', 0.015], neck_01: ['head', 0.017] };
-const ORDER = { clavicle: 0, upperarm: 1, lowerarm: 2, hand: 3, thigh: 1, calf: 2, foot: 3, neck_01: 1, head: 2 }, UP = new V3(0, 1, 0), FWD = new V3(0, 0, 1), T1 = new V3(), T2 = new V3(), T3 = new V3(), T4 = new V3(), EYE = new THREE.Camera();
+const ORDER = { clavicle: 0, upperarm: 1, lowerarm: 2, hand: 3, thigh: 1, calf: 2, foot: 3, neck_01: 1, head: 2 }, UP = new V3(0, 1, 0), FWD = new V3(0, 0, 1), T1 = new V3(), T2 = new V3(), T3 = new V3(), T4 = new V3(), T5 = new V3(), EYE = new THREE.Camera();
