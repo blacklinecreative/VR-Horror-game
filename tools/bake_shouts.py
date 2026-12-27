@@ -10,6 +10,7 @@ HOW = {
     'help': "Badly wounded, crying out in agony and fear, voice breaking, sobbing for breath, desperate", 'faint': "Badly wounded and very weak, groaning, trembling, breathless, pleading, quiet", 'warn': LOUD + ", a sudden alarmed warning to a friend", 'praise': LOUD + ", fierce and glad, cheering on a friend",
     'worry': LOUD + ", worried for a friend", 'captain': LOUD + ", in awe and excitement", 'rout': "Screaming in panic while running for his life, terrified, breathless, very loud, very fast", 'glory': "Bellowing with joy and relief after a won battle, voice cracking, exhausted, very loud", 'loss': LOUD + ", horrified, grief in his voice",
     'aye': LOUD + ", eager, answering an order", 'thanks': "Shouting, out of breath, relieved, just saved from death, loud", 'recruit': LOUD + ", a sergeant shouting to a new recruit beside him", 'promote': "Loud and proud, an officer speaking to a soldier in front of his men after a battle, warm, slow and firm, out in the open", 'thin': LOUD + ", desperate, warning his friends",
+    'advance': LOUD + ", driving his men forward", 'taken': "Bellowing in triumph, out of breath, fierce joy, very loud, right after winning a hard fight", 'counter': LOUD + ", alarmed, bracing his men", 'foul': LOUD + ", harsh and threatening, driving his men on",
 }
 LINES = { # group: (who, what)
     'order': [(6, "Form up! Form up!"), (2, "Hold the line!"), (6, "Shields! Lock shields!"), (2, "Forward! Push them back!"), (0, "Stay together! Stay together!"), (5, "Close that gap!"), (3, "On me! On me!"), (6, "Second rank, forward!")],
@@ -31,6 +32,11 @@ LINES = { # group: (who, what)
     'recruit': [(2, "Stay by the banner! Stay close!"), (2, "With me, recruit! Hold here!"), (2, "Good lad! Keep that blade up!")],
     'promote': [(6, "You there! You fight well. These men are yours now. Lead them."), (6, "Well fought, soldier. You have earned this.")],
     'thin': [(5, "There's only a few of us left!"), (4, "They got him! Close the gap!")],
+    # The campaign: from one banner to the next, and into the city
+    'advance': [(6, "On to the next banner! Move!"), (2, "Forward, lads! Don't let them breathe!"), (5, "Take that banner down!"), (6, "To the gate! To the gate!"), (2, "Into the city! Follow me!"), (6, "Up the street! Keep moving!")],
+    'taken': [(2, "It's ours! The banner is ours!"), (0, "They've broken! Keep pushing!"), (4, "Ours! Ha! Who wants the next one?")],
+    'counter': [(6, "They're coming back! Hold them!"), (0, "Here they come again! Stand fast!")],
+    'foul': [(5, "Don't let them through!"), (0, "Push them back into the mud!"), (3, "Kill them! Kill them all!")],
 }
 ALL = [(f'{g}{i + 1}', who, g, t) for g, l in LINES.items() for i, (who, t) in enumerate(l)]
 

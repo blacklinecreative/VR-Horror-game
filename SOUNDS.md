@@ -109,9 +109,14 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [Whoosh](https://freesound.org/people/qubodup/sounds/60013/) | qubodup | swing |
 | [heartbeat](https://freesound.org/people/theredshore/sounds/83972/) | theredshore | heart |
 | [Male Grunts](https://freesound.org/people/sketchygio/sounds/144907/) | sketchygio | effort |
+| [Large bell ringing](https://freesound.org/people/flarn2006/sounds/147913/) | flarn2006 | bell |
 | [Grunts - Male](https://freesound.org/people/Huminaatio/sounds/159388/) | Huminaatio | effort, hurt |
+| [avl07](https://freesound.org/people/blaukreuz/sounds/162672/) | blaukreuz | boulder |
 | [swing blood splatter](https://freesound.org/people/minian89/sounds/195952/) | minian89 | flesh |
 | [Knife Sounds](https://freesound.org/people/EagleStealthTeam/sounds/209700/) | EagleStealthTeam | grind |
+| [human male scream 1](https://freesound.org/people/JohnsonBrandEditing/sounds/243377/) | JohnsonBrandEditing | agony |
+| [human male scream 4](https://freesound.org/people/JohnsonBrandEditing/sounds/243380/) | JohnsonBrandEditing | agony |
+| [human male scream 3](https://freesound.org/people/JohnsonBrandEditing/sounds/243381/) | JohnsonBrandEditing | agony |
 | [Footsteps in Sand](https://freesound.org/people/kessir/sounds/264124/) | kessir | sand |
 | [Sword swing](https://freesound.org/people/Angrycrazii/sounds/277322/) | Angrycrazii | swing |
 | [sword-clash-01](https://freesound.org/people/Vehicle/sounds/319599/) | Vehicle | clash |
@@ -120,6 +125,7 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [sword-clash-03](https://freesound.org/people/Vehicle/sounds/319602/) | Vehicle | clash |
 | [sword-clash-02](https://freesound.org/people/Vehicle/sounds/319603/) | Vehicle | clash |
 | [Sand picking shovel](https://freesound.org/people/voho/sounds/320485/) | voho | dig |
+| [Man screaming](https://freesound.org/people/Archeos/sounds/325548/) | Archeos | agony |
 | [shell crunch - wide 02](https://freesound.org/people/Anthousai/sounds/336624/) | Anthousai | crack |
 | [Male Death 03](https://freesound.org/people/Artmasterrich/sounds/345450/) | Artmasterrich | death |
 | [Male Death 02](https://freesound.org/people/Artmasterrich/sounds/345451/) | Artmasterrich | death |
@@ -148,6 +154,8 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [Porre Stabbing Knife Various](https://freesound.org/people/LamaMakesMusic/sounds/403532/) | LamaMakesMusic | flesh |
 | [Blood Spatter Squelch Near Mono](https://freesound.org/people/_stubb/sounds/406582/) | _stubb | flesh |
 | [BloodSquish](https://freesound.org/people/deoking/sounds/411671/) | deoking | flesh |
+| [Male Scream 2](https://freesound.org/people/tonsil5/sounds/416536/) | tonsil5 | agony |
+| [Male Scream 5](https://freesound.org/people/tonsil5/sounds/416541/) | tonsil5 | agony |
 | [Swinging staff whoosh (low) 04](https://freesound.org/people/Nightflame/sounds/422494/) | Nightflame | swing |
 | [Swinging staff whoosh (low) 03](https://freesound.org/people/Nightflame/sounds/422495/) | Nightflame | swing |
 | [Swinging staff whoosh (strong) 06](https://freesound.org/people/Nightflame/sounds/422511/) | Nightflame | swing |
@@ -158,6 +166,7 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [Gas Mask breath](https://freesound.org/people/Nuclearoid/sounds/435825/) | Nuclearoid | inhale, exhale |
 | [G26-11-Glass Globe Break](https://freesound.org/people/craigsmith/sounds/438328/) | craigsmith | shatter |
 | [G28-35-Crowd Booing](https://freesound.org/people/craigsmith/sounds/438395/) | craigsmith | boo |
+| [G29-54-Men Yell  Riot](https://freesound.org/people/craigsmith/sounds/438414/) | craigsmith | roar |
 | [Sword block combo](https://freesound.org/people/ethanchase7744/sounds/440069/) | ethanchase7744 | clash |
 | [Dark Wind](https://freesound.org/people/tec_studio/sounds/440962/) | tec_studio | windhigh |
 | [male grunts](https://freesound.org/people/that_sound_guy92/sounds/442716/) | that_sound_guy92 | hurt, scream |
@@ -176,6 +185,7 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [S14 Grunt Player 3](https://freesound.org/people/kaygrum/sounds/464493/) | kaygrum | effort |
 | [S13 Grunt Player 2](https://freesound.org/people/kaygrum/sounds/464494/) | kaygrum | effort |
 | [S12 Grunt Player 1](https://freesound.org/people/kaygrum/sounds/464495/) | kaygrum | effort |
+| [Concrete Footsteps](https://freesound.org/people/mypantsfelldown/sounds/465299/) | mypantsfelldown | stonestep |
 | [Armor](https://freesound.org/people/CalGre/sounds/467120/) | CalGre | plate |
 | [Ring of Keys](https://freesound.org/people/ThunderQuads/sounds/467197/) | ThunderQuads | chime |
 | [Man Pain Divers](https://freesound.org/people/RepDac3/sounds/477748/) | RepDac3 | scream |
@@ -186,6 +196,7 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [R15-29-Man Grunting in Pain](https://freesound.org/people/craigsmith/sounds/483253/) | craigsmith | pain |
 | [R07-02-Large Crowd Booing and Cheering](https://freesound.org/people/craigsmith/sounds/486203/) | craigsmith | boo |
 | [MetalDrop](https://freesound.org/people/nickronk123/sounds/489767/) | nickronk123 | crash |
+| [Crowd in panic](https://freesound.org/people/IENBA/sounds/491405/) | IENBA | roar |
 | [Keys Jingling](https://freesound.org/people/Hashdemboii/sounds/493242/) | Hashdemboii | chime |
 | [(Male) Grunts and Yells](https://freesound.org/people/jozef_sound/sounds/502053/) | jozef_sound | effort, pain, hurt |
 | [Booing Crowd](https://freesound.org/people/NeoSpica/sounds/504621/) | NeoSpica | boo |
@@ -204,8 +215,12 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [OWI Bow string thwang](https://freesound.org/people/matthewHoldenSound/sounds/542559/) | matthewHoldenSound | loose |
 | [Hit Impact Sword 2](https://freesound.org/people/Eponn/sounds/547036/) | Eponn | clash |
 | [Hit Impact Sword 3](https://freesound.org/people/Eponn/sounds/547042/) | Eponn | clash |
+| [Foley Impact Stones Strong Debris Stereo DS](https://freesound.org/people/Nox_Sound/sounds/554148/) | Nox_Sound | boulder |
 | [Metal Impact Railing Hit Deep Reverb 3](https://freesound.org/people/Sheyvan/sounds/570006/) | Sheyvan | plate |
 | [Metal Impact Railing Hit Deep Reverb 1](https://freesound.org/people/Sheyvan/sounds/570008/) | Sheyvan | plate |
+| [Footsteps Grass+Dirt 1](https://freesound.org/people/Joao_Janz/sounds/571933/) | Joao_Janz | grass |
+| [Footsteps Grass 2](https://freesound.org/people/Joao_Janz/sounds/571936/) | Joao_Janz | grass |
+| [Male screaming close to the mic](https://freesound.org/people/JeromeWalter/sounds/583592/) | JeromeWalter | agony |
 | [Sword hitting a shield](https://freesound.org/people/marchelonia/sounds/588277/) | marchelonia | plate, shield |
 | [Creaking Wood 2](https://freesound.org/people/Greg_Surr/sounds/590153/) | Greg_Surr | bend |
 | [Gore Cabbage](https://freesound.org/people/IENBA/sounds/607909/) | IENBA | flesh |
@@ -213,7 +228,18 @@ The games use real recordings from [Freesound](https://freesound.org), cut and l
 | [Metal falling](https://freesound.org/people/xkeril/sounds/612079/) | xkeril | crash |
 | [clank](https://freesound.org/people/Empiremonkey/sounds/616492/) | Empiremonkey | plate |
 | [Crowd Cheer](https://freesound.org/people/mrrap4food/sounds/619036/) | mrrap4food | cheer |
+| [Male Yelling out a War Cry 4  - WITHOUT reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/621335/) | WelvynZPorterSamples | warcry |
+| [Male Yelling out a War Cry 6 - WITHOUT reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/621336/) | WelvynZPorterSamples | warcry |
+| [Male Yelling out a War Cry 7 - WITHOUT reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/621337/) | WelvynZPorterSamples | warcry |
+| [Male Yelling out a War Cry 5 - WITHOUT reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/621338/) | WelvynZPorterSamples | warcry |
+| [Male Yelling out a War Cry 8 - WITHOUT reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/621339/) | WelvynZPorterSamples | warcry |
+| [Male Yelling out a War Cry 9 - WITHOUT reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/621341/) | WelvynZPorterSamples | warcry |
+| [Male Yelling out a War Cry 1 - WITHOUT reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/621342/) | WelvynZPorterSamples | warcry |
+| [Rowdy Group Hype Yell 2 - WITHOUT reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/621371/) | WelvynZPorterSamples | roar |
+| [Rowdy Group Hype Yell 1 - WITHOUT reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/621373/) | WelvynZPorterSamples | roar |
+| [Screaming No - WITHOUT reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/621385/) | WelvynZPorterSamples | agony |
 | [Multiple Bones Cracking](https://freesound.org/people/hellgalangley/sounds/621977/) | hellgalangley | crack |
+| [Kingly Yell - NO reverb](https://freesound.org/people/WelvynZPorterSamples/sounds/623449/) | WelvynZPorterSamples | warcry |
 | [Knife glide](https://freesound.org/people/hannahmajel/sounds/632097/) | hannahmajel | grind |
 
 ## The Endless Palace

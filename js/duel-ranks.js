@@ -20,8 +20,8 @@ export const rankOf = (honour) => RANKS.reduce((best, r, i) => (honour >= r.at ?
 export function orderFrom(y, allowed) { const want = y > 0.80 ? 'follow' : y > 0.38 ? (allowed.includes('archers') ? 'archers' : y > 0.62 ? 'follow' : 'charge') : y < -0.42 ? 'hold' : 'charge'; return allowed.includes(want) ? want : allowed.includes('follow') ? (y > 0.38 ? 'follow' : 'charge') : null; }
 
 /** What a battle has earned you: [[what, points], ...]. */
-export function honour({ level = 0, kills = 0, captain = false, won = false, squad = 0, alive = 0, banner = 0, saved = 0 }) {
-  const l = []; if (kills) l.push([`${kills} beaten by your own hand`, kills * (10 + 3 * level)]); if (captain) l.push(['Their captain', 40 + 15 * level]); if (squad) l.push([`${squad} beaten by your men`, squad * 4]); if (saved) l.push([`${saved} ${saved === 1 ? 'friend' : 'friends'} saved`, saved * 8]); if (banner) l.push(['You stood by the banner', banner * 6]); if (won) l.push(['The field is yours', 60 + 20 * level]); if (won && alive) l.push([`${alive} of your men came home`, alive * 4]); return l;
+export function honour({ level = 0, kills = 0, captain = false, won = false, squad = 0, alive = 0, banner = 0, saved = 0, taken = 0 }) {
+  const l = []; if (kills) l.push([`${kills} beaten by your own hand`, kills * (10 + 3 * level)]); if (captain) l.push(['Their captain', 40 + 15 * level]); if (squad) l.push([`${squad} beaten by your men`, squad * 4]); if (saved) l.push([`${saved} ${saved === 1 ? 'friend' : 'friends'} saved`, saved * 8]); if (taken) l.push([`${taken} ${taken === 1 ? 'banner' : 'banners'} taken`, taken * 25]); if (banner) l.push(['You stood by the banner', banner * 6]); if (won) l.push(['The field is yours', 60 + 20 * level]); if (won && alive) l.push([`${alive} of your men came home`, alive * 4]); return l;
 }
 /** Where n men stand around the one who leads them: [right, ahead] in metres, nobody within reach of his sword. */
 export function slots(kind, n) {

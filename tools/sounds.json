@@ -125,6 +125,13 @@
 "split": "train",
 "row": 353048
 },
+"147913": {
+"title": "Large bell ringing.",
+"user": "flarn2006",
+"license": "CC0-1.0",
+"split": "train",
+"row": 67617
+},
 "152721": {
 "title": "Spirit-Breath1.",
 "user": "timgormly",
@@ -152,6 +159,13 @@
 "license": "CC0-1.0",
 "split": "train",
 "row": 221187
+},
+"162672": {
+"title": "avl07.",
+"user": "blaukreuz",
+"license": "CC0-1.0",
+"split": "train",
+"row": 15776
 },
 "165109": {
 "title": "Low Movie Boom.",
@@ -264,6 +278,27 @@
 "license": "CC0-1.0",
 "split": "train",
 "row": 257469
+},
+"243377": {
+"title": "human male scream 1.",
+"user": "JohnsonBrandEditing",
+"license": "CC0-1.0",
+"split": "train",
+"row": 123170
+},
+"243380": {
+"title": "human male scream 4.",
+"user": "JohnsonBrandEditing",
+"license": "CC0-1.0",
+"split": "train",
+"row": 25645
+},
+"243381": {
+"title": "human male scream 3.",
+"user": "JohnsonBrandEditing",
+"license": "CC0-1.0",
+"split": "train",
+"row": 101342
 },
 "245222": {
 "title": "creature1.",
@@ -397,6 +432,13 @@
 "license": "CC0-1.0",
 "split": "train",
 "row": 332613
+},
+"325548": {
+"title": "Man screaming.",
+"user": "Archeos",
+"license": "CC0-1.0",
+"split": "train",
+"row": 51784
 },
 "326044": {
 "title": "ventilation grate fall.",
@@ -895,6 +937,20 @@
 "split": "train",
 "row": 336026
 },
+"416536": {
+"title": "Male Scream 2.",
+"user": "tonsil5",
+"license": "CC0-1.0",
+"split": "test",
+"row": 30756
+},
+"416541": {
+"title": "Male Scream 5.",
+"user": "tonsil5",
+"license": "CC0-1.0",
+"split": "train",
+"row": 383399
+},
 "418164": {
 "title": "gentle chime tree.",
 "user": "johnnyguitar01",
@@ -1013,6 +1069,13 @@
 "license": "CC0-1.0",
 "split": "train",
 "row": 11031
+},
+"438414": {
+"title": "G29-54-Men Yell  Riot.",
+"user": "craigsmith",
+"license": "CC0-1.0",
+"split": "train",
+"row": 29873
 },
 "440069": {
 "title": "Sword block combo.",
@@ -1217,6 +1280,13 @@
 "split": "train",
 "row": 13088
 },
+"465299": {
+"title": "Concrete Footsteps.",
+"user": "mypantsfelldown",
+"license": "CC0-1.0",
+"split": "train",
+"row": 145959
+},
 "465858": {
 "title": "Drone Horror Music 03.",
 "user": "Magmi.Soundtracks",
@@ -1335,6 +1405,13 @@
 "license": "CC0-1.0",
 "split": "test",
 "row": 20291
+},
+"491405": {
+"title": "Crowd in panic.",
+"user": "IENBA",
+"license": "CC0-1.0",
+"split": "train",
+"row": 383693
 },
 "492017": {
 "title": "Coins Shuffle.",
@@ -1602,6 +1679,13 @@
 "split": "train",
 "row": 258992
 },
+"554148": {
+"title": "Foley Impact Stones Strong Debris Stereo DS.",
+"user": "Nox_Sound",
+"license": "CC0-1.0",
+"split": "train",
+"row": 405409
+},
 "555630": {
 "title": "ghostly humming.",
 "user": "Alivvie",
@@ -1657,6 +1741,20 @@
 "license": "CC0-1.0",
 "split": "train",
 "row": 301543
+},
+"571933": {
+"title": "Footsteps Grass+Dirt 1.",
+"user": "Joao_Janz",
+"license": "CC0-1.0",
+"split": "test",
+"row": 13835
+},
+"571936": {
+"title": "Footsteps Grass 2.",
+"user": "Joao_Janz",
+"license": "CC0-1.0",
+"split": "train",
+"row": 172706
 },
 "574100": {
 "title": "Light switch fluorescent flickering electric bulb BANFF 190107.",
@@ -1720,6 +1818,13 @@
 "license": "CC0-1.0",
 "split": "train",
 "row": 314022
+},
+"583592": {
+"title": "Male screaming close to the mic.",
+"user": "JeromeWalter",
+"license": "CC0-1.0",
+"split": "train",
+"row": 323903
 },
 "585636": {
 "title": "Egg crack.",
@@ -1882,12 +1987,89 @@
 "split": "train",
 "row": 193946
 },
+"621335": {
+"title": "Male Yelling out a War Cry 4  - WITHOUT reverb.",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "train",
+"row": 107627
+},
+"621336": {
+"title": "Male Yelling out a War Cry 6 - WITHOUT reverb.",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "train",
+"row": 349872
+},
+"621337": {
+"title": "Male Yelling out a War Cry 7 - WITHOUT reverb.",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "train",
+"row": 250464
+},
+"621338": {
+"title": "Male Yelling out a War Cry 5 - WITHOUT reverb.",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "train",
+"row": 164394
+},
+"621339": {
+"title": "Male Yelling out a War Cry 8 - WITHOUT reverb.",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "train",
+"row": 388017
+},
+"621341": {
+"title": "Male Yelling out a War Cry 9 - WITHOUT reverb.",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "train",
+"row": 161176
+},
+"621342": {
+"title": "Male Yelling out a War Cry 1 - WITHOUT reverb.",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "train",
+"row": 315102
+},
+"621371": {
+"title": "Rowdy Group Hype Yell 2 - WITHOUT reverb..",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "train",
+"row": 387999
+},
+"621373": {
+"title": "Rowdy Group Hype Yell 1 - WITHOUT reverb.",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "train",
+"row": 418113
+},
+"621385": {
+"title": "Screaming No - WITHOUT reverb.",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "train",
+"row": 233043
+},
 "621977": {
 "title": "Multiple Bones Cracking.",
 "user": "hellgalangley",
 "license": "CC0-1.0",
 "split": "test",
 "row": 1930
+},
+"623449": {
+"title": "Kingly Yell - NO reverb.",
+"user": "WelvynZPorterSamples",
+"license": "CC0-1.0",
+"split": "test",
+"row": 7283
 },
 "625616": {
 "title": "Metal creaks.",

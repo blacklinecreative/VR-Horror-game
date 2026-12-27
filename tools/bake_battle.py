@@ -7,9 +7,9 @@ read = lambda f: np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', f,
 takes = lambda n: [x for x in (read(f) for f in sorted(glob.glob(f'{D}/duel_{n}[0-9]*.ogg'))) if len(x)]
 F = np.fft.rfftfreq(N, 1 / SR); out = np.zeros((2, N), np.float32)
 # near: how far away, as (sharp, most of the echo); everything goes round in a circle, so the end runs into the beginning
-for far, cut, wet, many in ((0, 5200, .25, 60), (1, 2300, .6, 190), (2, 1100, 1., 330)):
+for far, cut, wet, many in ((0, 5200, .25, 80), (1, 2300, .6, 250), (2, 1100, 1., 420)):
     dry = np.zeros((2, N), np.float32)
-    for n, share, gain in (('clash', .46, .5), ('shield', .12, .6), ('effort', .16, .8), ('scream', .05, .5), ('pain', .08, .7), ('death', .05, .6), ('plate', .08, .5)):
+    for n, share, gain in (('clash', .42, .5), ('shield', .11, .6), ('effort', .13, .8), ('scream', .04, .5), ('pain', .07, .7), ('death', .05, .6), ('plate', .07, .5), ('warcry', .07, .75), ('agony', .05, .6), ('roar', .02, .8)):
         S = takes(n)
         for _ in range(int(many * share)):
             x = S[r.integers(len(S))]; k = r.uniform(.72, 1.1); x = np.interp(np.arange(0, len(x) - 1, k), np.arange(len(x)), x); at = (r.integers(N) + np.arange(len(x))) % N; p = r.uniform(.15, .85); g = gain * r.uniform(.3, 1) * (1, .75, .6)[far]
